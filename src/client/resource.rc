@@ -1,0 +1,88 @@
+#pragma code_page(65001)
+
+#include "winres.h"
+#include "version.h"
+#include "resource.hpp"
+
+// English (United States) resources
+
+#if !defined(AFX_RESOURCE_DLL) || defined(AFX_TARG_ENU)
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+1 TEXTINCLUDE 
+BEGIN
+    "#include ""winres.h""\r\n"
+    "\0"
+END
+
+2 TEXTINCLUDE 
+BEGIN
+    "\r\n"
+    "\0"
+END
+
+// Version
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION VERSION_FILE_RC
+ PRODUCTVERSION VERSION_PRODUCT_RC
+ FILEFLAGSMASK 0x3fL
+#ifdef _DEBUG
+ FILEFLAGS VS_FF_DEBUG
+#else
+#ifdef PRERELEASE
+ FILEFLAGS VS_FF_PRERELEASE
+#else
+#ifndef CI
+ FILEFLAGS VS_FF_PRIVATEBUILD
+#else
+ FILEFLAGS 0x0L
+#endif
+#endif
+#endif
+ FILEOS 0x40004L
+ FILETYPE VFT_DLL
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "TrapShack"
+            VALUE "FileDescription", "TrapShack T7 Client"
+            VALUE "FileVersion", VERSION_FILE
+            VALUE "InternalName", "trapshack"
+            VALUE "LegalCopyright", "GPLv3. See Credits in the launcher."
+            VALUE "OriginalFilename", "trapshack.exe"
+            VALUE "ProductName", "TrapShack T7 Client"
+            VALUE "ProductVersion", VERSION_PRODUCT
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+
+// Binary data
+ID_ICON               ICON   "resources/icon.ico"
+IMAGE_SPLASH          RCDATA "resources/splash.jpg"
+
+DW_MOTD               RCDATA "resources/dw/experiments_tu32.gz"
+DW_CARDS              RCDATA "resources/dw/featured_cards-english_tu32.gz"
+DW_PLAYLISTS          RCDATA "resources/dw/playlists_tu32.gz"
+DW_FASTFILE           RCDATA "resources/dw/core_ffotd_tu32_593.ff"
+DW_KEYS               RCDATA "resources/dw/keys.txt"
+DW_QOSCONFIG          RCDATA "resources/dw/qosconfig4.csv"
+
+// Everything in data/, packed by premake
+CLIENT_DATA           RCDATA "resources/client_data.zip"
+
+#ifdef _DEBUG
+TLS_DLL               RCDATA "../../build/bin/x64/Debug/tlsdll.dll"
+#else
+TLS_DLL               RCDATA "../../build/bin/x64/Release/tlsdll.dll"
+#endif
+
+#endif    // English (United States) resources
+
+1 RT_MANIFEST "app.manifest"

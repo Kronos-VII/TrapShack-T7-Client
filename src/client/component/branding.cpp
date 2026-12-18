@@ -1,0 +1,63 @@
+#include <std_include.hpp>
+
+#include <loader/component_loader.hpp>
+
+// In case of clangd compilation
+#if __has_include("version.hpp")
+#include "version.hpp" // IWYU pragma: keep
+#else
+#ifndef VERSION
+#define VERSION "0"
+#endif
+#ifndef SHORTVERSION
+#define SHORTVERSION "0"
+#endif
+#endif
+
+#include "scheduler.hpp"
+
+#include <utils/flags.hpp>
+#include <utils/hook.hpp>
+
+namespace branding {
+namespace {
+void draw_branding() {
+  if (!game::com::Com_IsInGame()) {
+    constexpr float X = 4.0;
+    constexpr float Y = 0.0;
+    constexpr float SCALE = 0.45f;
+    game::vec4_t color = {.r = 0.666f, .g = 0.666f, .b = 0.666f, .a = 0.666f};
+
+    static const uint32_t *font = reinterpret_cast<const uint32_t *>(
+        game::select(0x1432D2918, 0x1410E1BE0));
+
+    game::render::R_AddCmdDrawText(
+        "TrapShack T7 " VERSION, std::numeric_limits<int>::max(), font, X,
+        Y + static_cast<float>(font[2]) * SCALE, SCALE, SCALE, 0.0f, &color,
+        game::itemTextStyle::NORMAL);
+  }
+}
+
+const char *get_ingame_console_prefix_stub() { return "TrapShack> "; }
+} // namespace
+
+struct component final : client_component {
+  DEFINE_COMPONENT_NAME("branding");
+
+  void post_unpack() override {
+    if (!utils::flags::has_flag("nobranding")) {
+
+      scheduler::loop(draw_branding, scheduler::pipeline::renderer);
+
+      // Change window title prefix
+      utils::hook::copy_string(game::select(0x142FC02D8, 0x0), "T7");
+
+      // Change ingame console prefix
+      utils::hook::call(game::con::Con_DrawInput.offset(0x90),
+                        get_ingame_console_prefix_stub);
+    }
+  }
+};
+} // namespace branding
+
+REGISTER_COMPONENT(branding::component)

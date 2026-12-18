@@ -1,0 +1,43 @@
+#pragma once
+
+#include "game/game.hpp"
+
+namespace game {
+namespace lobby {
+namespace msg {
+LobbyMsg_MsgHandleCallback HandleAgreementResponse;
+LobbyMsg_MsgHandleCallback LobbyPeerToPeer_HandleConnectivityTest;
+LobbyMsg_MsgHandleCallback HandleDemoState;
+LobbyMsg_MsgHandleCallback HandleMemberInfo;
+LobbyMsg_MsgHandleCallback HandleServerInfo;
+LobbyMsg_MsgHandleCallback HandleJoinRequest;
+// Named `HandleVoicePacket` in engine
+LobbyMsg_MsgHandleCallback HandleP2PVoicePacket;
+// Named `HandleVoicePacket` in engine
+LobbyMsg_MsgHandleCallback HandleHostClientVoicePacket;
+LobbyMsg_MsgHandleCallback HandleJoinResponse;
+LobbyMsg_MsgHandleCallback HandleMigrateStart;
+LobbyMsg_MsgHandleCallback Host_HandleClientContent;
+LobbyMsg_MsgHandleCallback HandleModifiedStats;
+LobbyMsg_MsgHandleCallback HandleClientDisconnect;
+LobbyMsg_MsgHandleCallback HandlePeerToPeerUpdate;
+LobbyMsg_MsgHandleCallback HandleClientReliableData;
+LobbyMsg_MsgHandleCallback HandleLobbyClientHeartbeat;
+LobbyMsg_MsgHandleCallback HandleMigrateBandwidthTest;
+
+LobbyMsg_MsgHandleCallback HandleLobbyStatePrivate;
+LobbyMsg_MsgHandleCallback HandleLobbyStateGame;
+LobbyMsg_MsgHandleCallback HandleLobbyHostHeartbeat;
+LobbyMsg_MsgHandleCallback HandleHostDisconnect;
+LobbyMsg_MsgHandleCallback HandleHostDisconnectClient;
+LobbyMsg_MsgHandleCallback HandleHostLeaveWithParty;
+LobbyMsg_MsgHandleCallback HandleAgreementRequest;
+LobbyMsg_MsgHandleCallback HandleJoinComplete;
+LobbyMsg_MsgHandleCallback HandleMigrateAnnounceHost;
+LobbyMsg_MsgHandleCallback HandleIngameMigrateTo;
+LobbyMsg_MsgHandleCallback HandleIngameMigrateNewHost;
+LobbyMsg_MsgHandleCallback Client_HandleClientContent;
+
+} // namespace msg
+} // namespace lobby
+} // namespace game

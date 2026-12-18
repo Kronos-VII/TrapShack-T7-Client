@@ -1,0 +1,6 @@
+* text=auto eol=lf
+hooks/pre-commit text eol=lf
+hooks/* text eol=lf
+*.sh text eol=lf
+*.md text eol=lf
+*.bat text eol=crlf

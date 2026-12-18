@@ -1,0 +1,15 @@
+{
+  "name": "trapshack-t7-client",
+  "repository": "github:Kronos-VII/TrapShack-T7-Client",
+  "devDependencies": {
+    "prettier": "3.9.6",
+    "prettier-plugin-toml": "2.0.6"
+  },
+  "scripts": {
+    "format": "prettier --write \"**/*.{md,markdown,html,htm,js,jsx,ts,tsx,mjs,cjs,mts,cts,graphql,gql,json,json5,webmanifest,yaml,yml,vue,svelte,handlebars,hbs,toml}\"",
+    "check": "prettier --check \"**/*.{md,markdown,html,htm,js,jsx,ts,tsx,mjs,cjs,mts,cts,graphql,gql,json,json5,webmanifest,yaml,yml,vue,svelte,handlebars,hbs,toml}\""
+  },
+  "dependencies": {
+    "prettier-plugin-powershell": "^2.1.12"
+  }
+}

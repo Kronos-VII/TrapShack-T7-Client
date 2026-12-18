@@ -1,0 +1,83 @@
+[submodule "deps/minhook"]
+	path = deps/minhook
+	url = https://github.com/TsudaKageyu/minhook.git
+[submodule "deps/asmjit"]
+	path = deps/asmjit
+	url = https://github.com/asmjit/asmjit.git
+[submodule "deps/zlib"]
+	path = deps/zlib
+	url = https://github.com/madler/zlib.git
+	branch = develop
+[submodule "deps/libtomcrypt"]
+	path = deps/libtomcrypt
+	url = https://github.com/libtom/libtomcrypt.git
+	branch = develop
+[submodule "deps/libtommath"]
+	path = deps/libtommath
+	url = https://github.com/libtom/libtommath.git
+	branch = develop
+[submodule "deps/rapidjson"]
+	path = deps/rapidjson
+	url = https://github.com/Tencent/rapidjson.git
+[submodule "deps/udis86"]
+	path = deps/udis86
+	url = https://github.com/vmt/udis86.git
+[submodule "deps/discord-rpc"]
+	path = deps/discord-rpc
+	url = https://github.com/ariloc/discord-rpc-buttons.git
+	branch = master
+[submodule "deps/stb"]
+	path = deps/stb
+	url = https://github.com/nothings/stb.git
+[submodule "deps/curl"]
+	path = deps/curl
+	url = https://github.com/curl/curl.git
+	branch = curl-8_4_0
+[submodule "deps/imgui"]
+	path = deps/imgui
+	url = https://github.com/ocornut/imgui.git
+[submodule "deps/SteamworkSDK"]
+	path = deps/SteamworkSDK
+	url = https://github.com/rlabrecque/SteamworksSDK
+[submodule "deps/argparse"]
+	path = deps/argparse
+	url = https://github.com/p-ranav/argparse.git
+[submodule "deps/zstd"]
+	path = deps/zstd
+	url = https://github.com/facebook/zstd
+[submodule "deps/brotli"]
+	path = deps/brotli
+	url = https://github.com/google/brotli
+[submodule "deps/frozen"]
+	path = deps/frozen
+	url = https://github.com/serge-sans-paille/frozen
+[submodule "deps/gtl"]
+	path = deps/gtl
+	url = https://github.com/greg7mdp/gtl
+[submodule "deps/concurrentqueue"]
+	path = deps/concurrentqueue
+	url = https://github.com/cameron314/concurrentqueue
+[submodule "deps/hksc"]
+	path = deps/hksc
+	url = https://github.com/Jake-NotTheMuss/hksc.git
+[submodule "deps/opus"]
+	path = deps/opus
+	url = https://github.com/xiph/opus
+[submodule "deps/portaudio"]
+	path = deps/portaudio
+	url = https://github.com/PortAudio/portaudio
+[submodule "deps/sqlite"]
+	path = deps/sqlite
+	url = https://github.com/rhuijben/sqlite-amalgamation
+[submodule "deps/sqlite_orm"]
+	path = deps/sqlite_orm
+	url = https://github.com/fnc12/sqlite_orm
+[submodule "deps/xz"]
+	path = deps/xz
+	url = https://github.com/tukaani-project/xz.git
+[submodule "deps/stb_image_resize"]
+	path = deps/stb_image_resize
+	url = https://github.com/nothings/stb_image_resize
+[submodule "deps/gsl-lite"]
+	path = deps/gsl-lite
+	url = https://github.com/gsl-lite/gsl-lite
