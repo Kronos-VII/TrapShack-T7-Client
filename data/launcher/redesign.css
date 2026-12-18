@@ -1,0 +1,90 @@
+/* TrapShack T7 — Crimson Studio visual overhaul.
+   The native bridge, game launching and existing event IDs are untouched. */
+:root{--black:#08090c;--base:#0d1015;--surface:#151920;--raised:#1d222a;--hover:#292e38;--line:#343a45;--red:#e50914;--red-bright:#ff2834;--red-deep:#98060f;--text:#f6f7f9;--dim:#a5adba;--good:#46cf8b;--display:"Segoe UI Variable Display","Segoe UI",sans-serif;--body:"Segoe UI Variable Text","Segoe UI",sans-serif;--gutter:clamp(24px,3vw,76px);--radius:12px}
+html,body{background:var(--black);color:var(--text);letter-spacing:.004em}
+.main-container{background:radial-gradient(ellipse at 95% 0,rgba(229,9,20,.065),transparent 42%),var(--black)}
+.topbar{flex:0 0 76px;min-height:76px;gap:10px;padding-right:10px;border-bottom:1px solid rgba(255,255,255,.075);background:#0b0d11}
+.brand{margin-right:clamp(8px,2vw,34px);padding:10px;border:1px solid rgba(229,9,20,.20);border-radius:13px;background:linear-gradient(135deg,#262029,#111318)}
+.brand-mark{width:42px;height:27px;filter:drop-shadow(0 3px 9px rgba(229,9,20,.15))}
+.topnav{align-items:center;gap:5px;height:100%}
+.nav-btn{height:43px;padding:0 clamp(10px,1.2vw,22px);border-radius:10px;font-size:13px;letter-spacing:.025em}
+.nav-btn:hover{background:rgba(255,255,255,.06)}
+.nav-btn.active{background:rgba(229,9,20,.13);color:#fff}
+.nav-ink{bottom:8px;height:2px;border-radius:3px}
+.steam-status{padding:10px 12px;margin-right:4px;border:1px solid rgba(255,255,255,.08);border-radius:10px;background:#15191f;font-size:12px}
+.window-controls{align-self:center}
+.window-controls button{width:42px;height:40px;border-radius:9px}
+.backdrop{background:linear-gradient(180deg,rgba(9,11,15,.88),rgba(9,11,15,.98) 380px),url("hero.jpg") center top/cover no-repeat}
+body:not(.is-home) .backdrop{opacity:.75}
+.page-scroll-inner{padding:clamp(28px,3vw,58px) var(--gutter) 72px;scrollbar-gutter:stable}
+.page-header{margin-bottom:26px;padding-bottom:22px;border-bottom:1px solid rgba(255,255,255,.09)}
+.page-title{font-size:clamp(30px,2.7vw,56px);font-weight:750;letter-spacing:-.045em;line-height:1.1}
+h1,h2,h3,h4{letter-spacing:-.025em}
+.bars{inset:18px 18px 110px;gap:12px;background:transparent}
+.bar{border:1px solid rgba(255,255,255,.13);border-radius:16px;background:#101217;box-shadow:0 12px 40px rgba(0,0,0,.25)}
+.bar.selected{border-color:rgba(229,9,20,.55);box-shadow:0 14px 52px rgba(0,0,0,.43),inset 0 0 0 1px rgba(229,9,20,.16)}
+.bar-media{filter:brightness(.48) saturate(.8)}
+.bar.selected .bar-media{filter:brightness(.86) saturate(.98)}
+.bar-slot{left:clamp(24px,3.2vw,68px);bottom:clamp(26px,3vw,54px);width:min(480px,calc(100% - 50px))}
+.bar-slot h1{font-size:clamp(42px,4vw,84px);letter-spacing:-.05em;text-shadow:0 3px 26px rgba(0,0,0,.5)}
+.bar-slot p{font-size:clamp(13px,1vw,17px);color:#e0e1e5;line-height:1.55}
+.bar-name{text-shadow:0 4px 25px #000}
+#emberCanvas{inset:18px 18px 110px;width:calc(100% - 36px);height:calc(100% - 128px)}
+.btn-play{width:clamp(190px,15vw,260px);height:58px;border-radius:12px 0 0 12px;font-weight:750;letter-spacing:.01em}
+.btn-play:hover{box-shadow:0 8px 25px rgba(229,9,20,.27)}
+.btn-square{border-radius:0 12px 12px 0}
+.dock{height:100px;gap:24px;padding:0 var(--gutter);background:linear-gradient(180deg,#12151a,#0a0c10);border-top:1px solid rgba(255,255,255,.085)}
+.avatar,.avatar img{border-radius:12px}
+.game-tile{border:1px solid rgba(255,255,255,.09);border-radius:12px;background:#1b1e26}
+.game-menu,.launch-dropdown{border:1px solid var(--line);border-radius:14px;background:#171b22;box-shadow:0 18px 50px #0009}
+.btn{min-height:40px;height:auto;padding:10px 16px;border:1px solid rgba(255,255,255,.09);border-radius:10px;background:#282d37;line-height:1.2;transition:background .15s,border-color .15s}
+.btn:hover:not(:disabled){background:#343a45;border-color:rgba(255,255,255,.21)}
+.btn-primary,.page-active{background:var(--red);color:#fff;border-color:transparent}
+.btn-primary:hover:not(:disabled){background:var(--red-bright);border-color:transparent}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--red-bright);outline-offset:2px}
+input[type="text"],input[type="number"],select{accent-color:var(--red)}
+.workshop-input-row input,.workshop-search-input,.library-search input,.workshop-filter-select,.settings-input,.settings-select{min-height:42px;border:1px solid #373e49;border-radius:10px;background:#13171d}
+.workshop-input-row input:focus,.workshop-search-input:focus,.library-search input:focus,.settings-input:focus{border-color:var(--red);outline:none;box-shadow:0 0 0 3px rgba(229,9,20,.12)}
+#workshopPage .page-scroll-inner{position:relative}
+.quick-download-card{top:clamp(28px,3vw,58px);right:var(--gutter);width:min(460px,45%)}
+.workshop-input-row{gap:8px}
+.workshop-input-row input{border-right:1px solid #373e49;border-radius:10px}
+.workshop-input-row .btn{border-radius:10px}
+.workshop-browse-header{gap:12px;align-items:center;flex-wrap:wrap}
+.workshop-browse-controls{display:flex;flex:1;flex-wrap:wrap;align-items:center;gap:9px;min-width:0}
+.workshop-search-input{flex:1 1 200px}
+.workshop-browse-grid,.mods-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:20px}
+.workshop-item-card,.mod-card{overflow:hidden;border:1px solid rgba(255,255,255,.1);border-radius:14px;background:linear-gradient(180deg,#1b2028,#13161c);box-shadow:0 5px 19px #0003;transition:transform .2s,border-color .2s,box-shadow .2s}
+.workshop-item-card:hover,.mod-card:hover{transform:translateY(-3px);border-color:rgba(229,9,20,.37);box-shadow:0 14px 32px #0006}
+.workshop-item-image,.mod-card-image-wrap{border-radius:0;background:#262b34}
+.workshop-item-content,.mod-card-body{padding:16px}
+.workshop-item-title,.mod-card-name{font-weight:700;letter-spacing:-.01em}
+.library-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 24px;flex-wrap:wrap}
+.library-item-count{position:static;display:inline-flex;align-items:center;justify-content:center;min-width:48px;padding:9px 14px;border:1px solid #343a45;border-radius:11px;background:#20252d;color:var(--text);font:700 21px/1.2 var(--display)}
+.library-toolbar-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+.library-search input{width:clamp(190px,18vw,290px)}
+.friend-group{margin-bottom:32px}
+.friend-group h3{margin-bottom:16px}
+.friend-rows{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:12px}
+.group-open .friend-rows{grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr))}
+.party{border:1px solid rgba(255,255,255,.1);border-radius:14px;background:linear-gradient(90deg,#1d222b 25%,rgba(25,29,36,.88)),url("hero.jpg") center/cover}
+#settingsPage .page-scroll-inner{display:grid;grid-template-columns:clamp(190px,16vw,260px) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:0 clamp(24px,3vw,64px);align-items:start}
+#settingsPage .page-header{grid-column:1/-1}
+.settings-tabs{position:sticky;top:0;display:grid;gap:5px;padding:10px;border:1px solid rgba(255,255,255,.1);border-radius:14px;background:linear-gradient(180deg,#1d222a,#14171d)}
+.settings-tab{padding:13px 16px;border-radius:10px;font-size:13px}
+.settings-tab.active{background:rgba(229,9,20,.15);box-shadow:inset 3px 0 0 var(--red)}
+.settings-body{min-width:0;width:100%;max-width:1380px}
+.settings-tab-content{min-width:0}
+.settings-section{margin-bottom:24px;padding:22px 24px;border:1px solid rgba(255,255,255,.1);border-radius:14px;background:linear-gradient(135deg,rgba(30,35,43,.96),rgba(19,22,28,.94))}
+.settings-section-title{margin-bottom:16px;font-size:20px}
+.settings-row,.settings-path-row,.storage-row,.bind-row{min-height:64px;gap:20px;border-color:rgba(255,255,255,.07)}
+.settings-row:last-child,.settings-path-row:last-child{border-bottom:0}
+.asset-pools-warning,.workshop-progress,.remove-progress-bar{border:1px solid rgba(255,255,255,.1);border-radius:12px;background:#1e232b}
+.popup,.workshop-modal{border:1px solid #363d48;border-radius:16px;background:#191e26;box-shadow:0 30px 90px #000b}
+.toast{border:1px solid rgba(255,255,255,.12);border-left:3px solid var(--red);border-radius:12px;background:#1b2028}
+.progress-footer{border-top:1px solid #343b46;background:#151920}
+@media(min-width:2200px){.topbar{flex-basis:90px;min-height:90px}.nav-btn{font-size:15px}.page-scroll-inner{padding-top:60px}.workshop-browse-grid,.mods-grid{grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:26px}.settings-section{padding:30px 34px}}
+@media(max-width:1200px){.topbar{gap:4px}.brand{margin-right:8px}.nav-btn{padding:0 10px}.quick-download-card{position:relative;top:auto;right:auto;width:100%;max-width:600px;margin-bottom:18px}.library-toolbar-actions{flex:1 1 500px}#settingsPage .page-scroll-inner{grid-template-columns:190px minmax(0,1fr);gap:0 22px}}
+@media(max-width:850px){.topbar{min-height:64px;flex-basis:64px;padding-left:12px;gap:0}.brand{margin-right:5px;padding:7px}.nav-btn{font-size:12px;padding:0 8px}.steam-status{font-size:0;padding:8px}.window-controls button{width:34px}.page-scroll-inner{padding:22px 18px 50px}.bars{inset:10px 10px 100px;gap:6px}.bar-slot{left:20px;bottom:28px}.bar-slot h1{font-size:42px}.dock{height:92px;gap:12px;padding:0 14px}.dock-me{width:170px;gap:7px}.player-input{width:110px}.dock-game{max-width:190px}#settingsPage .page-scroll-inner{grid-template-columns:1fr;gap:16px}#settingsPage .page-header{grid-column:1}.settings-tabs{position:relative;display:flex;overflow-x:auto;flex-wrap:nowrap;padding:7px}.settings-tab{white-space:nowrap;padding:11px}.settings-tab.active{box-shadow:inset 0 -3px 0 var(--red)}.settings-section{padding:16px}}
+@media(max-width:590px){.topbar{flex-wrap:wrap;min-height:104px;flex-basis:104px;align-content:center}.topnav{order:2;width:100%;height:44px;overflow-x:auto}.window-controls,.steam-status{margin-left:auto}.nav-ink{display:none}.bars{inset:8px 8px 92px;gap:4px}.bar.selected{flex-grow:4}.bar-slot{left:14px;width:calc(100% - 24px)}.bar-slot h1{font-size:clamp(27px,7vw,42px)}.bar-slot p{font-size:12px}.btn-play{width:150px;height:48px;font-size:15px}.dock{height:86px}.dock-friends{display:none}.dock-me{width:auto;flex:1}.library-toolbar-actions{justify-content:flex-start}.library-search{flex:1 1 100%}.library-search input{width:100%}.settings-row,.settings-path-row{align-items:flex-start;flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.workshop-item-card,.mod-card{transition:none!important}.workshop-item-card:hover,.mod-card:hover{transform:none!important}}
