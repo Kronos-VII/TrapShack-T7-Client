@@ -1136,6 +1136,188 @@
     }
   }
 
+  /* ── Updates ── */
+  var RELEASE_PAGE =
+    "https://github.com/Kronos-VII/TrapShack-T7-Client/releases/latest";
+  var update = { phase: "idle" };
+  var updateOffered = ""; // the version the popup already showed this time
+  var updateAsked = false; // the button was pressed, so say what came of it
+  var updateTimer = 0;
+  function megabytes(bytes) {
+    return (bytes / 1048576).toFixed(1) + " MB";
+  }
+  function updatePopupOpen() {
+    return $("updatePopup").classList.contains("active");
+  }
+  function showUpdatePopup() {
+    updateOffered = update.version;
+    $("updatePopup").classList.add("active");
+    renderUpdate();
+    $("updateNow").focus();
+  }
+  function closeUpdatePopup() {
+    if (update.phase === "ready") return;
+    if (update.phase === "downloading") ask("cancelUpdate");
+    $("updatePopup").classList.remove("active");
+  }
+  function renderUpdate() {
+    var phase = update.phase;
+    var checking = phase === "checking";
+    var loading = phase === "downloading";
+    var ready = phase === "ready";
+    var failed = phase === "failed";
+    var name = "TrapShack T7 v" + update.version;
+
+    $("updateCard").classList.toggle("is-new", !!update.newer);
+    $("updateTitle").textContent = update.newer
+      ? name + " is available"
+      : "TrapShack T7" + (update.installed ? " v" + update.installed : "");
+    $("updateDetail").textContent = checking
+      ? "Looking for a new version."
+      : loading || ready
+        ? "Installing the new version."
+        : failed
+          ? update.error
+          : update.newer
+            ? "You have v" + update.installed + "."
+            : phase === "current"
+              ? "You have the latest version."
+              : "Press the button to look for a new version.";
+    $("updateBtnLabel").textContent = checking
+      ? "Checking"
+      : update.newer
+        ? "Update Now"
+        : "Check for Updates";
+    $("updateBtn").classList.toggle("btn-primary", !!update.newer);
+    $("updateBtn").disabled = checking || ready;
+
+    if (!updatePopupOpen()) return;
+    var percent = ready
+      ? 100
+      : Math.min(100, Math.floor((100 * update.received) / update.size) || 0);
+    $("updatePopupTitle").textContent = ready
+      ? "Restarting TrapShack"
+      : loading
+        ? "Updating TrapShack"
+        : failed
+          ? "The update did not finish"
+          : "Update available";
+    $("updateFrom").textContent = "v" + update.installed;
+    $("updateTo").textContent = "v" + update.version;
+    $("updateText").textContent = ready
+      ? "The new version opens by itself."
+      : loading
+        ? "Downloading " +
+          megabytes(update.received) +
+          " of " +
+          megabytes(update.size)
+        : failed
+          ? update.error
+          : "Everyone playing together needs the same version. It is a " +
+            megabytes(update.size) +
+            " download, and TrapShack restarts when it is done.";
+    $("updateBar").hidden = !loading && !ready;
+    $("updateBar").setAttribute("aria-valuenow", percent);
+    $("updateBar").firstChild.style.transform = "scaleX(" + percent / 100 + ")";
+    $("updateClose").hidden = ready;
+    $("updateLater").hidden = ready;
+    $("updateNow").hidden = loading || ready;
+    $("updateLater").textContent = loading
+      ? "Cancel"
+      : failed
+        ? "Open Download Page"
+        : "Later";
+    $("updateNow").textContent = failed ? "Try Again" : "Update Now";
+  }
+  function watchUpdate() {
+    clearTimeout(updateTimer);
+    var before = update.phase;
+    update = readJson(ask("updateState"));
+    if (!update.phase) return;
+    renderUpdate();
+    if (update.phase === "ready" && before !== "ready") {
+      remember("trapshack_updated_to", update.version);
+      setTimeout(function () {
+        ask("restartToUpdate");
+      }, 900);
+      return;
+    }
+    if (update.phase === "checking" || update.phase === "downloading") {
+      updateTimer = setTimeout(watchUpdate, 150);
+      return;
+    }
+    if (before === "checking") {
+      if (updateAsked && update.phase === "available") showUpdatePopup();
+      updateAsked = false;
+      offerUpdate();
+    }
+  }
+  // By itself the popup opens once for each version, and waits while the game
+  // runs or another popup is open.
+  function offerUpdate() {
+    if (
+      update.phase !== "available" ||
+      updateOffered === update.version ||
+      gameRunning ||
+      joining ||
+      Date.now() < starting ||
+      document.querySelector(".popup-backdrop.active, .workshop-overlay.active")
+    )
+      return;
+    showUpdatePopup();
+  }
+  function checkForUpdate(asked) {
+    if (
+      update.phase === "downloading" ||
+      update.phase === "ready" ||
+      updatePopupOpen()
+    )
+      return;
+    updateAsked = !!asked;
+    ask("checkForUpdate");
+    watchUpdate();
+  }
+  function installUpdate() {
+    if (ask("installUpdate") === "playing") {
+      $("updatePopup").classList.remove("active");
+      T7.toast("The game is running", "Close Black Ops III, then update.");
+      return;
+    }
+    watchUpdate();
+  }
+  $("updateBtn").onclick = function () {
+    if (update.newer) showUpdatePopup();
+    else checkForUpdate(true);
+  };
+  $("updateNow").onclick = installUpdate;
+  $("updateLater").onclick = function () {
+    if (update.phase === "failed") openUrl(RELEASE_PAGE);
+    closeUpdatePopup();
+  };
+  $("updateClose").onclick = closeUpdatePopup;
+  document.addEventListener("keydown", function (e) {
+    // A download is only stopped with its own button.
+    if (
+      e.key === "Escape" &&
+      updatePopupOpen() &&
+      update.phase !== "downloading"
+    )
+      closeUpdatePopup();
+  });
+  function startUpdates() {
+    var installedVersion = ask("getVersion");
+    if (
+      installedVersion &&
+      recall("trapshack_updated_to") === installedVersion
+    ) {
+      remember("trapshack_updated_to", "");
+      T7.toast("TrapShack is up to date", "You now have v" + installedVersion + ".");
+    }
+    checkForUpdate();
+    setInterval(checkForUpdate.bind(null, false), 30 * 60 * 1000);
+    setInterval(offerUpdate, 2000);
+  }
+
   /* ── Start ── */
   selectMode(defaultMode.value || recall("trapshack_mode") || "zm");
   showQuality();
@@ -1155,4 +1337,5 @@
     );
   })();
   setTimeout(checkInstall, 300);
+  setTimeout(startUpdates, 600);
 })();

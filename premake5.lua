@@ -799,6 +799,7 @@ filter({})
 
 files({ "./src/tests/**.cpp", "./src/common/trapshack/**.hpp", "./src/common/trapshack/**.cpp" })
 includedirs({ "./src/common", "./src" })
+rapidjson.import()
 links({ "advapi32", "shell32" })
 
 local tlsdll_proj = project("tlsdll")

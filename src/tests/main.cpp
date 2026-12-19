@@ -4,10 +4,15 @@
 #include <trapshack/packet_queue.hpp>
 #include <trapshack/page_data.hpp>
 #include <trapshack/pending_join.hpp>
+#include <trapshack/release.hpp>
 #include <trapshack/virtual_address.hpp>
 
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
 
 int steam_check();
 
@@ -177,6 +182,91 @@ void workshop_pages_give_their_lists() {
   CHECK(embedded_list(R"(x="{\"results\":[{\"title\":)", "results").empty());
   CHECK(embedded_list(R"(x="{\"results\":[1,2";)", "results").empty());
 }
+
+std::string release_json(const std::string &tag, const std::string &url,
+                         const std::string &digest,
+                         const std::string &extra = "") {
+  return R"({"tag_name":")" + tag + R"(",)" + extra +
+         R"("assets":[{"name":"SHA256.txt","size":91,"browser_download_url":"x"},)"
+         R"({"name":"TrapShack.T7.Client.exe","size":11059712,"digest":")" +
+         digest + R"(","browser_download_url":")" + url + R"("}]})";
+}
+
+const std::string DOWNLOAD = "https://github.com/Kronos-VII/TrapShack-T7-Client/"
+                             "releases/download/v1.0.6/TrapShack.T7.Client.exe";
+const std::string DIGEST = "sha256:" + std::string(64, 'a');
+
+void releases_are_read() {
+  const auto found = parse_release(release_json("v1.0.6", DOWNLOAD, DIGEST));
+  CHECK(found && found->version == "1.0.6" && found->url == DOWNLOAD &&
+        found->sha256 == std::string(64, 'a') && found->size == 11059712);
+}
+
+void untrusted_releases_are_refused() {
+  CHECK(!parse_release(""));
+  CHECK(!parse_release("[]"));
+  CHECK(!parse_release(R"({"message":"rate limit exceeded"})"));
+  CHECK(!parse_release(release_json("latest", DOWNLOAD, DIGEST)));
+  CHECK(!parse_release(release_json("v1.0.6", DOWNLOAD, "")));
+  CHECK(!parse_release(release_json("v1.0.6", DOWNLOAD, "sha256:abc")));
+  CHECK(!parse_release(
+      release_json("v1.0.6", "https://example.com/TrapShack.exe", DIGEST)));
+  CHECK(!parse_release(release_json(
+      "v1.0.6", "http" + DOWNLOAD.substr(5), DIGEST)));
+  CHECK(!parse_release(
+      release_json("v1.0.6", DOWNLOAD, DIGEST, R"("draft":true,)")));
+  CHECK(!parse_release(
+      release_json("v1.0.6", DOWNLOAD, DIGEST, R"("prerelease":true,)")));
+}
+
+void only_higher_versions_are_newer() {
+  CHECK(is_newer_version("1.0.6", "1.0.5"));
+  CHECK(is_newer_version("1.0.10", "1.0.9"));
+  CHECK(is_newer_version("2.0.0", "1.9.9"));
+  CHECK(!is_newer_version("1.0.5", "1.0.5"));
+  CHECK(!is_newer_version("1.0.4", "1.0.5"));
+  for (const char *bad : {"", "1", "1.0", "1.0.x", "1.0.6.1", "v1.0.6", "1..6",
+                          "-1.0.6", "99999999999.0.0"})
+    CHECK(!is_newer_version(bad, "0.0.1"));
+}
+
+void write_text(const std::filesystem::path &file, const std::string &text) {
+  std::ofstream(file, std::ios::binary) << text;
+}
+std::string read_text(const std::filesystem::path &file) {
+  std::ifstream stream(file, std::ios::binary);
+  return {std::istreambuf_iterator<char>(stream), {}};
+}
+
+void programs_are_replaced_safely() {
+  namespace fs = std::filesystem;
+  const fs::path folder = fs::temp_directory_path() / "trapshack_tests";
+  fs::remove_all(folder);
+  fs::create_directories(folder);
+  const fs::path program = folder / "TrapShack T7 Client.exe";
+  const fs::path fresh = folder / "fresh";
+
+  write_text(program, "one");
+  write_text(fresh, "two");
+  CHECK(replace_program(program, fresh));
+  CHECK(read_text(program) == "two" && !fs::exists(fresh));
+
+  // Again before the first one was cleaned up.
+  write_text(fresh, "three");
+  CHECK(replace_program(program, fresh));
+  CHECK(read_text(program) == "three");
+
+  // Nothing to put there: the program must survive.
+  CHECK(!replace_program(program, fresh));
+  CHECK(read_text(program) == "three");
+
+  write_text(folder / "friends.txt", "mine");
+  CHECK(remove_replaced_programs(program));
+  CHECK(std::distance(fs::directory_iterator(folder),
+                      fs::directory_iterator()) == 2);
+  CHECK(read_text(program) == "three");
+  fs::remove_all(folder);
+}
 } // namespace
 
 int main(const int argc, char **argv) {
@@ -197,6 +287,10 @@ int main(const int argc, char **argv) {
   party_status_round_trips();
   bad_party_status_is_refused();
   workshop_pages_give_their_lists();
+  releases_are_read();
+  untrusted_releases_are_refused();
+  only_higher_versions_are_newer();
+  programs_are_replaced_safely();
   std::puts(failures ? "tests failed" : "all tests passed");
   return failures ? 1 : 0;
 }

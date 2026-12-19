@@ -3061,6 +3061,92 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 #assetPoolsFieldset .settings-row {
   min-height: 4.4rem;
 }
+.update-card {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  padding: 1.3rem 1.7rem 1.3rem 1.5rem;
+}
+.update-card > .i {
+  width: 3.5rem;
+  height: 3.5rem;
+  color: #e90c18;
+  stroke-width: 1.6;
+}
+.update-card > div {
+  flex: 1;
+  min-width: 0;
+}
+.update-card h3 {
+  font-size: 1.98rem;
+  line-height: 2.4rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.update-card p {
+  font-size: 1.49rem;
+  line-height: 2rem;
+  color: #cfcfd4;
+}
+.update-card.is-new {
+  border-color: #7d1218;
+  background: linear-gradient(90deg, #26090c, #0a0b0e 70%);
+}
+.update-card .btn {
+  flex: none;
+  min-width: 19rem;
+}
+.update-versions {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1.4rem;
+  margin-bottom: 1.6rem;
+}
+.update-versions > div {
+  padding: 1.1rem 1.5rem;
+  border: 1px solid #26272c;
+  border-radius: var(--r-m);
+  background: #0a0b0e;
+}
+.update-versions > .is-new {
+  border-color: #7d1218;
+  background: #1d080a;
+}
+.update-versions span {
+  display: block;
+  font-size: 1.4rem;
+  line-height: 1.8rem;
+  color: #b9b9c0;
+}
+.update-versions strong {
+  font-size: 2.2rem;
+  line-height: 2.8rem;
+  font-weight: 600;
+  color: #fff;
+}
+.update-versions > .i {
+  width: 2.2rem;
+  height: 2.2rem;
+}
+.update-bar {
+  height: 0.8rem;
+  margin-top: 1.4rem;
+  border-radius: 0.4rem;
+  background: #202126;
+  overflow: hidden;
+}
+.update-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #b5030d, #f6121d);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.2s linear;
+}
+#updatePopup [hidden] {
+  display: none;
+}
 .about-card {
   display: flex;
   align-items: center;

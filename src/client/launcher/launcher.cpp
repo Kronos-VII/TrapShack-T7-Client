@@ -18,6 +18,7 @@
 #include "html/html_window.hpp"
 #include "launcher.hpp"
 #include "launcher_workshop.hpp"
+#include "updater.hpp"
 
 // In case of clangd compilation
 #if __has_include(<version.h>)
@@ -1618,11 +1619,13 @@ bool join_friend(const uint64_t id) {
 }
 
 bool run() {
+  updater::clean_up();
   steam_transport::start();
 
   // Use shared pointers for results to avoid capture-by-reference crashes on
   // exit
   std::shared_ptr<bool> run_game = std::make_shared<bool>(false);
+  std::shared_ptr<bool> restart = std::make_shared<bool>(false);
   std::shared_ptr<std::vector<std::string>> launch_options =
       std::make_shared<std::vector<std::string>>();
   {
@@ -1673,6 +1676,45 @@ bool run() {
         "getVersion",
         [](const std::vector<html_argument> & /*params*/) -> CComVariant {
           return CComVariant(SHORTVERSION);
+        });
+
+    window.get_html_frame()->register_callback(
+        "checkForUpdate",
+        [](const std::vector<html_argument> & /*params*/) -> CComVariant {
+          updater::check();
+          return {};
+        });
+
+    window.get_html_frame()->register_callback(
+        "installUpdate",
+        [](const std::vector<html_argument> & /*params*/) -> CComVariant {
+          // The game runs from the same file.
+          if (is_game_process_running())
+            return CComVariant("playing");
+          updater::install();
+          return CComVariant("ok");
+        });
+
+    window.get_html_frame()->register_callback(
+        "cancelUpdate",
+        [](const std::vector<html_argument> & /*params*/) -> CComVariant {
+          updater::cancel();
+          return {};
+        });
+
+    window.get_html_frame()->register_callback(
+        "updateState",
+        [](const std::vector<html_argument> & /*params*/) -> CComVariant {
+          return page_text(updater::state());
+        });
+
+    window.get_html_frame()->register_callback(
+        "restartToUpdate",
+        [&window, restart](const std::vector<html_argument> & /*params*/)
+            -> CComVariant {
+          *restart = true;
+          window.get_window()->close();
+          return {};
         });
 
     window.get_html_frame()->register_callback(
@@ -3096,6 +3138,12 @@ bool run() {
     window.get_html_frame()->load_url(path_to_file_url(get_launcher_ui_file()));
 
     window::run();
+  }
+
+  if (*restart) {
+    steam_transport::stop();
+    updater::start_new_version();
+    return false;
   }
 
   if (!launch_options->empty()) {

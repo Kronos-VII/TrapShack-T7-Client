@@ -334,6 +334,11 @@
               <header class="settings-head"><svg class="i" id="settingsTabIcon" aria-hidden="true"><use href="#i-rocket" /></svg><div><h2 id="settingsTabTitle">Launcher</h2><p id="settingsTabDesc">General launcher settings and behavior.</p></div><button type="button" class="btn" id="settingsResetBtn"><svg class="i" aria-hidden="true"><use href="#i-reset" /></svg>Reset to Default</button></header>
               <div class="settings-body">
             <div class="settings-tab-content active" id="settingsTabGeneral" data-stab="general">
+              <div class="settings-section update-card" id="updateCard">
+                <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>
+                <div aria-live="polite"><h3 id="updateTitle">TrapShack T7</h3><p id="updateDetail">Press the button to look for a new version.</p></div>
+                <button type="button" class="btn" id="updateBtn"><svg class="i" aria-hidden="true"><use href="#i-sync" /></svg><span id="updateBtnLabel">Check for Updates</span></button>
+              </div>
               <div class="settings-columns">
               <div class="settings-column">
                 <div class="settings-section">
@@ -2692,6 +2697,24 @@
         <div class="popup-actions popup-actions-center">
           <button type="button" class="btn" id="addFriendSteam">I have their code: open Steam</button>
           <button type="button" class="btn btn-primary" data-close="addFriendPopup">Done</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="popup-backdrop" id="updatePopup">
+      <div class="popup msg-popup" role="dialog" aria-modal="true" aria-labelledby="updatePopupTitle">
+        <div class="popup-header">
+          <h3 id="updatePopupTitle">Update available</h3>
+          <button type="button" class="popup-close" id="updateClose" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
+        </div>
+        <div class="popup-content">
+          <div class="update-versions"><div><span>You have</span><strong id="updateFrom"></strong></div><svg class="i" aria-hidden="true"><use href="#i-next" /></svg><div class="is-new"><span>New version</span><strong id="updateTo"></strong></div></div>
+          <p id="updateText" aria-live="polite"></p>
+          <div class="update-bar" id="updateBar" role="progressbar" aria-label="Download" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+        </div>
+        <div class="popup-actions popup-actions-center">
+          <button type="button" class="btn" id="updateLater">Later</button>
+          <button type="button" class="btn btn-primary" id="updateNow">Update Now</button>
         </div>
       </div>
     </div>
