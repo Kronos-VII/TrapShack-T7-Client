@@ -1328,9 +1328,11 @@ std::atomic_bool console_shown_once{false};
 
 void sys_show_console_stub() {
   if (!console_shown_once.exchange(true)) {
-    sys_show_console_hook.invoke<void>();
-    if (hide_external_console() && *game::s_wcd::hWnd) {
-      ShowWindow(*game::s_wcd::hWnd, SW_HIDE);
+    // The game's own function would put the window in front of everything.
+    // Opened minimized instead, it waits on the taskbar for whoever wants it.
+    game::sys::Sys_CreateConsole(GetModuleHandleW(nullptr));
+    if (!hide_external_console() && *game::s_wcd::hWnd) {
+      ShowWindow(*game::s_wcd::hWnd, SW_SHOWMINNOACTIVE);
     }
     reset_tab_cycle();
     update_completion_hint("");
@@ -1346,7 +1348,8 @@ void sys_show_console_stub() {
   }
 
   if (*game::s_wcd::hWnd) {
-    ShowWindow(*game::s_wcd::hWnd, SW_SHOW);
+    ShowWindow(*game::s_wcd::hWnd,
+               IsIconic(*game::s_wcd::hWnd) ? SW_RESTORE : SW_SHOW);
     SetForegroundWindow(*game::s_wcd::hWnd);
     if (*game::s_wcd::hwndInputLine)
       SetFocus(*game::s_wcd::hwndInputLine);
@@ -1481,8 +1484,7 @@ void sys_create_console_stub(const HINSTANCE h_instance) {
   SendMessageA(*game::s_wcd::hwndInputLine, WM_SETFONT,
                reinterpret_cast<WPARAM>(*game::s_wcd::hfBufferFont), 0);
 
-  SetFocus(*game::s_wcd::hwndInputLine);
-  restore_input_caret();
+  // No SetFocus here: it would take the keyboard away from the game.
   game::con::Con_GetTextCopy(
       text, std::min<int32_t>(0x4000, static_cast<int32_t>(sizeof(text))));
   append_text_with_severity(*game::s_wcd::hwndBuffer, text);

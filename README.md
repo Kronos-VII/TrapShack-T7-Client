@@ -12,7 +12,7 @@ Radmin and no port forwarding: Steam makes the connection.
 
 ## Download
 
-Get `trapshack.exe` from the
+Get **TrapShack T7 Client** from the
 [latest release](https://github.com/Kronos-VII/TrapShack-T7-Client/releases/latest).
 
 You need your own copy of Black Ops III on Steam, with Steam open and signed in.
@@ -41,7 +41,7 @@ build.bat
 
 | Script        | What it does                                                    |
 | :------------ | :-------------------------------------------------------------- |
-| `build.bat`   | Builds, runs the tests and puts `trapshack.exe` in the folder   |
+| `build.bat`   | Builds, runs the tests and puts the program in the folder       |
 | `push.bat`    | Saves your changes and uploads them to GitHub                   |
 | `release.bat` | Tags the next version and publishes it as a download on GitHub  |
 

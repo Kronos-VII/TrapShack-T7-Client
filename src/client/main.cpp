@@ -1009,6 +1009,7 @@ int main(int argc, char *argv[]) {
           return 0;
         }
 
+        launcher::mark_game_running();
         ensure_compatible_client_binary(client_binary);
       }
 

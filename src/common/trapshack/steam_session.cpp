@@ -6,6 +6,8 @@
 #endif
 #include <windows.h>
 
+#include <shellapi.h>
+
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
@@ -381,7 +383,7 @@ void run(const std::stop_token &stopping) {
   while (!stopping.stop_requested()) {
     if (!connected()) {
       if (!connect()) {
-        wait(5s);
+        wait(2s);
         continue;
       }
       next_health_check = std::chrono::steady_clock::now() + 1s;
@@ -421,6 +423,34 @@ void stop() {
   worker.request_stop();
   worker.join();
   events = {};
+}
+
+client_state steam_client() {
+  const std::wstring folder = steam_folder();
+  if (folder.empty() || GetFileAttributesW((folder + L"\\steam.exe").c_str()) ==
+                            INVALID_FILE_ATTRIBUTES)
+    return client_state::missing;
+  if (!steam_is_running())
+    return client_state::closed;
+  DWORD user{};
+  DWORD size = sizeof(user);
+  if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Valve\\Steam\\ActiveProcess",
+                   L"ActiveUser", RRF_RT_REG_DWORD, nullptr, &user,
+                   &size) != ERROR_SUCCESS ||
+      !user)
+    return client_state::signed_out;
+  return client_state::ready;
+}
+
+bool open_steam(const bool show) {
+  const std::wstring folder = steam_folder();
+  if (folder.empty())
+    return false;
+  const auto result = reinterpret_cast<intptr_t>(ShellExecuteW(
+      nullptr, L"open", (folder + L"\\steam.exe").c_str(),
+      show ? L"steam://open/main" : L"-silent", folder.c_str(),
+      show ? SW_SHOWNORMAL : SW_SHOWMINNOACTIVE));
+  return result > 32;
 }
 
 bool connected() {

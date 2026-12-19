@@ -8,6 +8,7 @@ rem   release.bat --dry-run  builds and checks, publishes nothing
 cd /d "%~dp0"
 title TrapShack release
 set "REPO=Kronos-VII/TrapShack-T7-Client"
+set "APP=TrapShack T7 Client.exe"
 set "TAG="
 set "TAGGED="
 set "DRY="
@@ -78,9 +79,10 @@ set "TAGGED=1"
 call "%~dp0build.bat" --no-pause || goto :failed
 
 set "OUT=build\release"
-if not exist "%OUT%" mkdir "%OUT%"
-copy /y "trapshack.exe" "%OUT%\trapshack.exe" >nul || goto :failed
-powershell -NoProfile -Command "(Get-FileHash 'build\release\trapshack.exe' -Algorithm SHA256).Hash.ToLower() + '  trapshack.exe' | Set-Content -Encoding ascii 'build\release\SHA256.txt'" || goto :failed
+if exist "%OUT%" rmdir /s /q "%OUT%"
+mkdir "%OUT%"
+copy /y "%APP%" "%OUT%\%APP%" >nul || goto :failed
+powershell -NoProfile -Command "(Get-FileHash 'build\release\TrapShack T7 Client.exe' -Algorithm SHA256).Hash.ToLower() + '  TrapShack.T7.Client.exe' | Set-Content -Encoding ascii 'build\release\SHA256.txt'" || goto :failed
 
 if defined DRY (
   git tag -d "!TAG!" >nul
@@ -91,11 +93,12 @@ if defined DRY (
 
 git push --atomic origin main "refs/tags/!TAG!" || goto :failed
 set "TAGGED="
-gh release create "!TAG!" "%OUT%\trapshack.exe" "%OUT%\SHA256.txt" --repo %REPO% --title "TrapShack T7 !TAG!" --notes-file docs\RELEASE-NOTES.md
+rem GitHub turns the spaces of a file name into dots, so the page gets a label.
+gh release create "!TAG!" "%OUT%\%APP%#%APP%" "%OUT%\SHA256.txt" --repo %REPO% --title "TrapShack T7 !TAG!" --notes-file docs\RELEASE-NOTES.md
 if errorlevel 1 (
   echo.
   echo ERROR: The code and !TAG! are on GitHub, but the download is not.
-  echo   Add build\release\trapshack.exe here:
+  echo   Add build\release\%APP% here:
   echo     https://github.com/%REPO%/releases/new?tag=!TAG!
   goto :failed
 )

@@ -124,10 +124,40 @@ bool draw_frame() {
   return success;
 }
 
+// Set once the game is unpacked and about to open its own window.
+std::atomic_bool game_is_starting{false};
+
+HWND visible_game_window() {
+  for (HWND found{};
+       (found = FindWindowExA(nullptr, found, "CoDBlackOps", nullptr));) {
+    DWORD owner{};
+    GetWindowThreadProcessId(found, &owner);
+    if (owner == GetCurrentProcessId() && IsWindowVisible(found))
+      return found;
+  }
+  return nullptr;
+}
+
+// Stays until the game's window is there. Closing earlier would leave a gap in
+// which Windows brings the launcher back to the front, above the game.
+bool hand_over_to_game() {
+  static const auto since = std::chrono::steady_clock::now();
+  const HWND game_window = visible_game_window();
+  if (!game_window && std::chrono::steady_clock::now() - since < 30s)
+    return false;
+  // Only when we are in front: somebody may have moved on to something else.
+  if (game_window && GetForegroundWindow() == window)
+    SetForegroundWindow(game_window);
+  DestroyWindow(window);
+  return true;
+}
+
 void draw() {
   show();
   while (draw_frame()) {
-    std::this_thread::sleep_for(1ms);
+    if (game_is_starting && hand_over_to_game())
+      break;
+    std::this_thread::sleep_for(5ms);
   }
 
   window = nullptr;
@@ -150,7 +180,7 @@ struct component final : client_component {
     }
   }
 
-  void post_unpack() override { destroy_window(); }
+  void post_unpack() override { game_is_starting = true; }
 };
 
 void hide() {

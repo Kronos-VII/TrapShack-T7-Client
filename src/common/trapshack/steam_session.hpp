@@ -45,6 +45,13 @@ struct handlers {
 void start(handlers callbacks);
 void stop();
 
+// How far the Steam client on this PC is, whether or not we are connected.
+enum class client_state { missing, closed, signed_out, ready };
+client_state steam_client();
+// Starts Steam. Hidden in the notification area, or with its window in front,
+// which is also where somebody who is signed out can sign in.
+bool open_steam(bool show);
+
 bool connected();
 // Why the last attempt to connect failed, for logs and the launcher.
 std::string last_error();

@@ -799,7 +799,7 @@ filter({})
 
 files({ "./src/tests/**.cpp", "./src/common/trapshack/**.hpp", "./src/common/trapshack/**.cpp" })
 includedirs({ "./src/common", "./src" })
-links({ "advapi32" })
+links({ "advapi32", "shell32" })
 
 local tlsdll_proj = project("tlsdll")
 kind("SharedLib")

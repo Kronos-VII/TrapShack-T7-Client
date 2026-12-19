@@ -366,13 +366,9 @@
     showQuality();
   };
 
-  /* ── Motion: only while somebody can see it ── */
+  /* ── Embers: only while somebody can see them ── */
   var gameRunning = false;
   function updateMotion() {
-    document.documentElement.classList.toggle(
-      "paused",
-      document.hidden || gameRunning
-    );
     var burning =
       page === "main" &&
       !document.hidden &&
@@ -762,13 +758,81 @@
     return row;
   }
 
-  function emptyText() {
-    if (current.playing)
-      return "Black Ops III is running. Use the friends menu in the game.";
-    if (!current.connected) return "Open Steam and sign in to see your friends.";
-    return "Friends you add on Steam show up here.";
+  /* ── Steam: opened quietly when the friends list needs it ── */
+  var STEAM_PATIENCE = 45000;
+  var steamSince = 0;
+  var steamSeen = false;
+  function steamView() {
+    if (current.connected) return "ready";
+    if (current.steam === "missing") return "missing";
+    var waiting = Date.now() - steamSince < STEAM_PATIENCE;
+    if (current.steam === "closed") return waiting ? "opening" : "closed";
+    if (current.playing) return "playing";
+    if (waiting) return "connecting";
+    return current.steam === "signedOut" ? "signedOut" : "stuck";
   }
+  function openSteam(show) {
+    steamSince = Date.now();
+    steamSeen = false;
+    ask("openSteam", !!show);
+    render();
+  }
+  // For anything that needs friends. Does nothing when Steam is already there.
+  function needSteam() {
+    if (steamView() !== "closed") return;
+    openSteam(false);
+    T7.toast(
+      "Opening Steam",
+      "It starts in the background. Your friends appear here in a moment."
+    );
+  }
+  function watchSteam() {
+    // After a game or a short drop the launcher connects again by itself.
+    if (current.connected || (current.playing && current.steam !== "closed")) {
+      steamSince = Date.now();
+      steamSeen = true;
+      return;
+    }
+    if (current.steam === "closed") {
+      // Closed again by hand, so there is nothing to wait for.
+      if (steamSeen) steamSince = 0;
+      steamSeen = false;
+    } else if (!steamSeen) {
+      // Just found running: give it time to sign in and answer.
+      steamSeen = true;
+      steamSince = Date.now();
+    }
+  }
+  function listNote(view) {
+    var notes = {
+      ready: ["users", "No friends yet", "Friends you add on Steam show up here."],
+      opening: ["", "Opening Steam", "Your friends appear here as soon as it is ready."],
+      connecting: ["", "Connecting to Steam", "Your friends appear here in a moment."],
+      closed: ["steam", "Steam is closed", "Your friends list comes from Steam.", "Open Steam", false],
+      signedOut: ["steam", "Sign in to Steam", "Sign in once and your friends appear here by themselves.", "Open Steam", true],
+      stuck: ["steam", "Steam is not answering", "Open Steam and check that you are signed in and online.", "Open Steam", true],
+      missing: ["steam", "Steam is not installed", "You need Steam to play Black Ops III with friends.", "Get Steam"],
+      playing: ["pad", "You are in a game", "Invite friends from Social in the game. This list comes back when you close it."],
+    };
+    var note = notes[view];
+    var node = el("div", "list-note");
+    node.setAttribute("role", "status");
+    if (note[0]) node.innerHTML = T7.icon(note[0]);
+    else node.append(el("span", "spinner"));
+    node.append(el("strong", "", note[1]), el("p", "", note[2]));
+    if (note[3]) {
+      var act = button("btn btn-primary", "", note[3]);
+      act.onclick = function () {
+        if (view === "missing") openUrl("https://store.steampowered.com/about/");
+        else openSteam(note[4]);
+      };
+      node.append(act);
+    }
+    return node;
+  }
+  var shownView = "";
   function renderFriends() {
+    shownView = steamView();
     var friends = (current.friends || []).slice().sort(function (a, b) {
       return (
         (sortBy === "online" ? ORDER[a.state] - ORDER[b.state] : 0) ||
@@ -793,14 +857,16 @@
         "(" + shown.length + ")";
       if (!shown.length)
         list.replaceChildren(
-          el("p", "quiet", friends.length ? "No friends match this search." : emptyText())
+          friends.length
+            ? el("p", "quiet", "No friends match this search.")
+            : listNote(shownView)
         );
       else list.replaceChildren.apply(list, shown.map(friendRow));
     });
     var count = function (test) {
-      return String(friends.filter(test).length);
+      return current.connected ? String(friends.filter(test).length) : "\u2013";
     };
-    $("statFriends").textContent = friends.length;
+    $("statFriends").textContent = current.connected ? friends.length : "\u2013";
     $("statOnline").textContent = count(function (f) {
       return f.state !== "offline";
     });
@@ -912,6 +978,7 @@
   $("friendSearch").oninput = renderFriends;
   $("friendFilter").onchange = renderFriends;
   $("friendsRefresh").onclick = function () {
+    needSteam();
     lastState = "";
     refreshFriends();
   };
@@ -927,11 +994,16 @@
     renderParty();
     var status = $("steamStatus");
     status.classList.toggle("is-on", !!current.connected || !!current.playing);
-    status.textContent = current.connected
-      ? "Steam Linked"
-      : current.playing
-        ? "In Game"
-        : "Steam Is Closed";
+    status.textContent = {
+      ready: "Steam Linked",
+      playing: "In Game",
+      opening: "Opening Steam",
+      connecting: "Connecting",
+      closed: current.playing ? "In Game" : "Steam Is Closed",
+      signedOut: "Steam Signed Out",
+      stuck: "Steam Not Ready",
+      missing: "Steam Missing",
+    }[steamView()];
     if (current.myName) nameInput.placeholder = current.myName;
   }
   function announceParties() {
@@ -962,9 +1034,10 @@
         updatePlay();
         updateMotion();
       }
+      watchSteam();
       render();
       if (current.connected) announceParties();
-    }
+    } else if (steamView() !== shownView) render();
     if (current.error) T7.showMessage("Invite", current.error);
     // An invite accepted in Steam starts the game, which then joins the host.
     if (current.joining && !current.playing && !joining) {
@@ -984,6 +1057,9 @@
   showQuality();
   render();
   refreshFriends();
+  document.addEventListener("t7-page", function (e) {
+    if (e.detail === "friends") needSteam();
+  });
   // Slower in the background, where nobody is watching the list.
   (function tick() {
     setTimeout(

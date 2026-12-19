@@ -6,13 +6,14 @@ No Radmin, no port forwarding, no servers. Steam makes the connection.
 
 - Black Ops III installed through Steam
 - Steam open and signed in, and each other on the Steam friends list
-- The same `trapshack.exe`
+- The same version of TrapShack T7 Client
 
 ## First test on two PCs
 
 Close Radmin on both PCs first, so you know Steam is doing the work.
 
-1. Both: open `trapshack.exe`. The top right should say **Steam connected**.
+1. Both: open TrapShack T7 Client. The bottom left should say **Steam Linked**.
+   If Steam is closed, click **Friends** and TrapShack opens it for you.
 2. Host: pick Zombies and press **Play**. The game opens in the private lobby.
 3. Host: open **Social**, pick your friend and invite them.
 4. Friend: accept the invite in Steam, with TrapShack already open.
@@ -29,6 +30,6 @@ Do the same once in Multiplayer.
 - **The invite does nothing:** open TrapShack before accepting it. Steam lists it
   as Spacewar and cannot start TrapShack by itself.
 - **"Could not reach your friend through Steam":** check that you are Steam
-  friends and both show **Steam connected**, then send a new invite.
-- **Version mismatch:** use the same `trapshack.exe` on both PCs.
+  friends and both show **Steam Linked**, then send a new invite.
+- **Version mismatch:** download the latest TrapShack on both PCs.
 - **Custom map or mod:** the friend needs it too. The Workshop page downloads it.

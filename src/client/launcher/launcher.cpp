@@ -690,6 +690,21 @@ bool workshop_remove_by_path(const std::string &path_str, std::string &error) {
 }
 
 namespace {
+// The game runs inside our own program, so its file name says nothing: people
+// rename downloads, and a second launcher has the same name.
+constexpr const wchar_t GAME_MUTEX[] = L"Local\\TrapShackT7Game";
+// The game this launcher started, until it has made the mutex.
+std::atomic<HANDLE> started_game{nullptr};
+
+bool is_our_game_running() {
+  if (const HANDLE mutex = OpenMutexW(SYNCHRONIZE, FALSE, GAME_MUTEX)) {
+    CloseHandle(mutex);
+    return true;
+  }
+  const HANDLE process = started_game.load();
+  return process && WaitForSingleObject(process, 0) == WAIT_TIMEOUT;
+}
+
 constexpr std::string_view IMAGE_EXTENSIONS[] = {".jpg",  ".jpeg", ".png",
                                                  ".webp", ".gif",  ".bmp"};
 
@@ -1230,7 +1245,9 @@ bool relaunch_with_launch_options(const std::vector<std::string> &options) {
 
     if (process_info.hProcess &&
         process_info.hProcess != INVALID_HANDLE_VALUE) {
-      CloseHandle(process_info.hProcess);
+      if (const HANDLE previous =
+              started_game.exchange(process_info.hProcess))
+        CloseHandle(previous);
     }
 
     return true;
@@ -1404,7 +1421,13 @@ std::string get_steam_workshop_preview_url(const std::string &workshop_id) {
   }
 }
 
+// Windows lets go of it when the process ends, however it ends.
+void mark_game_running() { CreateMutexW(nullptr, FALSE, GAME_MUTEX); }
+
 bool is_game_process_running() {
+  if (is_our_game_running())
+    return true;
+
   const DWORD self_pid = GetCurrentProcessId();
   const HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
   if (snap == INVALID_HANDLE_VALUE)
@@ -1430,11 +1453,6 @@ bool is_game_process_running() {
         return true;
       }
 
-      // Check for other TrapShack instances
-      if (_wcsicmp(name.c_str(), L"trapshack.exe") == 0) {
-        CloseHandle(snap);
-        return true;
-      }
     } while (Process32NextW(snap, &pe));
   }
 
@@ -1496,6 +1514,23 @@ std::string friends_state() {
   writer.StartObject();
   writer.Key("connected");
   writer.Bool(trapshack::steam_session::connected());
+
+  writer.Key("steam");
+  switch (trapshack::steam_session::steam_client()) {
+    using enum trapshack::steam_session::client_state;
+  case missing:
+    writer.String("missing");
+    break;
+  case closed:
+    writer.String("closed");
+    break;
+  case signed_out:
+    writer.String("signedOut");
+    break;
+  case ready:
+    writer.String("ready");
+    break;
+  }
 
   // While the game runs it handles invites itself, so leave Steam to it.
   const bool playing = is_game_process_running();
@@ -1605,6 +1640,15 @@ bool run() {
           if (folder.is_absolute() && std::filesystem::is_directory(folder, error))
             ShellExecuteW(nullptr, L"explore", folder.c_str(), nullptr, nullptr,
                           SW_SHOWNORMAL);
+          return {};
+        });
+
+    window.get_html_frame()->register_callback(
+        "openSteam",
+        [](const std::vector<html_argument> &params) -> CComVariant {
+          trapshack::steam_session::open_steam(!params.empty() &&
+                                               params[0].is_bool() &&
+                                               params[0].get_bool());
           return {};
         });
 

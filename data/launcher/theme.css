@@ -845,6 +845,55 @@ select option {
   color: var(--text-2);
   text-align: center;
 }
+/* The friends list while there is nobody to show. */
+.list-note {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: 100%;
+  padding: 1.6rem 2rem;
+  text-align: center;
+}
+.list-note > .i {
+  width: 4.4rem;
+  height: 4.4rem;
+  margin-bottom: 0.6rem;
+  color: var(--text-2);
+}
+.list-note > .spinner {
+  width: 3.4rem;
+  height: 3.4rem;
+  margin-bottom: 1rem;
+}
+.list-note strong {
+  font-size: 1.85rem;
+  line-height: 2.2rem;
+  font-weight: 600;
+}
+.list-note p {
+  max-width: 46rem;
+  font-size: 1.55rem;
+  line-height: 2.1rem;
+  color: var(--text-2);
+}
+.list-note .btn {
+  margin-top: 1rem;
+}
+.home-social .list-note > .i,
+.home-social .list-note > .spinner {
+  width: 2.6rem;
+  height: 2.6rem;
+  margin-bottom: 0.2rem;
+}
+.home-social .list-note {
+  gap: 0.3rem;
+  padding: 0.6rem 2rem;
+}
+.home-social .list-note .btn {
+  margin-top: 0.5rem;
+}
 .spinner,
 .loading-spinner {
   width: 2.2rem;
@@ -3659,11 +3708,6 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .low-backgrounds .stat-icon .i,
 .low-backgrounds .brand .t7 {
   filter: none;
-}
-.paused *,
-.paused *::before,
-.paused *::after {
-  animation-play-state: paused !important;
 }
 .reduced-motion *,
 .reduced-motion *::before,

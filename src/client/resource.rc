@@ -50,9 +50,9 @@ BEGIN
             VALUE "CompanyName", "TrapShack"
             VALUE "FileDescription", "TrapShack T7 Client"
             VALUE "FileVersion", VERSION_FILE
-            VALUE "InternalName", "trapshack"
+            VALUE "InternalName", "TrapShack T7 Client"
             VALUE "LegalCopyright", "GPLv3. See Credits in the launcher."
-            VALUE "OriginalFilename", "trapshack.exe"
+            VALUE "OriginalFilename", "TrapShack T7 Client.exe"
             VALUE "ProductName", "TrapShack T7 Client"
             VALUE "ProductVersion", VERSION_PRODUCT
         END

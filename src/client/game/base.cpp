@@ -11,7 +11,7 @@ const utils::nt::library &get_host_library() {
     utils::nt::library host{};
     if (!host || host == utils::nt::library::get_by_address(get_engine_base)) {
       throw std::runtime_error("Invalid host application - Make sure you place "
-                               "trapshack.exe next to BlackOps3.exe!");
+                               "TrapShack next to BlackOps3.exe!");
     }
 
     return host;

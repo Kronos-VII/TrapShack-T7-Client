@@ -1,10 +1,11 @@
 @echo off
 setlocal
-rem Builds TrapShack and puts the finished trapshack.exe in this folder.
+rem Builds TrapShack and puts the finished program in this folder.
 rem   build.bat            build, test, wait for a key
 rem   build.bat --no-pause for use from other scripts
 
 cd /d "%~dp0"
+set "APP=TrapShack T7 Client.exe"
 set "TITLE_TEXT=TrapShack build"
 title %TITLE_TEXT%
 set "FAILED="
@@ -44,15 +45,17 @@ echo [2/3] Testing...
 build\bin\x64\Release\tests.exe || goto :failed
 
 echo.
-echo [3/3] Copying trapshack.exe here...
-copy /y "build\bin\x64\Release\trapshack.exe" "trapshack.exe" >nul
+echo [3/3] Copying %APP% here...
+copy /y "build\bin\x64\Release\trapshack.exe" "%APP%" >nul
 if errorlevel 1 (
-  echo ERROR: trapshack.exe is in use. Close TrapShack and try again.
+  echo ERROR: %APP% is in use. Close TrapShack and try again.
   goto :failed
 )
 
 echo.
-echo Done: %~dp0trapshack.exe
+rem Its name before 1.0.2. Two copies side by side only confuse.
+if exist "trapshack.exe" del /q "trapshack.exe" 2>nul
+echo Done: %~dp0%APP%
 if /i not "%~1"=="--no-pause" pause
 exit /b 0
 
