@@ -18,6 +18,9 @@ struct friend_info {
   bool online{};
   // Running TrapShack right now.
   bool in_client{};
+  // Playing Black Ops III without TrapShack, or some other game.
+  bool in_bo3{};
+  bool in_other_game{};
   // What the friend published for others to join, empty when closed.
   std::string connect;
   // What the friend published about their party, see party_status.hpp.

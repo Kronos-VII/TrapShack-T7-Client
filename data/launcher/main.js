@@ -23,17 +23,13 @@
     "#launchDropdown .launch-option-card"
   );
   var modsPagination = document.getElementById("modsPagination");
-  var modsPrevPageBtn = document.getElementById("modsPrevPageBtn");
-  var modsNextPageBtn = document.getElementById("modsNextPageBtn");
-  var modsPageLabel = document.getElementById("modsPageLabel");
   var librarySearchInput = document.getElementById("librarySearchInput");
   var librarySearchClearBtn = document.getElementById("librarySearchClearBtn");
-  var libraryViewToggleBtn = document.getElementById("libraryViewToggleBtn");
   var libraryItemCount = document.getElementById("libraryItemCount");
   var workshopRefreshBtn = document.getElementById("workshopRefreshBtn");
   var modsItemsCache = [];
   var modsPage = 1;
-  var modsPageSize = 12;
+  var modsPageSize = 24;
   var modsInitialized = false;
   var modsRefreshInFlight = false;
   var modsRefreshQueued = false;
@@ -45,64 +41,23 @@
 
 
   var workshopBrowseGrid = document.getElementById("workshopBrowseGrid");
-  var workshopViewToggleBtn = document.getElementById("workshopViewToggleBtn");
   var workshopSearchInput = document.getElementById("workshopSearchInput");
-  var workshopSearchBtn = document.getElementById("workshopSearchBtn");
   var workshopBrowseRefreshBtn = document.getElementById(
     "workshopBrowseRefreshBtn"
-  );
-  var workshopBrowseClearBtn = document.getElementById(
-    "workshopBrowseClearBtn"
   );
   var workshopBrowsePagination = document.getElementById(
     "workshopBrowsePagination"
   );
   var workshopBrowseItems = [];
   var workshopBrowseCurrentPage = 1;
-  var workshopBrowseItemsPerPage = 10;
+  var workshopBrowseItemsPerPage = 8;
   var workshopBrowseLoading = false;
   var workshopBrowseMode = "browse";
   var workshopBrowseSearchTerm = "";
   var workshopBrowseError = "";
   var workshopBrowseSource = "none";
-  var workshopBrowseCacheKey = "workshopBrowseCache";
   var workshopBrowseFetchedSort = "";
   var _workshopBrowsePollInterval = null;
-
-  var workshopViewMode = "grid";
-  try {
-    if (localStorage.getItem("workshopViewMode") === "single") {
-      workshopViewMode = "single";
-    }
-  } catch (e) {}
-
-  function applyWorkshopViewMode() {
-    var single = workshopViewMode === "single";
-    if (workshopBrowseGrid) {
-      if (single) workshopBrowseGrid.classList.add("single-column");
-      else workshopBrowseGrid.classList.remove("single-column");
-    }
-    if (workshopViewToggleBtn) {
-      workshopViewToggleBtn.textContent = single
-        ? "Two columns"
-        : "Single column";
-      workshopViewToggleBtn.setAttribute(
-        "aria-pressed",
-        single ? "true" : "false"
-      );
-    }
-  }
-
-  if (workshopViewToggleBtn) {
-    workshopViewToggleBtn.onclick = function () {
-      workshopViewMode = workshopViewMode === "single" ? "grid" : "single";
-      try {
-        localStorage.setItem("workshopViewMode", workshopViewMode);
-      } catch (e) {}
-      applyWorkshopViewMode();
-    };
-  }
-  applyWorkshopViewMode();
 
   var workshopOverlay = document.getElementById("workshopOverlay");
   var workshopModal = document.getElementById("workshopModal");
@@ -118,7 +73,9 @@
     "workshopModalDownloadBtn"
   );
   var workshopFilterSelect = document.getElementById("workshopFilterSelect");
-  var workshopTypeSelect = document.getElementById("workshopTypeSelect");
+  var workshopTabs = document.querySelectorAll("#workshopTabs .segment");
+  var workshopType = "";
+  var workshopTimeSelect = document.getElementById("workshopTimeSelect");
   var workshopModeSelect = document.getElementById("workshopModeSelect");
 
   var libraryOverlay = document.getElementById("libraryOverlay");
@@ -271,26 +228,6 @@
       .replace(/^\s+|\s+$/g, "");
   }
 
-  function saveWorkshopCache(items) {
-    try {
-      localStorage.setItem(
-        workshopBrowseCacheKey,
-        JSON.stringify({ timestamp: Date.now(), items: items })
-      );
-    } catch (e) {}
-  }
-
-  function loadWorkshopCache() {
-    try {
-      var cached = localStorage.getItem(workshopBrowseCacheKey);
-      if (!cached) return null;
-      var data = JSON.parse(cached);
-      return data.items || null;
-    } catch (e) {
-      return null;
-    }
-  }
-
   var externalBridge = null;
   function getExternal() {
     if (externalBridge) return externalBridge;
@@ -387,6 +324,23 @@
     if (stored && playerName) playerName.value = stored;
   } catch (e) {}
 
+  var launchArgs = document.getElementById("settingsLaunchArgs");
+  function launchArgTokens() {
+    return (launchArgs.value || "")
+      .replace(/["']/g, "")
+      .split(/\s+/)
+      .filter(Boolean);
+  }
+  function saveLaunchOptions() {
+    var options = window.getSelectedLaunchOption();
+    try {
+      localStorage.setItem("trapshack_launch_options", options);
+      getExternal().saveLaunchOptions(options);
+    } catch (e) {}
+    document.dispatchEvent(new CustomEvent("t7-options"));
+  }
+  launchArgs.onchange = saveLaunchOptions;
+
   try {
     var storedOpts = null;
     try {
@@ -408,6 +362,7 @@
           .replace(/^\s+|\s+$/g, "");
         if (trimmed) parts.push(trimmed);
       }
+      var known = {};
       for (var i = 0; i < launchOptionCards.length; i++) {
         var optVal = (
           launchOptionCards[i].getAttribute("data-option") || ""
@@ -415,6 +370,7 @@
         var legacyOptVal = (
           launchOptionCards[i].getAttribute("data-option-legacy") || ""
         ).toLowerCase();
+        known[optVal] = known[legacyOptVal] = true;
         for (var j = 0; j < parts.length; j++) {
           if (optVal && (optVal === parts[j] || legacyOptVal === parts[j])) {
             launchOptionCards[i].classList.add("active");
@@ -422,6 +378,11 @@
           }
         }
       }
+      launchArgs.value = parts
+        .filter(function (part) {
+          return !known[part];
+        })
+        .join(" ");
     }
   } catch (e) {}
 
@@ -447,6 +408,8 @@
     formatSize: formatSize,
     setPage: setPage,
     setting: getSetting,
+    setSetting: setSetting,
+    filterLibrary: filterLibrary,
     toast: function (title, body) {
       showMessage(title, body);
     },
@@ -491,7 +454,7 @@
         if (opt) selected.push(opt);
       }
     }
-    return selected.join(" ");
+    return selected.concat(launchArgTokens()).join(" ");
   };
 
   for (var oi = 0; oi < launchOptionCards.length; oi++) {
@@ -499,15 +462,7 @@
       card.onclick = function (e) {
         e.stopPropagation();
         card.classList.toggle("active");
-        try {
-          localStorage.setItem(
-            "trapshack_launch_options",
-            window.getSelectedLaunchOption()
-          );
-          var ex = getExternal();
-          if (ex && ex.saveLaunchOptions)
-            ex.saveLaunchOptions(window.getSelectedLaunchOption());
-        } catch (e2) {}
+        saveLaunchOptions();
       };
     })(launchOptionCards[oi]);
   }
@@ -566,13 +521,6 @@
         setPage(btn.getAttribute("data-page"));
       };
     })(navBtns[ni]);
-  }
-
-  var navLogo = document.querySelector(".nav-logo");
-  if (navLogo) {
-    navLogo.onclick = function () {
-      setPage("main");
-    };
   }
 
   function formatSize(bytes) {
@@ -726,17 +674,24 @@
     workshopBrowseItems = Array.isArray(state.items) ? state.items : [];
   }
 
+  // What Steam has to sort; the rest is sorted here.
   function workshopBrowseSort() {
-    var sort = workshopFilterSelect ? workshopFilterSelect.value : "";
-    return sort === "mostsubs" || sort === "trendweek" ? sort : "mostrecent";
+    var sort = workshopFilterSelect.value;
+    if (sort === "trend") return "trend" + workshopTimeSelect.value;
+    return sort === "mostsubs" || sort === "rating" ? "mostsubs" : "mostrecent";
+  }
+  function workshopSection() {
+    return workshopType === "collections" ? "collections" : "";
+  }
+  function workshopRequest() {
+    return workshopSection() + ":" + workshopBrowseSort();
   }
 
   function loadWorkshopBrowse(page) {
     cancelWorkshopPoll();
-    if (workshopBrowseFetchedSort !== workshopBrowseSort()) {
+    if (workshopBrowseFetchedSort !== workshopRequest())
       workshopBrowseItems = [];
-    }
-    workshopBrowseFetchedSort = workshopBrowseSort();
+    workshopBrowseFetchedSort = workshopRequest();
     workshopBrowseLoading = true;
     workshopBrowseMode = "browse";
     workshopBrowseError = "";
@@ -747,7 +702,11 @@
     try {
       var ex = getExternal();
       if (ex && ex.workshopBrowse) {
-        ex.workshopBrowse(workshopBrowseCurrentPage, workshopBrowseFetchedSort);
+        ex.workshopBrowse(
+          workshopBrowseCurrentPage,
+          workshopBrowseSort(),
+          workshopSection()
+        );
         pollWorkshopBrowseResults();
       } else {
         workshopBrowseLoading = false;
@@ -841,26 +800,82 @@
   }
 
   function showWorkshopLoading() {
-    if (workshopBrowsePagination)
-      workshopBrowsePagination.style.display = "none";
-    workshopBrowseGrid.innerHTML =
-      '<div class="workshop-loading"><div class="loading-spinner"></div><span>Loading workshop items...</span></div>';
+    workshopBrowsePagination.style.visibility = "hidden";
+    var card = '<div class="card ws-card is-loading"></div>';
+    workshopBrowseGrid.innerHTML = new Array(9).join(card);
+  }
+
+  function emptyState(name, message) {
+    return (
+      '<div class="empty-state">' + icon(name) + "<div>" +
+      escapeHtml(message) + "</div></div>"
+    );
   }
 
   function showWorkshopEmpty(message) {
-    workshopBrowseGrid.innerHTML =
-      '<div class="workshop-browse-empty"><div class="empty-state-icon">' + icon("box") + '</div><div>' +
-      escapeHtml(message || "No items found") +
-      "</div></div>";
-    if (workshopBrowsePagination)
-      workshopBrowsePagination.style.display = "none";
+    workshopBrowseGrid.innerHTML = emptyState(
+      "box",
+      message || "No items found"
+    );
+    workshopBrowsePagination.style.visibility = "hidden";
   }
 
-  function showErrorOrCache(errorMessage) {
-    workshopBrowseError = errorMessage || "";
-    if (workshopBrowseItems.length > 0) renderWorkshopBrowse();
-    else showWorkshopEmpty(workshopBrowseError);
+  // Page buttons shared by the Workshop and the Library.
+  function showPager(node, page, size, total, go) {
+    var pages = Math.ceil(total / size) || 1;
+    node.innerHTML = "";
+    function add(label, target, className, name) {
+      var button = document.createElement("button");
+      button.type = "button";
+      if (className) button.className = className;
+      button.innerHTML = label;
+      button.disabled = target < 1 || target > pages;
+      if (name) button.setAttribute("aria-label", name);
+      button.onclick = function () {
+        if (target !== page) go(target);
+      };
+      node.appendChild(button);
+    }
+    function gap() {
+      var dots = document.createElement("span");
+      dots.className = "page-ellipsis";
+      dots.textContent = "...";
+      node.appendChild(dots);
+    }
+    add(icon("prev"), page - 1, "", "Previous page");
+    var first = Math.max(1, Math.min(page - 2, pages - 4));
+    var last = Math.min(pages, first + 4);
+    if (first > 1) add("1", 1);
+    if (first > 2) gap();
+    for (var p = first; p <= last; p++)
+      add(String(p), p, p === page ? "page-active" : "");
+    if (last < pages - 1) gap();
+    if (last < pages) add(String(pages), pages);
+    add(icon("next"), page + 1, "", "Next page");
+    var info = document.createElement("span");
+    info.className = "page-info";
+    info.textContent =
+      "Showing " + ((page - 1) * size + 1) + "\u2013" +
+      Math.min(page * size, total) + " of " + total + " results";
+    node.appendChild(info);
+    node.style.display = "";
+    node.style.visibility = "";
   }
+
+  function shortSize(bytes) {
+    return bytes > 1073741824
+      ? (bytes / 1073741824).toFixed(1) + " GB"
+      : Math.max(1, Math.round(bytes / 1048576)) + " MB";
+  }
+  function starText(item) {
+    var stars = parseInt(item.starRating, 10) || 0;
+    return stars > 0 ? stars + ".0" : "New";
+  }
+  function itemKind(item) {
+    if (item.children) return "Collection";
+    return (item.tags || []).indexOf("Map") !== -1 ? "Map" : "Mod";
+  }
+  var KIND_ICONS = { Map: "map", Mod: "wrench", Collection: "layers" };
 
   function renderWorkshopBrowse() {
     workshopBrowseGrid.innerHTML = "";
@@ -902,7 +917,7 @@
       filteredItems = searched;
     }
 
-    var typeFilter = workshopTypeSelect ? workshopTypeSelect.value : "";
+    var typeFilter = workshopSection() ? "" : workshopType;
     var modeFilter = workshopModeSelect ? workshopModeSelect.value : "";
     if (typeFilter || modeFilter) {
       filteredItems = filteredItems.filter(function (item) {
@@ -921,7 +936,7 @@
       filteredItems = filteredItems.slice(0).sort(function (a, b) {
         return (parseInt(b.subs, 10) || 0) - (parseInt(a.subs, 10) || 0);
       });
-    } else if (sortMode === "trend") {
+    } else if (sortMode === "rating") {
       filteredItems = filteredItems.slice(0).sort(function (a, b) {
         var rA = parseInt(a.starRating, 10) || 0;
         var rB = parseInt(b.starRating, 10) || 0;
@@ -966,188 +981,91 @@
     for (var i = start; i < end; i++) {
       var it = filteredItems[i];
       var card = document.createElement("div");
-      card.className = "workshop-item-card";
-
-      var imageHtml = it.imageUrl
-        ? '<div class="workshop-item-image"><img src="' +
-          escapeHtml(it.imageUrl) +
-          '" alt="" loading="lazy" decoding="async"></div>'
-        : '<div class="workshop-item-image"><div class="no-image">' + icon("box") + '</div></div>';
-
-      var rawDesc = stripBBCode(
-        (it.description || "").replace(/[\r\n]+/g, " ")
-      );
-      var desc = rawDesc.substring(0, 90);
-      if (rawDesc.length > 90) desc += "...";
-
-      var ratingHtml = "";
-      var sr = parseInt(it.starRating, 10) || 0;
-      if (sr > 0) {
-        var starStr = "";
-        for (var s = 0; s < sr; s++) starStr += "\u2605";
-        for (var s = sr; s < 5; s++) starStr += "\u2606";
-        var rColor =
-          sr >= 4
-            ? "rgba(34, 197, 94,0.8)"
-            : sr >= 3
-              ? "rgba(250, 204, 21,0.8)"
-              : "rgba(255, 31, 42,0.8)";
-        ratingHtml =
-          '<span style="font-size:0.72rem;color:' +
-          rColor +
-          ';margin-left:7px;">' +
-          starStr +
-          "</span>";
-      }
-
-      var fSize = parseInt(it.file_size, 10) || 0;
-      var fStr = fSize > 0 ? formatSize(fSize) : "";
-      var installed = findLibraryItem(it.id);
-      var buttonLabel = installed
-        ? installed.needsUpdate
+      card.className = "card ws-card";
+      card.tabIndex = 0;
+      card.setAttribute("data-workshop-id", it.id);
+      var kind = itemKind(it);
+      var size = parseInt(it.file_size, 10) || 0;
+      var count = parseInt(it.downloads, 10) || parseInt(it.subs, 10) || 0;
+      var installed = it.children ? null : findLibraryItem(it.id);
+      var ready = installed && !installed.needsUpdate;
+      var action = ready
+        ? "Installed"
+        : installed
           ? "Update"
-          : "Installed"
-        : "Download";
-
-      var contentHtml =
-        '<div class="workshop-item-content">' +
-        '<div class="workshop-item-main">' +
-        '<div class="workshop-item-title">' +
-        escapeHtml(it.title || "Untitled") +
-        ratingHtml +
-        "</div>" +
-        (desc
-          ? '<div class="workshop-item-description">' +
-            escapeHtml(desc) +
-            "</div>"
+          : it.children
+            ? "Download collection"
+            : "Download";
+      card.innerHTML =
+        '<div class="card-image">' +
+        (it.imageUrl
+          ? '<img src="' + escapeHtml(it.imageUrl) +
+            '" alt="" loading="lazy" decoding="async">'
+          : '<div class="no-image">' + icon("box") + "</div>") +
+        '</div><span class="card-badge">' + icon("steam") + "</span>" +
+        '<div class="card-body"><h3>' + escapeHtml(it.title || "Untitled") +
+        '</h3><div class="card-meta">' + icon(KIND_ICONS[kind]) + "<span>" +
+        kind + "</span>" +
+        (it.creator
+          ? '<span class="by">by ' + escapeHtml(fixMojibake(it.creator)) + "</span>"
           : "") +
-        "</div>" +
-        '<div class="workshop-item-actions">' +
-        '<span class="workshop-item-size" data-size-id="' +
-        escapeHtml(it.id) +
-        '">' +
-        fStr +
-        "</span>" +
-        '<button type="button" class="workshop-item-button' +
-        (installed && !installed.needsUpdate ? " installed" : "") +
-        '" data-workshop-id="' +
-        escapeHtml(it.id) +
-        '">' +
-        buttonLabel +
-        "</button>" +
-        "</div>" +
-        "</div>";
-
-      card.innerHTML = imageHtml + contentHtml;
-
+        '</div><div class="card-stats"><span title="Rating">' + icon("star") +
+        starText(it) + "</span>" +
+        (it.children
+          ? ""
+          : '<span title="Subscribers">' + icon("download") +
+            count.toLocaleString() + "</span>") +
+        (it.children
+          ? "<span>" + icon("box") + it.children.length + " items</span>"
+          : '<span title="Size">' + icon("drive") + '<b data-size-id="' +
+            escapeHtml(it.id) + '" style="font-weight:inherit">' +
+            (size > 0 ? shortSize(size) : "\u2013") + "</b></span>") +
+        '</div><button type="button" class="btn btn-primary card-get' +
+        (ready ? " is-installed" : "") + '" title="' + action +
+        '" aria-label="' + action + " " + escapeHtml(it.title) + '">' +
+        icon(ready ? "check" : installed ? "sync" : "download") +
+        "</button></div>";
       var cardImg = card.querySelector("img");
-      if (cardImg) {
-        (function (img) {
-          img.onerror = function () {
-            this.onerror = null;
-            this.parentNode.innerHTML = '<div class="no-image">' + icon("box") + '</div>';
-          };
-        })(cardImg);
-      }
-
+      if (cardImg)
+        cardImg.onerror = function () {
+          this.parentNode.innerHTML =
+            '<div class="no-image">' + icon("box") + "</div>";
+        };
       workshopBrowseGrid.appendChild(card);
     }
 
-    lookupMissingSizes(filteredItems.slice(start, end), function (item) {
-      var label = workshopBrowseGrid.querySelector(
-        '[data-size-id="' + item.id + '"]'
-      );
-      if (label && parseInt(item.file_size, 10) > 0)
-        label.textContent = formatSize(item.file_size);
-    });
-
-    if (workshopBrowsePagination) {
-      if (totalPages > 1) {
-        workshopBrowsePagination.style.display = "flex";
-        workshopBrowsePagination.innerHTML = "";
-
-        var prevBtn = document.createElement("button");
-        prevBtn.type = "button";
-        prevBtn.className = "btn";
-        prevBtn.textContent = "Previous";
-        prevBtn.disabled = workshopBrowseCurrentPage <= 1;
-        prevBtn.onclick = function () {
-          if (workshopBrowseCurrentPage > 1) {
-            workshopBrowseCurrentPage--;
-            renderWorkshopBrowse();
-            workshopBrowseGrid.scrollIntoView();
-          }
-        };
-        workshopBrowsePagination.appendChild(prevBtn);
-
-        var pages2 = [];
-        if (totalPages <= 7) {
-          for (var p = 1; p <= totalPages; p++) pages2.push(p);
-        } else {
-          pages2.push(1);
-          if (workshopBrowseCurrentPage > 4) pages2.push("...");
-          var rangeStart = Math.max(2, workshopBrowseCurrentPage - 2);
-          var rangeEnd = Math.min(
-            totalPages - 1,
-            workshopBrowseCurrentPage + 2
-          );
-          if (workshopBrowseCurrentPage <= 4)
-            rangeEnd = Math.min(totalPages - 1, 5);
-          if (workshopBrowseCurrentPage >= totalPages - 3)
-            rangeStart = Math.max(2, totalPages - 4);
-          for (var p = rangeStart; p <= rangeEnd; p++) pages2.push(p);
-          if (workshopBrowseCurrentPage < totalPages - 3) pages2.push("...");
-          pages2.push(totalPages);
-        }
-
-        for (var pii = 0; pii < pages2.length; pii++) {
-          if (pages2[pii] === "...") {
-            var dots = document.createElement("span");
-            dots.className = "page-ellipsis";
-            dots.textContent = "...";
-            workshopBrowsePagination.appendChild(dots);
-          } else {
-            var pageBtn = document.createElement("button");
-            pageBtn.type = "button";
-            pageBtn.className =
-              "btn" +
-              (pages2[pii] === workshopBrowseCurrentPage ? " page-active" : "");
-            pageBtn.textContent = String(pages2[pii]);
-            pageBtn.setAttribute("data-page", pages2[pii]);
-            pageBtn.onclick = function () {
-              var pg = parseInt(this.getAttribute("data-page"), 10);
-              if (pg !== workshopBrowseCurrentPage) {
-                workshopBrowseCurrentPage = pg;
-                renderWorkshopBrowse();
-                workshopBrowseGrid.scrollIntoView();
-              }
-            };
-            workshopBrowsePagination.appendChild(pageBtn);
-          }
-        }
-
-        var nextBtn = document.createElement("button");
-        nextBtn.type = "button";
-        nextBtn.className = "btn";
-        nextBtn.textContent = "Next";
-        nextBtn.disabled = workshopBrowseCurrentPage >= totalPages;
-        nextBtn.onclick = function () {
-          if (workshopBrowseCurrentPage < totalPages) {
-            workshopBrowseCurrentPage++;
-            renderWorkshopBrowse();
-            workshopBrowseGrid.scrollIntoView();
-          }
-        };
-        workshopBrowsePagination.appendChild(nextBtn);
-
-        var info = document.createElement("span");
-        info.className = "page-info";
-        info.textContent = filteredItems.length + " items";
-        workshopBrowsePagination.appendChild(info);
-      } else {
-        workshopBrowsePagination.style.display = "none";
+    lookupMissingSizes(
+      filteredItems.slice(start, end).filter(function (item) {
+        return !item.children;
+      }),
+      function (item) {
+        var label = workshopBrowseGrid.querySelector(
+          '[data-size-id="' + item.id + '"]'
+        );
+        if (label && parseInt(item.file_size, 10) > 0)
+          label.textContent = shortSize(item.file_size);
       }
-    }
+    );
+
+    showPager(
+      workshopBrowsePagination,
+      workshopBrowseCurrentPage,
+      workshopBrowseItemsPerPage,
+      filteredItems.length,
+      function (target) {
+        workshopBrowseCurrentPage = target;
+        renderWorkshopBrowse();
+        workshopBrowseGrid.parentNode.scrollTop = 0;
+      }
+    );
+  }
+
+  function infoBox(label, value) {
+    return (
+      '<div class="workshop-modal-info-item"><div class="workshop-modal-info-label">' +
+      label + '</div><div class="workshop-modal-info-value">' +
+      escapeHtml(value) + "</div></div>"
+    );
   }
 
   function showWorkshopModal(item) {
@@ -1161,38 +1079,30 @@
         mImg.onerror = function () {
           this.onerror = null;
           workshopModalImage.innerHTML =
-            '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:rgba(196, 196, 198,0.25);font-size:2rem;"></div>';
+            '<div class="no-image">' + icon("box") + "</div>";
         };
       }
     } else {
       workshopModalImage.innerHTML =
-        '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:rgba(196, 196, 198,0.25);font-size:2rem;"></div>';
+        '<div class="no-image">' + icon("box") + "</div>";
     }
 
     var modalRatingHtml =
-      '<span style="color:rgba(196, 196, 198,0.5);">N/A</span>';
+      '<span style="color:#85858e;">N/A</span>';
     var mSr = parseInt(item.starRating, 10) || 0;
     if (mSr > 0) {
       var mStars = "";
       for (var ms = 0; ms < mSr; ms++) mStars += "\u2605";
       for (var ms = mSr; ms < 5; ms++) mStars += "\u2606";
-      var mColor =
-        mSr >= 4
-          ? "rgba(34, 197, 94,0.9)"
-          : mSr >= 3
-            ? "rgba(250, 204, 21,0.9)"
-            : "rgba(255, 31, 42,0.9)";
       modalRatingHtml =
-        '<span style="color:' +
-        mColor +
-        ';">' +
+        '<span class="stars">' +
         mStars +
         " (" +
         mSr +
         "/5)</span>";
     } else {
       modalRatingHtml =
-        '<span style="color:rgba(196, 196, 198,0.45);">Not enough ratings</span>';
+        '<span style="color:#85858e;">Not enough ratings</span>';
     }
 
     var modalSubsHtml = "";
@@ -1203,9 +1113,9 @@
         '<div class="workshop-modal-info-item">' +
         '<div class="workshop-modal-info-label">Popularity</div>' +
         '<div class="workshop-modal-info-value">' +
-        (mSubs > 0 ? mSubs.toLocaleString() + " subs" : "") +
-        (mSubs > 0 && mFavs > 0 ? " \u00B7 " : "") +
-        (mFavs > 0 ? mFavs.toLocaleString() + " favs" : "") +
+        (mSubs > 0 ? mSubs.toLocaleString() + " subscribers" : "") +
+        (mSubs > 0 && mFavs > 0 ? ", " : "") +
+        (mFavs > 0 ? mFavs.toLocaleString() + " favorites" : "") +
         "</div></div>";
     }
 
@@ -1222,7 +1132,7 @@
     workshopModalInfo.innerHTML =
       '<div class="workshop-modal-info-item">' +
       '<div class="workshop-modal-info-label">Workshop ID</div>' +
-      '<div class="workshop-modal-info-value" style="font-family:Consolas,monospace;">' +
+      '<div class="workshop-modal-info-value" style="">' +
       escapeHtml(item.id || "N/A") +
       "</div>" +
       "</div>" +
@@ -1233,7 +1143,10 @@
       "</div>" +
       "</div>" +
       modalSubsHtml +
-      modalSizeHtml;
+      (item.creator ? infoBox("Creator", fixMojibake(item.creator)) : "") +
+      (item.children
+        ? infoBox("Contains", item.children.length + " maps and mods")
+        : modalSizeHtml);
 
     workshopModalDescription.innerHTML = convertBBCodeToHtml(
       item.description || "No description available."
@@ -1247,11 +1160,11 @@
     };
     workshopModalDownloadBtn.onclick = function () {
       hideWorkshopModal();
-      startWorkshopDownload(item.id, item.title);
+      downloadFromWorkshop(item);
     };
     workshopOverlay.classList.add("active");
     workshopModal.classList.add("active");
-    if (!(mSize > 0)) {
+    if (!(mSize > 0) && !item.children) {
       lookupMissingSizes([item], function () {
         var label = workshopModalInfo.querySelector(
           '[data-size-id="' + item.id + '"]'
@@ -1289,12 +1202,12 @@
         mImg.onerror = function () {
           this.onerror = null;
           libraryModalImage.innerHTML =
-            '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:rgba(196, 196, 198,0.25);font-size:2rem;"></div>';
+            '<div class="no-image">' + icon("box") + "</div>";
         };
       }
     } else {
       libraryModalImage.innerHTML =
-        '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:rgba(196, 196, 198,0.25);font-size:2rem;"></div>';
+        '<div class="no-image">' + icon("box") + "</div>";
     }
 
     var modalRatingHtml = "";
@@ -1303,18 +1216,10 @@
       var mStars = "";
       for (var ms = 0; ms < mSr; ms++) mStars += "\u2605";
       for (var ms = mSr; ms < 5; ms++) mStars += "\u2606";
-      var mColor =
-        mSr >= 4
-          ? "rgba(34, 197, 94,0.9)"
-          : mSr >= 3
-            ? "rgba(250, 204, 21,0.9)"
-            : "rgba(255, 31, 42,0.9)";
       modalRatingHtml =
         '<div class="workshop-modal-info-item">' +
         '<div class="workshop-modal-info-label">Rating</div>' +
-        '<div class="workshop-modal-info-value"><span style="color:' +
-        mColor +
-        ';">' +
+        '<div class="workshop-modal-info-value"><span class="stars">' +
         mStars +
         " (" +
         mSr +
@@ -1359,7 +1264,7 @@
       (item.id
         ? '<div class="workshop-modal-info-item">' +
           '<div class="workshop-modal-info-label">Workshop ID</div>' +
-          '<div class="workshop-modal-info-value" style="font-family:Consolas,monospace;">' +
+          '<div class="workshop-modal-info-value" style="">' +
           escapeHtml(String(item.id)) +
           "</div></div>"
         : "") +
@@ -1367,6 +1272,10 @@
       modalRatingHtml +
       modalSubsHtml +
       modalSizeHtml;
+
+    libraryModalImage.innerHTML = item.image
+      ? '<img src="' + escapeHtml(item.image) + '" alt="">'
+      : '<div class="no-image">' + icon("box") + "</div>";
 
     libraryModalDescription.innerHTML = convertBBCodeToHtml(
       item.description || "No description available."
@@ -1411,125 +1320,163 @@
       e.stopPropagation();
     };
 
-  [workshopFilterSelect, workshopTypeSelect, workshopModeSelect].forEach(
-    function (select) {
-      if (select)
-        select.onchange = function () {
-          workshopBrowseCurrentPage = 1;
-          if (
-            workshopBrowseMode === "browse" &&
-            workshopBrowseFetchedSort !== workshopBrowseSort()
-          ) {
-            loadWorkshopBrowse(1);
-            return;
-          }
-          renderWorkshopBrowse();
-        };
+  function showWorkshopFilters() {
+    workshopTimeSelect.disabled = workshopFilterSelect.value !== "trend";
+    workshopTimeSelect.parentNode.title = workshopTimeSelect.disabled
+      ? "The time only counts for Most Popular."
+      : "";
+    for (var i = 0; i < workshopTabs.length; i++) {
+      var chosen = workshopTabs[i].getAttribute("data-type") === workshopType;
+      workshopTabs[i].classList.toggle("active", chosen);
+      workshopTabs[i].setAttribute("aria-pressed", String(chosen));
     }
-  );
-
-  if (workshopSearchBtn) {
-    workshopSearchBtn.onclick = function () {
-      var st = workshopSearchInput
-        ? workshopSearchInput.value.replace(/^\s+|\s+$/g, "")
-        : "";
-      if (!st) {
-        workshopBrowseCurrentPage = 1;
-        loadWorkshopBrowse(1);
-        return;
-      }
-      loadWorkshopSearch(st);
-    };
   }
-
-  if (workshopSearchInput) {
-    workshopSearchInput.onkeypress = function (e) {
-      if (e.keyCode === 13 || e.key === "Enter") workshopSearchBtn.click();
-    };
-  }
-
-  if (workshopBrowseRefreshBtn) {
-    workshopBrowseRefreshBtn.onclick = function () {
-      workshopBrowseSearchTerm = "";
-      if (workshopSearchInput) workshopSearchInput.value = "";
-      workshopBrowseCurrentPage = 1;
+  function applyWorkshopFilters() {
+    workshopBrowseCurrentPage = 1;
+    showWorkshopFilters();
+    if (
+      workshopBrowseFetchedSort !== workshopRequest() &&
+      (workshopBrowseMode === "browse" || workshopSection())
+    ) {
       loadWorkshopBrowse(1);
-    };
-  }
-
-  if (workshopBrowseClearBtn) {
-    workshopBrowseClearBtn.onclick = function () {
-      workshopBrowseItems = [];
-      workshopBrowseSearchTerm = "";
-      workshopBrowseCurrentPage = 1;
-      if (workshopSearchInput) workshopSearchInput.value = "";
-      try {
-        localStorage.removeItem(workshopBrowseCacheKey);
-      } catch (e) {}
-      loadWorkshopBrowse(1);
-    };
-  }
-
-  workshopBrowseGrid.addEventListener("click", function (e) {
-    var btn = e.target.closest
-      ? e.target.closest(".workshop-item-button")
-      : null;
-    if (!btn) {
-      var t = e.target;
-      while (t && t !== workshopBrowseGrid) {
-        if (t.className && t.className.indexOf("workshop-item-button") !== -1) {
-          btn = t;
-          break;
-        }
-        t = t.parentNode;
-      }
-    }
-    if (btn) {
-      var id = btn.getAttribute("data-workshop-id");
-      if (id) {
-        var foundItem = null;
-        for (var fi = 0; fi < workshopBrowseItems.length; fi++) {
-          if (workshopBrowseItems[fi].id === id) {
-            foundItem = workshopBrowseItems[fi];
-            break;
-          }
-        }
-        startWorkshopDownload(id, foundItem ? foundItem.title : id);
-      }
-      e.preventDefault();
-      e.stopPropagation();
       return;
     }
-    var card = e.target.closest
-      ? e.target.closest(".workshop-item-card")
-      : null;
-    if (!card) {
-      var t2 = e.target;
-      while (t2 && t2 !== workshopBrowseGrid) {
-        if (t2.className && t2.className.indexOf("workshop-item-card") !== -1) {
-          card = t2;
-          break;
-        }
-        t2 = t2.parentNode;
-      }
+    renderWorkshopBrowse();
+  }
+  [workshopFilterSelect, workshopTimeSelect, workshopModeSelect].forEach(
+    function (select) {
+      select.onchange = applyWorkshopFilters;
     }
-    if (card) {
-      var cBtn = card.querySelector(".workshop-item-button");
-      var cid = cBtn ? cBtn.getAttribute("data-workshop-id") : null;
-      if (cid) {
-        var found = null;
-        for (var fi2 = 0; fi2 < workshopBrowseItems.length; fi2++) {
-          if (workshopBrowseItems[fi2].id === cid) {
-            found = workshopBrowseItems[fi2];
-            break;
-          }
-        }
-        if (found) showWorkshopModal(found);
-      }
-      e.preventDefault();
-      e.stopPropagation();
+  );
+  for (var wt = 0; wt < workshopTabs.length; wt++) {
+    workshopTabs[wt].onclick = function () {
+      workshopType = this.getAttribute("data-type");
+      applyWorkshopFilters();
+    };
+  }
+  showWorkshopFilters();
+
+  function searchWorkshop() {
+    var text = workshopSearchInput.value.trim();
+    workshopBrowseCurrentPage = 1;
+    if (workshopSection()) {
+      // Steam's search covers single items, so collections are searched here.
+      workshopBrowseSearchTerm = text;
+      renderWorkshopBrowse();
+    } else if (text) {
+      loadWorkshopSearch(text);
+    } else {
+      loadWorkshopBrowse(1);
     }
+  }
+  workshopSearchInput.onkeydown = function (e) {
+    if (e.key === "Enter") searchWorkshop();
+  };
+  workshopSearchInput.oninput = function () {
+    if (!workshopSearchInput.value && workshopBrowseMode === "search")
+      searchWorkshop();
+  };
+  workshopId.onkeydown = function (e) {
+    if (e.key === "Enter") workshopDownloadBtn.click();
+  };
+  workshopBrowseRefreshBtn.onclick = function () {
+    workshopSearchInput.value = "";
+    loadWorkshopBrowse(1);
+  };
+
+  function openWorkshopCard(target, download) {
+    var card = target.closest(".ws-card[data-workshop-id]");
+    if (!card) return;
+    var id = card.getAttribute("data-workshop-id");
+    var item = workshopBrowseItems.find(function (entry) {
+      return String(entry.id) === id;
+    });
+    if (!item) return;
+    if (download) downloadFromWorkshop(item);
+    else showWorkshopModal(item);
+  }
+  workshopBrowseGrid.addEventListener("click", function (e) {
+    openWorkshopCard(e.target, !!e.target.closest(".card-get"));
   });
+  workshopBrowseGrid.addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && e.target.classList.contains("ws-card"))
+      openWorkshopCard(e.target, false);
+  });
+
+  function downloadFromWorkshop(item) {
+    if (!item.children) {
+      startWorkshopDownload(item.id, item.title);
+      return;
+    }
+    var missing = item.children.filter(function (id) {
+      return !findLibraryItem(id);
+    });
+    if (!missing.length) {
+      showMessage("Collection", "You already have everything in this collection.");
+      return;
+    }
+    if (window._workshopPollInterval || workshopQueue) {
+      showMessage("Collection", "Wait for the running download or stop it first.");
+      return;
+    }
+    showConfirm(
+      "Download collection",
+      "<strong>" + escapeHtml(item.title) + "</strong> has " +
+        item.children.length + " items, " + missing.length +
+        " of them are not installed yet. Download them one after another?",
+      function () {
+        runWorkshopQueue(missing, false);
+      },
+      "Download"
+    );
+  }
+
+  // Downloads or updates several items one after another.
+  var workshopQueue = false;
+  function runWorkshopQueue(ids, update, finished) {
+    var ex = getExternal();
+    var next = 0;
+    workshopQueue = true;
+    window._workshopCanceled = false;
+    window._lastWorkshopTerminalState = "";
+    workshopProgress.style.display = "block";
+    workshopDownloadBtn.disabled = true;
+    function step() {
+      if (next >= ids.length || window._workshopCanceled) {
+        workshopQueue = false;
+        workshopDownloadBtn.disabled = false;
+        setTimeout(refreshModsGrid, 500);
+        if (finished) finished();
+        return;
+      }
+      var id = String(ids[next++]);
+      var result = "";
+      try {
+        result = String(
+          (update ? ex.workshopUpdate(id) : ex.workshopDownload(id)) || ""
+        );
+      } catch (e) {}
+      if (result.indexOf("Error:") === 0) {
+        setTimeout(step, 300);
+        return;
+      }
+      var wait = setInterval(function () {
+        if (window._workshopCanceled) {
+          clearInterval(wait);
+          step();
+          return;
+        }
+        pollWorkshopStatus();
+        try {
+          var message = JSON.parse(ex.workshopGetStatus()).message || "";
+          if (!/Done|Error|Already installed/.test(message)) return;
+          clearInterval(wait);
+          setTimeout(step, 300);
+        } catch (e) {}
+      }, 500);
+    }
+    step();
+  }
 
   function stopWorkshopDownloadCompletely() {
     window._workshopCanceled = true;
@@ -1557,7 +1504,7 @@
     var msgEl = document.getElementById("workshopStatusMessage");
     if (msgEl) {
       msgEl.textContent = "";
-      msgEl.style.color = "rgba(229, 9, 20,0.9)";
+      msgEl.style.color = "";
     }
     var detEl = document.getElementById("workshopStatusDetails");
     if (detEl) detEl.textContent = "";
@@ -1631,7 +1578,7 @@
       var pctEl = document.getElementById("workshopProgressPercent");
       if (msgEl) {
         msgEl.textContent = "Initializing...";
-        msgEl.style.color = "rgba(229, 9, 20,0.9)";
+        msgEl.style.color = "";
       }
       if (detEl) detEl.textContent = "Workshop ID: " + id;
       if (pctEl) pctEl.textContent = "";
@@ -1764,22 +1711,22 @@
           if (window._lastWorkshopTerminalState !== status.message) {
             window._lastWorkshopTerminalState = status.message;
             if (isDone) {
-              if (msgEl) msgEl.style.color = "rgba(34, 197, 94,0.9)";
+              if (msgEl) msgEl.style.color = "#3fe86a";
               window.T7.toast(
                 "Download complete",
                 status.details || "It is ready in your library."
               );
             } else if (isCanceled) {
-              if (msgEl) msgEl.style.color = "rgba(250, 204, 21,0.9)";
+              if (msgEl) msgEl.style.color = "#ffb52e";
             } else if (isAlready) {
-              if (msgEl) msgEl.style.color = "rgba(229, 9, 20,0.9)";
+          if (msgEl) msgEl.style.color = "";
               showMessage(
                 "Already installed",
                 status.details ||
                   "This item is already installed. Remove it first to reinstall."
               );
             } else {
-              if (msgEl) msgEl.style.color = "rgba(255, 31, 42,0.9)";
+              if (msgEl) msgEl.style.color = "#ff6a71";
               showMessage(
                 "Workshop error",
                 status.message + (status.details ? "\n" + status.details : "")
@@ -1788,23 +1735,23 @@
           }
           if (isCanceled) {
             workshopProgress.style.display = "none";
-            if (msgEl) msgEl.style.color = "rgba(229, 9, 20,0.9)";
+          if (msgEl) msgEl.style.color = "";
             hideProgress();
           } else if (isAlready) {
             workshopProgress.style.display = "none";
-            if (msgEl) msgEl.style.color = "rgba(229, 9, 20,0.9)";
+          if (msgEl) msgEl.style.color = "";
             hideProgress();
           } else if (isDone) {
             if (workshopId) workshopId.value = "";
             setTimeout(function () {
               workshopProgress.style.display = "none";
-              if (msgEl) msgEl.style.color = "rgba(229, 9, 20,0.9)";
+          if (msgEl) msgEl.style.color = "";
             }, 4000);
             setTimeout(hideProgress, 4000);
           } else if (isError) {
             setTimeout(function () {
               workshopProgress.style.display = "none";
-              if (msgEl) msgEl.style.color = "rgba(229, 9, 20,0.9)";
+          if (msgEl) msgEl.style.color = "";
             }, 5000);
             setTimeout(hideProgress, 5000);
           }
@@ -1816,8 +1763,8 @@
   workshopDownloadBtn.onclick = function () {
     var id = ((workshopId && workshopId.value) || "").replace(/^\s+|\s+$/g, "");
     if (!id) {
-      if (workshopStatus)
-        workshopStatus.textContent = "Enter a Workshop ID or link.";
+      workshopId.focus();
+      window.T7.toast("Nothing to download", "Paste a Steam Workshop link or ID first.");
       return;
     }
     startWorkshopDownload(id, id);
@@ -1885,58 +1832,82 @@
   var _modsListPollInterval = null;
   var _removeProgressPollInterval = null;
 
+  var libraryType = document.getElementById("libraryTypeSelect");
+  function itemType(item) {
+    return String(item.type || "mod").toLowerCase() === "map" ? "map" : "mod";
+  }
+  function itemSize(item) {
+    return (
+      parseInt(item.localSize, 10) || parseInt(item.file_size, 10) || 0
+    );
+  }
+  function typeLabel(item) {
+    if (itemType(item) === "mod") return "Mod";
+    var mode = /^(zm|mp|cp)_/i.exec(item.folder || "");
+    var names = { zm: "Zombies Map", mp: "Multiplayer Map", cp: "Campaign Map" };
+    return mode ? names[mode[1].toLowerCase()] : "Custom Map";
+  }
+  function filterLibrary(type) {
+    libraryType.value = type;
+    librarySearchInput.value = "";
+    modsPage = 1;
+    if (modsInitialized) renderModsPage();
+  }
+  libraryType.onchange = function () {
+    modsPage = 1;
+    renderModsPage();
+  };
+
   function getFilteredModsItems() {
-    var items = modsItemsCache || [];
-    var query = librarySearchInput
-      ? (librarySearchInput.value || "").replace(/^\s+|\s+$/g, "").toLowerCase()
-      : "";
-    if (!query) return items.slice(0);
-    var filtered = [];
-    for (var i = 0; i < items.length; i++) {
-      var item = items[i] || {};
-      var searchable = [
-        item.name,
-        item.folder,
-        item.type,
-        item.description,
-        item.id,
-        item.source,
-      ]
-        .join(" ")
-        .toLowerCase();
-      if (searchable.indexOf(query) !== -1) filtered.push(item);
-    }
-    return filtered;
+    var query = librarySearchInput.value.trim().toLowerCase();
+    var type = libraryType.value;
+    librarySearchClearBtn.hidden = !query;
+    return (modsItemsCache || []).filter(function (item) {
+      if (type === "update" ? !item.needsUpdate : type && itemType(item) !== type)
+        return false;
+      return (
+        [item.name, item.folder, item.type, item.description, item.id, item.source]
+          .join(" ")
+          .toLowerCase()
+          .indexOf(query) !== -1
+      );
+    });
   }
 
-  function updateLibraryCount(visibleCount) {
-    if (!libraryItemCount) return;
-    var total = (modsItemsCache || []).length;
-    libraryItemCount.textContent =
-      visibleCount === total ? String(total) : visibleCount + " / " + total;
+  function showLibraryNumbers() {
+    var items = modsItemsCache || [];
+    var maps = items.filter(function (item) {
+      return itemType(item) === "map";
+    }).length;
+    var bytes = items.reduce(function (sum, item) {
+      return sum + itemSize(item);
+    }, 0);
+    document.getElementById("statMaps").textContent = maps;
+    document.getElementById("statMods").textContent = items.length - maps;
+    libraryItemCount.textContent = items.length;
+    document.getElementById("statSpace").textContent =
+      bytes > 1073741824 ? (bytes / 1073741824).toFixed(1) + " GB" : formatSize(bytes);
   }
 
   function setLibraryRefreshing(refreshing) {
     modsRefreshInFlight = refreshing;
     if (!workshopRefreshBtn) return;
     workshopRefreshBtn.disabled = refreshing;
-    workshopRefreshBtn.textContent = refreshing ? "Refreshing..." : "Refresh";
+    workshopRefreshBtn.lastElementChild.textContent = refreshing
+      ? "Refreshing..."
+      : "Refresh Library";
   }
 
+  var libraryGridBtn = document.getElementById("libraryGridBtn");
+  var libraryListBtn = document.getElementById("libraryListBtn");
   function applyLibraryViewMode() {
     var listMode = libraryViewMode === "list";
-    modsPageSize = listMode ? 20 : 12;
-    if (modsGrid) {
-      if (listMode) modsGrid.classList.add("list-view");
-      else modsGrid.classList.remove("list-view");
-    }
-    if (libraryViewToggleBtn) {
-      libraryViewToggleBtn.textContent = listMode ? "Grid view" : "List view";
-      libraryViewToggleBtn.setAttribute(
-        "aria-pressed",
-        listMode ? "true" : "false"
-      );
-    }
+    modsPageSize = listMode ? 40 : 24;
+    modsGrid.classList.toggle("list-view", listMode);
+    libraryListBtn.classList.toggle("active", listMode);
+    libraryGridBtn.classList.toggle("active", !listMode);
+    libraryListBtn.setAttribute("aria-pressed", String(listMode));
+    libraryGridBtn.setAttribute("aria-pressed", String(!listMode));
   }
 
   function removeLibraryItemFromCache(folderName, itemPath) {
@@ -1972,17 +1943,21 @@
     };
   }
 
-  if (libraryViewToggleBtn) {
-    libraryViewToggleBtn.onclick = function () {
-      libraryViewMode = libraryViewMode === "list" ? "grid" : "list";
-      try {
-        localStorage.setItem("libraryViewMode", libraryViewMode);
-      } catch (e) {}
-      modsPage = 1;
-      applyLibraryViewMode();
-      renderModsPage();
-    };
+  function setLibraryView(mode) {
+    libraryViewMode = mode;
+    try {
+      localStorage.setItem("libraryViewMode", mode);
+    } catch (e) {}
+    modsPage = 1;
+    applyLibraryViewMode();
+    renderModsPage();
   }
+  libraryGridBtn.onclick = function () {
+    setLibraryView("grid");
+  };
+  libraryListBtn.onclick = function () {
+    setLibraryView("list");
+  };
 
   applyLibraryViewMode();
 
@@ -2058,14 +2033,9 @@
     return list ? (typeof list === "string" ? JSON.parse(list) : list) : [];
   }
 
-  function showLibraryState(icon, text) {
-    modsGrid.innerHTML =
-      '<div class="empty-state">' +
-      icon +
-      '<div class="empty-state-text">' +
-      text +
-      "</div></div>";
-    if (modsPagination) modsPagination.style.display = "none";
+  function showLibraryState(html) {
+    modsGrid.innerHTML = html;
+    modsPagination.style.display = "none";
   }
 
   function finishModsRefresh(items) {
@@ -2096,10 +2066,8 @@
         if (cached.length) {
           finishModsRefresh(cached);
         } else {
-          updateLibraryCount(0);
           showLibraryState(
-            '<div class="loading-spinner"></div>',
-            "Scanning installed items..."
+            new Array(9).join('<div class="card lib-card is-loading"></div>')
           );
         }
       }
@@ -2118,287 +2086,186 @@
           _modsListPollInterval = null;
           setLibraryRefreshing(false);
           if (!modsItemsCache.length)
-            showLibraryState(
-              '<div class="empty-state-icon">' + icon("warn") + "</div>",
-              "Error loading workshop items"
-            );
+            showLibraryState(emptyState("warn", "The library could not be read. Try Refresh Library."));
         }
       }, 100);
     } catch (e) {
       setLibraryRefreshing(false);
       if (!modsItemsCache.length)
-        showLibraryState(
-          '<div class="empty-state-icon">' + icon("warn") + "</div>",
-          "Error loading workshop items"
-        );
+        showLibraryState(emptyState("warn", "The library could not be read. Try Refresh Library."));
     }
+  }
+
+  function removeItem(item) {
+    var folderName = item.folder || "";
+    var itemName = item.name || item.folder;
+    var itemPath = item.path || "";
+    if (!folderName && !itemPath) {
+      showMessage("Remove", "Cannot remove: folder name is missing.");
+      return;
+    }
+    var rb =
+      "Remove <strong>" +
+      (itemName || folderName).replace(/</g, "&lt;") +
+      "</strong> from your game folder?";
+    showConfirm("Remove workshop item", rb, function () {
+      var ex = getExternal();
+      if (!ex) {
+        showMessage("Remove", "Workshop remove is not available.");
+        return;
+      }
+      var done = false;
+      var removeResult = "";
+      if (itemPath) {
+        try {
+          removeResult = ex.workshopRemoveByPath(itemPath);
+          done = removeResult === "started";
+        } catch (e1) {}
+        if (!done)
+          try {
+            removeResult = ex.invoke("workshopRemoveByPath", itemPath);
+            done = removeResult === "started";
+          } catch (e2) {}
+      } else {
+        try {
+          removeResult = ex.workshopRemove(folderName);
+          done = removeResult === "started";
+        } catch (e1) {}
+        if (!done)
+          try {
+            removeResult = ex.invoke("workshopRemove", folderName);
+            done = removeResult === "started";
+          } catch (e2) {}
+      }
+      if (done) {
+        removeLibraryItemFromCache(folderName, itemPath);
+        startRemoveProgressPoll();
+      } else if (removeResult === "already_running") {
+        showMessage("Remove", "Another removal is already running.");
+      } else {
+        showMessage("Remove", "Workshop remove is not available.");
+      }
+    });
+  }
+
+  function viewOnSteam(item) {
+    try {
+      getExternal().openUrl(
+        "https://steamcommunity.com/sharedfiles/filedetails/?id=" + item.id
+      );
+    } catch (e) {}
+  }
+  function openItemFolder(item) {
+    try {
+      getExternal().openFolder(item.path);
+    } catch (e) {}
+  }
+  function updateItem(item) {
+    startWorkshopDownload(item.id, item.name || item.folder, true);
+  }
+
+  function libraryCard(item) {
+    var name = item.name || item.folder || "Untitled";
+    var size = itemSize(item);
+    var card = document.createElement("div");
+    card.className = "card lib-card";
+    card.tabIndex = 0;
+    card.innerHTML =
+      '<div class="card-image">' +
+      (item.image
+        ? '<img src="' + escapeHtml(item.image) +
+          '" alt="" loading="lazy" decoding="async">'
+        : '<div class="no-image">' +
+          icon(itemType(item) === "map" ? "map" : "puzzle") + "</div>") +
+      '<span class="card-badge"><svg class="i bo3" aria-hidden="true"><use href="#i-bo3"></use></svg></span>' +
+      '</div><div class="card-body"><h3>' + escapeHtml(name) + "</h3>" +
+      '<div class="card-meta">' +
+      icon(itemType(item) === "map" ? "map" : "puzzle") + "<span>" +
+      typeLabel(item) + '</span></div><div class="card-meta">' +
+      icon("layers") + "<span>" + (size ? formatSize(size) : "Unknown size") +
+      '</span></div><div class="card-foot"><span class="pill' +
+      (item.needsUpdate ? " is-update" : "") + '">' +
+      icon(item.needsUpdate ? "sync" : "okring") +
+      (item.needsUpdate ? "Update Available" : "Installed") +
+      '</span><button type="button" class="btn" data-do="main"></button>' +
+      '<button type="button" class="btn" data-do="more" aria-label="More actions">' +
+      icon("dots") + "</button></div></div>";
+    var image = card.querySelector("img");
+    if (image)
+      image.onerror = function () {
+        image.outerHTML = '<div class="no-image">' + icon("map") + "</div>";
+      };
+    var main = card.querySelector('[data-do="main"]');
+    main.innerHTML = icon(item.needsUpdate ? "download" : "folder");
+    main.title = item.needsUpdate ? "Update now" : "Open folder";
+    main.setAttribute("aria-label", main.title + ": " + name);
+    main.disabled = !item.needsUpdate && !item.path;
+    main.onclick = function (e) {
+      e.stopPropagation();
+      if (item.needsUpdate) updateItem(item);
+      else openItemFolder(item);
+    };
+    var more = card.querySelector('[data-do="more"]');
+    more.onclick = function (e) {
+      e.stopPropagation();
+      window.T7.menu(more, [
+        { icon: "info", label: "Details", run: function () { showLibraryModModal(item); } },
+        item.path
+          ? { icon: "folder", label: "Open folder", run: function () { openItemFolder(item); } }
+          : undefined,
+        item.id
+          ? { icon: "steam", label: "View on Steam", run: function () { viewOnSteam(item); } }
+          : undefined,
+        item.id
+          ? { icon: "sync", label: item.needsUpdate ? "Update now" : "Download again", run: function () { updateItem(item); } }
+          : undefined,
+        null,
+        { icon: "trash", label: "Remove", danger: true, run: function () { removeItem(item); } },
+      ]);
+    };
+    card.onclick = function () {
+      showLibraryModModal(item);
+    };
+    card.onkeydown = function (e) {
+      if (e.key === "Enter" && e.target === card) showLibraryModModal(item);
+    };
+    return card;
   }
 
   function renderModsPage() {
-    modsGrid.innerHTML = "";
     var visibleItems = getFilteredModsItems();
-    updateLibraryCount(visibleItems.length);
-    if (!modsItemsCache || modsItemsCache.length === 0) {
-      modsGrid.innerHTML =
-        '<div class="empty-state"><div class="empty-state-icon">' + icon("box") + '</div><div class="empty-state-text">No custom maps or mods yet. Find some in the Workshop tab.</div></div>';
-      if (modsPagination) modsPagination.style.display = "none";
+    showLibraryNumbers();
+    if (!visibleItems.length) {
+      showLibraryState(
+        modsItemsCache.length
+          ? emptyState("search", "Nothing in your library matches.")
+          : emptyState("box", "No custom maps or mods yet. Find some in the Workshop.")
+      );
       return;
     }
-    if (visibleItems.length === 0) {
-      modsGrid.innerHTML =
-        '<div class="empty-state"><div class="empty-state-icon">' + icon("search") + '</div><div class="empty-state-text">No installed items match your search</div></div>';
-      if (modsPagination) modsPagination.style.display = "none";
-      return;
-    }
-    var totalPages = Math.ceil(visibleItems.length / modsPageSize) || 1;
-    if (modsPage < 1) modsPage = 1;
-    if (modsPage > totalPages) modsPage = totalPages;
-    var start = (modsPage - 1) * modsPageSize;
-    var end = Math.min(start + modsPageSize, visibleItems.length);
+    var totalPages = Math.ceil(visibleItems.length / modsPageSize);
+    modsPage = Math.max(1, Math.min(modsPage, totalPages));
     var fragment = document.createDocumentFragment();
-    for (var i = start; i < end; i++) {
-      var item = visibleItems[i];
-      var card = document.createElement("div");
-      card.className = "mod-card";
-
-      var header = document.createElement("div");
-      header.className = "mod-card-header";
-
-      var nameDiv = document.createElement("div");
-      nameDiv.className = "mod-card-name";
-      nameDiv.textContent = item.name || item.folder;
-      nameDiv.title = item.name || item.folder;
-
-      var typeDiv = document.createElement("div");
-      typeDiv.className = "mod-card-type";
-      var typeText =
-        (item.type || "mod") + (item.source === "steam" ? " from Steam" : "");
-      if (item.needsUpdate) {
-        typeDiv.innerHTML =
-          typeText + ' <span class="needs-update">Update available</span>';
-      } else {
-        typeDiv.textContent = typeText;
-      }
-      header.appendChild(nameDiv);
-      header.appendChild(typeDiv);
-
-      var descDiv = null;
-      var descText = item.description || "";
-      if (descText.length > 0) {
-        descDiv = document.createElement("div");
-        descDiv.className = "mod-card-description";
-        var rawDesc = stripBBCode(descText.replace(/[\r\n]+/g, " "));
-        var shortDesc = rawDesc.substring(0, 90);
-        if (rawDesc.length > 90) shortDesc += "...";
-        descDiv.textContent = shortDesc;
-      }
-
-      var metaDiv = document.createElement("div");
-      metaDiv.className = "mod-card-meta";
-      var hasMeta = false;
-
-      var lSz = parseInt(item.localSize, 10) || 0;
-      var aSz = parseInt(item.file_size, 10) || 0;
-      var sz = lSz > 0 ? lSz : aSz;
-      if (sz > 0) {
-        var szStr = formatSize(sz);
-        var sizeSpan = document.createElement("span");
-        sizeSpan.innerHTML =
-          szStr;
-        metaDiv.appendChild(sizeSpan);
-        hasMeta = true;
-      }
-
-      var sr = parseInt(item.starRating, 10) || 0;
-      if (sr > 0) {
-        var sStr2 = "";
-        for (var s = 0; s < sr; s++) sStr2 += "\u2605";
-        for (var s = sr; s < 5; s++) sStr2 += "\u2606";
-        var ratingSpan = document.createElement("span");
-        ratingSpan.textContent = sStr2;
-        metaDiv.appendChild(ratingSpan);
-        hasMeta = true;
-      }
-
-      var mSubs = parseInt(item.subs, 10) || 0;
-      if (mSubs > 0) {
-        var subsSpan = document.createElement("span");
-        subsSpan.innerHTML =
-          mSubs.toLocaleString() + " subscribers";
-        metaDiv.appendChild(subsSpan);
-        hasMeta = true;
-      }
-
-      var actions = document.createElement("div");
-      actions.className = "mod-card-actions";
-
-      if (item.id && String(item.id).length > 0) {
-        var viewBtn = document.createElement("button");
-        viewBtn.className = "btn";
-        viewBtn.type = "button";
-        viewBtn.textContent = "View";
-        viewBtn.setAttribute(
-          "data-open-url",
-          "https://steamcommunity.com/sharedfiles/filedetails/?id=" +
-            String(item.id)
-        );
-        actions.appendChild(viewBtn);
-
-        var updateBtn = document.createElement("button");
-        updateBtn.className = "btn";
-        if (item.needsUpdate) {
-          updateBtn.className = "btn btn-primary";
-        }
-        updateBtn.type = "button";
-        updateBtn.textContent = item.needsUpdate ? "Update now" : "Update";
-        (function (itemId, itemName) {
-          updateBtn.onclick = function (e) {
-            e.stopPropagation();
-            startWorkshopDownload(itemId, itemName, true);
-          };
-        })(item.id, item.name || item.folder);
-        actions.appendChild(updateBtn);
-      }
-
-      var removeBtn = document.createElement("button");
-      removeBtn.className = "btn btn-remove";
-      removeBtn.type = "button";
-      removeBtn.textContent = "Remove";
-      (function (folderName, itemName, itemPath) {
-        removeBtn.onclick = function (e) {
-          e.stopPropagation();
-          if (!folderName && !itemPath) {
-            showMessage("Remove", "Cannot remove: folder name is missing.");
-            return;
-          }
-          var rb =
-            "Remove <strong>" +
-            (itemName || folderName).replace(/</g, "&lt;") +
-            "</strong> from your game folder?";
-          showConfirm("Remove workshop item", rb, function () {
-            var ex = getExternal();
-            if (!ex) {
-              showMessage("Remove", "Workshop remove is not available.");
-              return;
-            }
-            var done = false;
-            var removeResult = "";
-            if (itemPath) {
-              try {
-                removeResult = ex.workshopRemoveByPath(itemPath);
-                done = removeResult === "started";
-              } catch (e1) {}
-              if (!done)
-                try {
-                  removeResult = ex.invoke("workshopRemoveByPath", itemPath);
-                  done = removeResult === "started";
-                } catch (e2) {}
-            } else {
-              try {
-                removeResult = ex.workshopRemove(folderName);
-                done = removeResult === "started";
-              } catch (e1) {}
-              if (!done)
-                try {
-                  removeResult = ex.invoke("workshopRemove", folderName);
-                  done = removeResult === "started";
-                } catch (e2) {}
-            }
-            if (done) {
-              removeLibraryItemFromCache(folderName, itemPath);
-              startRemoveProgressPoll();
-            } else if (removeResult === "already_running") {
-              showMessage("Remove", "Another removal is already running.");
-            } else {
-              showMessage("Remove", "Workshop remove is not available.");
-            }
-          });
-        };
-      })(item.folder || "", item.name || item.folder, item.path || "");
-      actions.appendChild(removeBtn);
-
-      var body = document.createElement("div");
-      body.className = "mod-card-body";
-      body.appendChild(header);
-      if (descDiv) body.appendChild(descDiv);
-      if (hasMeta) body.appendChild(metaDiv);
-      body.appendChild(actions);
-
-      if (item.image && String(item.image).length > 0) {
-        var imgWrap = document.createElement("div");
-        imgWrap.className = "mod-card-image-wrap";
-        var img = document.createElement("img");
-        img.src = item.image;
-        img.alt = "";
-        img.loading = "lazy";
-        img.decoding = "async";
-        img.onerror = (function (wrap) {
-          return function () {
-            if (wrap && wrap.parentNode) wrap.parentNode.removeChild(wrap);
-          };
-        })(imgWrap);
-        imgWrap.appendChild(img);
-        card.appendChild(imgWrap);
-      }
-
-      card.appendChild(body);
-      card.onclick = (function (it) {
-        return function (e) {
-          if (e.target.closest && e.target.closest(".mod-card-actions")) return;
-          showLibraryModModal(it);
-        };
-      })(item);
-      fragment.appendChild(card);
+    visibleItems
+      .slice((modsPage - 1) * modsPageSize, modsPage * modsPageSize)
+      .forEach(function (item) {
+        fragment.appendChild(libraryCard(item));
+      });
+    modsGrid.replaceChildren(fragment);
+    if (totalPages < 2) {
+      modsPagination.style.display = "none";
+      return;
     }
-    modsGrid.appendChild(fragment);
-
-    if (modsPagination) {
-      if (totalPages > 1) {
-        modsPagination.style.display = "flex";
-        if (modsPageLabel)
-          modsPageLabel.textContent = "Page " + modsPage + " / " + totalPages;
-        if (modsPrevPageBtn) modsPrevPageBtn.disabled = modsPage <= 1;
-        if (modsNextPageBtn) modsNextPageBtn.disabled = modsPage >= totalPages;
-      } else {
-        modsPagination.style.display = "none";
-      }
-    }
+    showPager(modsPagination, modsPage, modsPageSize, visibleItems.length, function (target) {
+      modsPage = target;
+      renderModsPage();
+      modsGrid.parentNode.scrollTop = 0;
+    });
   }
 
-  modsGrid.onclick = function (e) {
-    var t = e.target;
-    while (t && t !== modsGrid) {
-      var url = t.getAttribute && t.getAttribute("data-open-url");
-      if (url) {
-        e.preventDefault();
-        e.stopPropagation();
-        try {
-          getExternal().openUrl(url);
-        } catch (err) {}
-        return;
-      }
-      t = t.parentNode;
-    }
+  document.getElementById("libraryRescanBtn").onclick = function () {
+    refreshModsGrid();
   };
-
-  if (modsPrevPageBtn) {
-    modsPrevPageBtn.onclick = function () {
-      if (modsPage > 1) {
-        modsPage--;
-        renderModsPage();
-      }
-    };
-  }
-
-  if (modsNextPageBtn) {
-    modsNextPageBtn.onclick = function () {
-      var tp = Math.ceil(getFilteredModsItems().length / modsPageSize) || 1;
-      if (modsPage < tp) {
-        modsPage++;
-        renderModsPage();
-      }
-    };
-  }
 
   if (workshopRefreshBtn)
     workshopRefreshBtn.onclick = function () {
@@ -2503,52 +2370,18 @@
             }
             if (toUpdate.length === 0) {
               document.getElementById("checkUpdatesBtn").disabled = false;
-              showMessage("Updates", "All items are up to date!");
+              window.T7.toast("Library", "Everything is up to date.");
               return;
             }
-            workshopProgress.style.display = "block";
-            workshopDownloadBtn.disabled = true;
-            window._workshopCanceled = false;
-            var idx = 0;
-            function updateNext() {
-              if (idx >= toUpdate.length || window._workshopCanceled) {
-                workshopDownloadBtn.disabled = false;
+            runWorkshopQueue(
+              toUpdate.map(function (item) {
+                return item.id;
+              }),
+              true,
+              function () {
                 document.getElementById("checkUpdatesBtn").disabled = false;
-                setTimeout(refreshModsGrid, 500);
-                return;
               }
-              var it = toUpdate[idx];
-              try {
-                if (ex2.workshopUpdate) ex2.workshopUpdate(String(it.id));
-                else ex2.workshopDownload(String(it.id));
-              } catch (e) {}
-              var upi = setInterval(function () {
-                if (window._workshopCanceled) {
-                  clearInterval(upi);
-                  updateNext();
-                  return;
-                }
-                pollWorkshopStatus();
-                var ex3 = getExternal();
-                if (ex3 && ex3.workshopGetStatus) {
-                  var sj = ex3.workshopGetStatus();
-                  if (sj) {
-                    var st = typeof sj === "string" ? JSON.parse(sj) : sj;
-                    if (
-                      st.message &&
-                      (st.message.indexOf("Done") !== -1 ||
-                        st.message.indexOf("Error") !== -1 ||
-                        st.message.indexOf("Already installed") !== -1)
-                    ) {
-                      clearInterval(upi);
-                      idx++;
-                      setTimeout(updateNext, 300);
-                    }
-                  }
-                }
-              }, 500);
-            }
-            updateNext();
+            );
           }
         } catch (e) {
           document.getElementById("checkUpdatesBtn").disabled = false;
@@ -2583,7 +2416,7 @@
   function loadComponents() {
     var list = document.getElementById("componentsList");
     list.innerHTML =
-      '<div style="text-align:center;padding:16px;color:rgba(196, 196, 198,0.5);">Scanning files...</div>';
+      '<div class="diagnostics-empty">Scanning files...</div>';
     componentSelection = {
       campaign: false,
       multiplayer: false,
@@ -2761,10 +2594,10 @@
       verifyResults.classList.add("active");
       if (!changedFiles || changedFiles.length === 0) {
         verifyResults.innerHTML =
-          '<div class="verify-results-ok">All files verified — no changes detected.</div>';
+          '<div class="verify-results-ok">Everything is fine. No file has changed.</div>';
       } else {
         var html =
-          '<div style="color:rgba(229, 9, 20,0.9);font-size:0.78rem;font-weight:600;margin-bottom:7px;">' +
+          '<div style="color:#ff6a71;font-weight:600;margin-bottom:0.6rem;">' +
           changedFiles.length +
           " file" +
           (changedFiles.length > 1 ? "s" : "") +
@@ -2956,6 +2789,7 @@
       var opts = window.getSelectedLaunchOption();
       // Joining a friend decides the mode by itself.
       var mode = window.T7.joining ? "" : window.T7.mode;
+      var invites = window.T7.joining ? "" : window.T7.takeInvites();
 
       var launchOptionTokens = opts.toLowerCase().split(/\s+/);
       var hasKeepLauncher =
@@ -2968,7 +2802,7 @@
           "A workshop download is in progress. Keep the launcher open while you play?",
           function () {
             try {
-              getExternal().launchGame(window.getPlayerName(), opts, mode);
+              getExternal().launchGame(window.getPlayerName(), opts, mode, invites);
             } catch (e2) {}
           }
         );
@@ -2977,12 +2811,12 @@
 
       if (keepLauncher) {
         window.T7.launching();
-        getExternal().launchGame(window.getPlayerName(), opts, mode);
+        getExternal().launchGame(window.getPlayerName(), opts, mode, invites);
         return;
       }
 
       window.T7.launching();
-      getExternal().runGame(window.getPlayerName(), opts, mode);
+      getExternal().runGame(window.getPlayerName(), opts, mode, invites);
     } catch (e) {}
   };
 
@@ -3020,11 +2854,10 @@
               var el = document.getElementById(pathDisplayIds[di]);
               if (el) el.textContent = result;
             }
-            showMessage(
+            document.getElementById("restartNotice").hidden = false;
+            window.T7.toast(
               "Game folder changed",
-              "Game path set to:\n" +
-                result +
-                "\n\nRestart TrapShack for the change to take full effect."
+              "Restart TrapShack for the change to take full effect."
             );
           } catch (e) {
             clearInterval(poll);
@@ -3054,6 +2887,14 @@
         for (var j = 0; j < settingsTabContents.length; j++)
           settingsTabContents[j].classList.remove("active");
         tab.classList.add("active");
+        document.getElementById("settingsTabTitle").textContent =
+          tab.getAttribute("data-title");
+        document.getElementById("settingsTabDesc").textContent =
+          tab.getAttribute("data-desc");
+        document
+          .querySelector("#settingsTabIcon use")
+          .setAttribute("href", "#i-" + tab.getAttribute("data-icon"));
+        document.querySelector(".settings-body").scrollTop = 0;
         var contentEl = document.querySelector(
           '.settings-tab-content[data-stab="' + target + '"]'
         );
@@ -4107,6 +3948,7 @@
             setSetting(k, SETTINGS_DEFAULTS[k]);
           }
           applySettingsToUI();
+          window.T7.resetLook();
           if (networkPwInput) networkPwInput.value = "";
           if (netPasswordInput) netPasswordInput.value = "";
           loadGameSettings();

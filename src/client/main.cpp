@@ -883,26 +883,32 @@ bool resolve_game_path() {
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {
-	background: #0b0b0c; color: #f2f2f2; font-family: 'Segoe UI', sans-serif;
-	height: 100vh; padding: 34px 40px; user-select: none;
-	background-image: radial-gradient(circle at 100% 0, rgba(229,9,20,.28), transparent 55%);
+	background: #08090b; color: #f5f5f7; font-family: 'Segoe UI', sans-serif; overflow: hidden;
+	height: 100vh; padding: 30px 40px; user-select: none;
+	background-image: radial-gradient(circle at 100% 0, rgba(229,9,20,.26), transparent 55%), radial-gradient(circle at 0 110%, rgba(133,7,13,.35), transparent 45%);
+	border-top: 2px solid #e50914;
 }
-.brand { font-family: Bahnschrift, 'Segoe UI', sans-serif; font-weight: 700; font-size: 20px; color: #e50914; }
-h2 { font-family: Bahnschrift, 'Segoe UI', sans-serif; font-size: 28px; font-weight: 700; margin: 22px 0 8px; }
-p { font-size: 14px; color: #b8b8bd; line-height: 1.5; margin-bottom: 22px; max-width: 480px; }
+.brand { display: flex; align-items: center; }
+.brand svg { width: 54px; height: 45px; margin-right: 16px; fill: #e50914; }
+.brand b { display: block; font-size: 20px; line-height: 23px; font-weight: 700; }
+.brand span { display: block; font-size: 14px; line-height: 18px; color: #a1a1aa; }
+h2 { font-size: 25px; font-weight: 600; margin: 28px 0 8px; }
+p { font-size: 14px; color: #b9b9c0; line-height: 1.5; margin-bottom: 24px; max-width: 500px; }
 button {
-	border: none; padding: 12px 20px; margin: 0 8px 10px 0; font-size: 14px; font-weight: 600;
-	border-radius: 4px; cursor: pointer; background: #2a2a2d; color: #fff; font-family: inherit;
+	border: 1px solid #292b30; height: 42px; padding: 0 20px; margin: 0 8px 10px 0; font-size: 14px; font-weight: 600;
+	border-radius: 8px; cursor: pointer; background: #191b20; color: #f5f5f7; font-family: inherit;
 }
-button:hover { background: #3a3a3e; }
-button.main { background: #e50914; }
+button:hover { background: #23252a; }
+button:disabled { opacity: .5; cursor: default; }
+button.main { background: #e50914; border-color: #f2333d; }
 button.main:hover { background: #f6121d; }
-button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-#status { font-size: 13px; color: #ff6b72; margin-top: 8px; min-height: 18px; }
+button.main:active { background: #b20710; }
+button:focus { outline: 2px solid #ff5a62; outline-offset: 2px; }
+#status { font-size: 13px; color: #ff6b72; margin-top: 6px; min-height: 18px; }
 </style>
 </head>
 <body>
-<div class="brand">TRAPSHACK T7</div>
+<div class="brand"><svg viewBox="0 0 1036 868"><path d="M0 128C38 98 76 82 122 72C236 52 346 34 466 26C680 14 870 12 1036 4C916 34 700 92 462 142C452 152 444 164 438 178C400 300 340 450 292 562C276 602 252 644 222 696L130 866L114 862C118 836 134 796 146 768L136 752C152 678 184 592 222 490L318 162C258 170 198 180 142 180L118 154C82 138 42 128 0 130Z"/><path d="M490 166C620 154 720 152 812 142C888 134 940 124 994 116C958 176 916 228 862 296C780 404 702 502 602 612C530 690 450 780 380 862L362 864C390 816 414 764 432 716C452 662 476 612 500 576C566 496 630 412 690 342C716 314 736 290 748 260L458 260Z"/></svg><div><b>TRAPSHACK</b><span>T7 CLIENT</span></div></div>
 <h2>Black Ops III isn't installed yet</h2>
 <p>If you own it on Steam, install it here and TrapShack will carry on by itself when the download finishes. If it's already on this PC, choose its folder.</p>
 <button class="main" onclick="install()">Install with Steam</button>

@@ -20,6 +20,7 @@
 #include <rapidjson/stringbuffer.h>
 #include <rapidjson/writer.h>
 
+#include <trapshack/page_data.hpp>
 #include <utils/http.hpp>
 #include <utils/io.hpp>
 #include <utils/string.hpp>
@@ -480,11 +481,99 @@ scrape_ids_and_ratings(const std::string &html) {
   return items;
 }
 
+// What browse pages say about an item beyond the Steam API's details.
+struct page_item {
+  std::string id;
+  std::string title;
+  std::string description;
+  std::string preview_url;
+  std::string creator;
+  std::vector<std::string> tags;
+  // Maps and mods inside a collection.
+  std::vector<std::string> children;
+  int64_t downloads{};
+  int64_t favorites{};
+  int rating{};
+};
+
+std::string json_text(const rapidjson::Value &object, const char *key) {
+  const auto found = object.FindMember(key);
+  return found != object.MemberEnd() && found->value.IsString()
+             ? std::string(found->value.GetString(),
+                           found->value.GetStringLength())
+             : std::string{};
+}
+
+int64_t json_number(const rapidjson::Value &object, const char *key) {
+  const auto found = object.FindMember(key);
+  return found != object.MemberEnd() && found->value.IsInt64()
+             ? found->value.GetInt64()
+             : 0;
+}
+
+std::vector<page_item> read_page_items(const std::string &html) {
+  std::vector<page_item> items;
+  rapidjson::Document results;
+  if (results.Parse(trapshack::embedded_list(html, "results").c_str())
+          .HasParseError() ||
+      !results.IsArray())
+    return items;
+
+  std::unordered_map<std::string, std::string> names;
+  rapidjson::Document people;
+  if (!people
+           .Parse(trapshack::embedded_list(html, "creator_player_link_details")
+                      .c_str())
+           .HasParseError() &&
+      people.IsArray()) {
+    for (const auto &person : people.GetArray()) {
+      if (!person.IsObject())
+        continue;
+      const auto data = person.FindMember("public_data");
+      if (data != person.MemberEnd() && data->value.IsObject())
+        names[json_text(data->value, "steamid")] =
+            json_text(data->value, "persona_name");
+    }
+  }
+
+  for (const auto &entry : results.GetArray()) {
+    if (!entry.IsObject())
+      continue;
+    page_item item;
+    item.id = json_text(entry, "publishedfileid");
+    if (item.id.empty())
+      continue;
+    item.title = json_text(entry, "title");
+    item.description = json_text(entry, "short_description");
+    item.preview_url = json_text(entry, "preview_url");
+    if (const auto name = names.find(json_text(entry, "creator"));
+        name != names.end())
+      item.creator = name->second;
+    item.downloads = json_number(entry, "lifetime_subscriptions");
+    item.favorites = json_number(entry, "lifetime_favorited");
+    item.rating = static_cast<int>(
+        std::clamp<int64_t>(json_number(entry, "star_rating"), 0, 5));
+    if (const auto tags = entry.FindMember("tags");
+        tags != entry.MemberEnd() && tags->value.IsArray())
+      for (const auto &tag : tags->value.GetArray())
+        if (tag.IsObject())
+          item.tags.push_back(json_text(tag, "tag"));
+    if (const auto children = entry.FindMember("children");
+        children != entry.MemberEnd() && children->value.IsArray())
+      for (const auto &child : children->value.GetArray())
+        if (child.IsObject())
+          item.children.push_back(json_text(child, "publishedfileid"));
+    items.push_back(std::move(item));
+  }
+  return items;
+}
+
 struct workshop_scrape_result {
   bool success = false;
   std::vector<std::string> ids{};
   std::map<std::string, int> ratings{};
   std::unordered_map<std::string, uint64_t> sizes{};
+  std::unordered_map<std::string, page_item> details{};
   std::string error{};
 };
 
@@ -555,6 +644,8 @@ scrape_workshop_listing_pages(const std::function<std::string(int)> &build_url,
 
       const auto page_results = scrape_ids_and_ratings(*resp);
       result.sizes.merge(::workshop::parse_page_sizes(*resp));
+      for (auto &item : read_page_items(*resp))
+        result.details.try_emplace(item.id, std::move(item));
       if (page_results.empty()) {
         break;
       }
@@ -592,6 +683,7 @@ workshop_fetch_result build_workshop_items_json(
     const std::vector<std::string> &ids,
     const std::map<std::string, int> &item_ratings,
     const std::unordered_map<std::string, uint64_t> &sizes,
+    const std::unordered_map<std::string, page_item> &page_details,
     const uint64_t request_token, const int batch_delay_ms) {
   workshop_fetch_result result{};
   std::vector<std::string> item_objects{};
@@ -623,8 +715,16 @@ workshop_fetch_result build_workshop_items_json(
       w.String(description.c_str());
       w.Key("imageUrl");
       w.String(image_url.c_str());
+      const auto extra = page_details.find(item.id);
+      const bool known = extra != page_details.end();
+      w.Key("creator");
+      w.String(known ? extra->second.creator.c_str() : "");
+      w.Key("downloads");
+      w.Int64(known ? extra->second.downloads : 0);
       w.Key("starRating");
-      w.Int(rating != item_ratings.end() ? rating->second : 0);
+      w.Int(known                           ? extra->second.rating
+            : rating != item_ratings.end() ? rating->second
+                                            : 0);
       w.Key("subs");
       w.Int64(item.subs);
       w.Key("favorites");
@@ -659,6 +759,52 @@ workshop_fetch_result build_workshop_items_json(
   return result;
 }
 
+// Collections are complete on the browse page itself.
+workshop_fetch_result
+build_collections_json(const workshop_scrape_result &listing) {
+  rapidjson::StringBuffer buffer;
+  rapidjson::Writer<rapidjson::StringBuffer> w(buffer);
+  w.StartArray();
+  for (const auto &id : listing.ids) {
+    const auto found = listing.details.find(id);
+    if (found == listing.details.end() || found->second.children.empty())
+      continue;
+    const page_item &item = found->second;
+    w.StartObject();
+    w.Key("id");
+    w.String(item.id.c_str());
+    w.Key("title");
+    w.String(item.title.c_str());
+    w.Key("description");
+    w.String(item.description.c_str());
+    w.Key("imageUrl");
+    w.String(item.preview_url.c_str());
+    w.Key("creator");
+    w.String(item.creator.c_str());
+    w.Key("starRating");
+    w.Int(item.rating);
+    w.Key("downloads");
+    w.Int64(item.downloads);
+    w.Key("subs");
+    w.Int64(item.downloads);
+    w.Key("favorites");
+    w.Int64(item.favorites);
+    w.Key("tags");
+    w.StartArray();
+    for (const auto &tag : item.tags)
+      w.String(tag.c_str());
+    w.EndArray();
+    w.Key("children");
+    w.StartArray();
+    for (const auto &child : item.children)
+      w.String(child.c_str());
+    w.EndArray();
+    w.EndObject();
+  }
+  w.EndArray();
+  return {true, std::string(buffer.GetString(), buffer.GetSize()), {}};
+}
+
 workshop_fetch_result search_workshop_by_name(const std::string &search_text,
                                               const uint64_t request_token) {
   try {
@@ -681,7 +827,8 @@ workshop_fetch_result search_workshop_by_name(const std::string &search_text,
     }
 
     return build_workshop_items_json(listing.ids, listing.ratings,
-                                     listing.sizes, request_token,
+                                     listing.sizes, listing.details,
+                                     request_token,
                                      workshop_search_item_batch_delay_ms);
   } catch (...) {
     return {false, "[]", "Unexpected workshop search error."};
@@ -708,26 +855,45 @@ void workshop_search_fetch_thread(const std::string &search_text,
   finish_browse_request(request_token);
 }
 
+constexpr const char COLLECTIONS_PREFIX[] = "collections:";
+
+// "trend" followed by the number of days Steam offers, -1 for all time.
+bool is_trend_sort(const std::string_view sort) {
+  for (const char *days : {"1", "7", "30", "90", "180", "365", "-1"})
+    if (sort == std::string("trend") + days)
+      return true;
+  return false;
+}
+
 std::string workshop_browse_sort_query(const std::string &sort) {
   if (sort == "mostsubs") {
     return "browsesort=totaluniquesubscribers&actualsort="
            "totaluniquesubscribers";
   }
-  if (sort == "trendweek") {
-    return "browsesort=trend&actualsort=trend&days=7";
+  if (sort == "trend-1") {
+    // Steam's own "Most Popular, All Time"; its trend sort only favours new
+    // items.
+    return "browsesort=toprated&actualsort=toprated&days=-1";
+  }
+  if (is_trend_sort(sort)) {
+    return "browsesort=trend&actualsort=trend&days=" + sort.substr(5);
   }
   return "browsesort=mostrecent&actualsort=mostrecent";
 }
 
 workshop_fetch_result fetch_all_workshop_items(const uint64_t request_token,
-                                               const std::string &sort) {
-  const bool recent = sort == "mostrecent";
+                                               const std::string &request) {
+  const bool collections = request.starts_with(COLLECTIONS_PREFIX);
+  const std::string sort =
+      collections ? request.substr(sizeof(COLLECTIONS_PREFIX) - 1) : request;
+  const bool recent = !collections && sort == "mostrecent";
   try {
     const std::string sort_query = workshop_browse_sort_query(sort);
     const auto listing = scrape_workshop_listing_pages(
         [&](const int page) {
           return "https://steamcommunity.com/workshop/browse/"
-                 "?appid=311210&section=readytouseitems&" +
+                 "?appid=311210&section=" +
+                 std::string(collections ? "collections&" : "readytouseitems&") +
                  sort_query + "&p=" + std::to_string(page);
         },
         recent ? 20 : 5, 200, request_token);
@@ -738,8 +904,11 @@ workshop_fetch_result fetch_all_workshop_items(const uint64_t request_token,
                                     : listing.error};
     }
 
+    if (collections)
+      return build_collections_json(listing);
     return build_workshop_items_json(listing.ids, listing.ratings,
-                                     listing.sizes, request_token,
+                                     listing.sizes, listing.details,
+                                     request_token,
                                      workshop_browse_item_batch_delay_ms);
   } catch (...) {
     return {false, "[]", "Unexpected workshop browse error."};
@@ -1015,8 +1184,12 @@ void register_callbacks(html_frame *frame) {
         std::string sort = params.size() > 1 && params[1].is_string()
                                ? params[1].get_string()
                                : "";
-        if (sort != "mostsubs" && sort != "trendweek") {
+        if (sort != "mostsubs" && !is_trend_sort(sort)) {
           sort = "mostrecent";
+        }
+        if (params.size() > 2 && params[2].is_string() &&
+            params[2].get_string() == "collections") {
+          sort = COLLECTIONS_PREFIX + sort;
         }
 
         const auto request_token =

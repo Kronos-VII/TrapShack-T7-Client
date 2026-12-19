@@ -1,5 +1,6 @@
-// The frame around the pages: title bar, mode panels, Steam friends, toasts.
-// Everything shown here comes from Steam, the game folder or the player.
+// The frame around the pages: window buttons, Play, party, Steam friends,
+// menus and notifications. Everything shown comes from Steam, the game folder
+// or the player.
 (function () {
   "use strict";
 
@@ -7,6 +8,9 @@
   var native = window.getExternal();
   var $ = function (id) {
     return document.getElementById(id);
+  };
+  var all = function (selector) {
+    return Array.prototype.slice.call(document.querySelectorAll(selector));
   };
   var ask = function (name) {
     var args = Array.prototype.slice.call(arguments, 1);
@@ -29,14 +33,33 @@
     if (text !== undefined) node.textContent = text;
     return node;
   };
+  var button = function (className, icon, label) {
+    var node = el("button", className);
+    node.type = "button";
+    if (icon) node.innerHTML = T7.icon(icon);
+    if (label) node.append(label);
+    return node;
+  };
+  var recall = function (key) {
+    try {
+      return localStorage.getItem(key) || "";
+    } catch (e) {
+      return "";
+    }
+  };
+  var remember = function (key, value) {
+    try {
+      localStorage.setItem(key, value);
+    } catch (e) {}
+  };
 
   /* ── Window frame ── */
-  document.querySelectorAll("[data-window]").forEach(function (button) {
-    button.onclick = function () {
-      ask("windowAction", button.dataset.window);
+  all("[data-window]").forEach(function (node) {
+    node.onclick = function () {
+      ask("windowAction", node.dataset.window);
     };
   });
-  document.querySelectorAll("[data-edge]").forEach(function (edge) {
+  all("[data-edge]").forEach(function (edge) {
     edge.onmousedown = function (e) {
       if (e.button === 0) ask("windowAction", edge.dataset.edge);
     };
@@ -45,30 +68,169 @@
     if (e.button !== 0 || e.target.closest("button")) return;
     ask("windowAction", e.detail === 2 ? "maximize" : "drag");
   });
+  function markMaximized() {
+    document.documentElement.classList.toggle(
+      "is-maximized",
+      innerWidth >= screen.availWidth && innerHeight >= screen.availHeight - 2
+    );
+  }
+  addEventListener("resize", markMaximized);
+  markMaximized();
 
   /* ── Navigation ── */
-  var ink = $("navInk");
-  function moveInk() {
-    var active = document.querySelector(".nav-btn.active");
-    if (!active) return;
-    ink.style.width = active.offsetWidth - 28 + "px";
-    ink.style.transform = "translateX(" + (active.offsetLeft + 14) + "px)";
-  }
   var page = "main";
   document.addEventListener("t7-page", function (e) {
     page = e.detail;
     document.body.classList.toggle("is-home", page === "main");
-    requestAnimationFrame(moveInk);
+    closeMenus();
     updateMotion();
   });
   document.querySelector("[data-go]").onclick = function () {
     T7.setPage("main");
   };
-  window.addEventListener("resize", moveInk);
-  document.body.classList.add("is-home");
+  all("[data-goto]").forEach(function (node) {
+    node.onclick = function () {
+      if (node.dataset.goto === "library")
+        T7.filterLibrary(node.dataset.filter || "");
+      T7.setPage(node.dataset.goto);
+    };
+  });
 
-  /* ── Toasts ── */
+  /* ── Menus ── */
+  var openMenu = null;
+  function closeMenus() {
+    if (!openMenu) return;
+    openMenu.menu.classList.remove("open");
+    if (openMenu.owner) openMenu.owner.setAttribute("aria-expanded", "false");
+    openMenu = null;
+  }
+  function showMenu(menu, owner) {
+    var same = openMenu && openMenu.menu === menu && openMenu.owner === owner;
+    closeMenus();
+    if (same) return false;
+    openMenu = { menu: menu, owner: owner };
+    menu.classList.add("open");
+    if (owner) owner.setAttribute("aria-expanded", "true");
+    return true;
+  }
+  document.addEventListener("click", closeMenus);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && openMenu) {
+      var owner = openMenu.owner;
+      closeMenus();
+      if (owner) owner.focus();
+    }
+    if (
+      openMenu &&
+      (e.key === "ArrowDown" || e.key === "ArrowUp") &&
+      document.activeElement.tagName !== "SELECT"
+    ) {
+      var items = Array.prototype.slice.call(
+        openMenu.menu.querySelectorAll("button:not(:disabled)")
+      );
+      var at = items.indexOf(document.activeElement);
+      var next = items[at + (e.key === "ArrowDown" ? 1 : -1)] || items[0];
+      if (next) next.focus();
+      e.preventDefault();
+    }
+  });
+  document.addEventListener(
+    "scroll",
+    function (e) {
+      if (openMenu && openMenu.menu === $("contextMenu") && e.target !== document)
+        closeMenus();
+    },
+    true
+  );
+  addEventListener("blur", closeMenus);
+  addEventListener("resize", closeMenus);
+  // items: {icon, label, run, danger, off} or null for a line.
+  T7.menu = function (owner, items) {
+    var menu = $("contextMenu");
+    if (openMenu && openMenu.owner === owner) {
+      closeMenus();
+      return;
+    }
+    menu.replaceChildren.apply(
+      menu,
+      items.filter(function (item) {
+        return item !== undefined;
+      }).map(function (item) {
+        if (!item) return el("hr");
+        var node = button(item.danger ? "is-danger" : "", item.icon, item.label);
+        node.setAttribute("role", "menuitem");
+        node.disabled = !!item.off;
+        node.onclick = function () {
+          closeMenus();
+          item.run();
+        };
+        return node;
+      })
+    );
+    showMenu(menu, owner);
+    var box = owner.getBoundingClientRect();
+    var left = Math.min(box.right, innerWidth - 12) - menu.offsetWidth;
+    var top = box.bottom + 6;
+    if (top + menu.offsetHeight > innerHeight - 12)
+      top = box.top - menu.offsetHeight - 6;
+    menu.style.left = Math.max(12, left) + "px";
+    menu.style.top = Math.max(12, top) + "px";
+  };
+  var tile = $("gameTile");
+  tile.onclick = function (e) {
+    e.stopPropagation();
+    showMenu($("gameMenu"), tile);
+  };
+
+  /* ── Notifications ── */
+  var notes = [];
+  function renderNotes() {
+    var menu = $("bellMenu");
+    var head = el("div", "bell-head", "Notifications");
+    if (notes.length) {
+      var clear = button("", "", "Clear all");
+      clear.onclick = function (e) {
+        e.stopPropagation();
+        notes = [];
+        renderNotes();
+      };
+      head.append(clear);
+    }
+    var nodes = [head];
+    if (!notes.length)
+      nodes.push(el("p", "quiet", "Nothing new. Invites, open parties and finished downloads show up here."));
+    notes.forEach(function (note) {
+      var node = el("div", "bell-item");
+      var title = el("strong");
+      title.append(el("span", "", note.title), el("time", "", note.time));
+      node.append(title, note.body || "");
+      nodes.push(node);
+    });
+    menu.replaceChildren.apply(menu, nodes);
+  }
+  $("bellBtn").onclick = function (e) {
+    e.stopPropagation();
+    $("bellDot").hidden = true;
+    renderNotes();
+    $("toasts").replaceChildren();
+    showMenu($("bellMenu"), $("bellBtn"));
+  };
+  $("bellMenu").onclick = function (e) {
+    e.stopPropagation();
+  };
+
   T7.toast = function (title, body, action) {
+    notes.unshift({
+      title: title,
+      body: body || "",
+      time: new Date().toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+    });
+    notes.length = Math.min(notes.length, 20);
+    $("bellDot").hidden = false;
+
     var toast = el("div", "toast");
     var text = el("div", "toast-text");
     text.append(el("strong", "", title), el("span", "", body || ""));
@@ -81,144 +243,143 @@
       }, 220);
     };
     if (action) {
-      var button = el("button", "btn btn-primary", action.label);
-      button.type = "button";
-      button.onclick = function () {
+      var act = button("btn btn-primary", "", action.label);
+      act.onclick = function () {
         close();
         action.run();
       };
-      toast.append(button);
+      toast.append(act);
     }
-    var dismiss = el("button", "toast-close");
-    dismiss.type = "button";
+    var dismiss = button("toast-close", "close");
     dismiss.setAttribute("aria-label", "Dismiss");
-    dismiss.innerHTML = T7.icon("close");
     dismiss.onclick = close;
     toast.append(dismiss);
     $("toasts").append(toast);
+    while ($("toasts").children.length > 4) $("toasts").firstChild.remove();
     setTimeout(close, action ? 12000 : 6000);
   };
 
-  /* ── Mode panels ── */
-  // Footage from the player's own copy of the game: file, start and end.
-  var FOOTAGE = {
-    zm: ["zm_frontend_load.mkv", 0.5, 44],
-    cp: ["cp_lotustowers_load_loadingmovie.mkv", 1.5, 14.5],
+  /* ── Mode ── */
+  var MODES = { mp: "Multiplayer", zm: "Zombies", cp: "Campaign" };
+  var TAGS = {
+    mp: "Private Matches",
+    zm: "Zombies Experience",
+    cp: "Story Experience",
   };
-  var bars = {};
-  var deck = $("deck");
-  var videoFolder = "";
-  var gamePath = ask("getGamePath");
-  if (window.T7_VIDEO_BASE) videoFolder = window.T7_VIDEO_BASE;
-  else if (gamePath)
-    videoFolder =
-      "file:///" +
-      String(gamePath)
-        .replace(/\\/g, "/")
-        .split("/")
-        .map(encodeURIComponent)
-        .join("/")
-        .replace("%3A", ":") +
-      "/video/";
-
-  function makeVideo(bar, clip) {
-    var video = document.createElement("video");
-    video.muted = true;
-    video.playsInline = true;
-    video.disablePictureInPicture = true;
-    video.preload = "auto";
-    video.addEventListener("loadedmetadata", function () {
-      video.currentTime = clip[1];
-    });
-    video.addEventListener("seeked", function () {
-      video.classList.add("ready");
-    });
-    video.addEventListener("timeupdate", function () {
-      if (video.currentTime >= clip[2]) video.currentTime = clip[1];
-    });
-    video.addEventListener("ended", function () {
-      video.currentTime = clip[1];
-      if (bar.playing) video.play().catch(function () {});
-    });
-    // The artwork behind it stays when the game has no such file.
-    video.addEventListener("error", function () {
-      bar.video = null;
-      video.remove();
-    });
-    video.src = videoFolder + clip[0];
-    bar.node.querySelector(".bar-media").append(video);
-    return video;
-  }
-
-  document.querySelectorAll(".bar").forEach(function (node) {
-    var mode = node.dataset.mode;
-    var bar = { node: node, video: null, playing: false, hover: false };
-    bars[mode] = bar;
-    node.querySelector(".bar-pick").onclick = function () {
-      selectMode(mode);
-    };
-    node.addEventListener("mouseenter", function () {
-      bar.hover = true;
-      updateMotion();
-    });
-    node.addEventListener("mouseleave", function () {
-      bar.hover = false;
-      updateMotion();
-    });
-  });
-
+  var LETTERS = { mp: "multiplayer", zm: "zombies", cp: "campaign" };
+  var PARTY_SIZE = { mp: 18, zm: 4, cp: 4 };
   function selectMode(mode) {
-    if (!bars[mode]) mode = "mp";
+    if (!MODES[mode]) mode = "zm";
     T7.mode = mode;
-    try {
-      localStorage.setItem("trapshack_mode", mode);
-    } catch (e) {}
-    Object.keys(bars).forEach(function (key) {
-      var chosen = key === mode;
-      bars[key].node.classList.toggle("selected", chosen);
-      bars[key].node.querySelector(".bar-pick").tabIndex = chosen ? -1 : 0;
+    remember("trapshack_mode", mode);
+    all(".mode[data-mode]").forEach(function (node) {
+      var chosen = node.dataset.mode === mode;
+      node.classList.toggle("selected", chosen);
+      node.setAttribute("aria-pressed", String(chosen));
     });
-    bars[mode].node.querySelector(".bar-slot").append(deck);
+    $("titleMode").querySelector("img").src =
+      "img/title-" + LETTERS[mode] + ".webp";
+    $("tagMode").textContent = TAGS[mode];
+    $("infoMode").textContent = MODES[mode];
     updatePlay();
+    renderParty();
+  }
+  all(".mode[data-mode]").forEach(function (node) {
+    node.onclick = function () {
+      selectMode(node.dataset.mode);
+    };
+    node.ondblclick = function () {
+      if (!playBtn.disabled) playBtn.click();
+    };
+  });
+  $("mapsCard").onclick = function () {
+    T7.filterLibrary("map");
+    T7.setPage("library");
+  };
+  var defaultMode = $("settingsLaunchMode");
+  defaultMode.value = recall("trapshack_default_mode");
+  if (defaultMode.selectedIndex < 0) defaultMode.selectedIndex = 0;
+  defaultMode.onchange = function () {
+    remember("trapshack_default_mode", defaultMode.value);
+    if (defaultMode.value) selectMode(defaultMode.value);
+  };
+
+  /* ── Switches that stand for a launch option ── */
+  function optionCard(name) {
+    return document.querySelector(
+      '.launch-option-card[data-option="' + name + '"]'
+    );
+  }
+  function showOptions() {
+    all("[data-mirror]").forEach(function (node) {
+      var inverse = node.dataset.mirror[0] === "!";
+      var on = optionCard(node.dataset.mirror.replace("!", "")).classList
+        .contains("active");
+      node.classList.toggle("active", on !== inverse);
+      node.setAttribute("aria-pressed", String(on !== inverse));
+    });
+  }
+  all("[data-mirror]").forEach(function (node) {
+    node.onclick = function () {
+      optionCard(node.dataset.mirror.replace("!", "")).click();
+    };
+  });
+  document.addEventListener("t7-options", showOptions);
+  showOptions();
+  $("launchArgsBtn").onclick = function () {
+    T7.setPage("settings");
+    document.querySelector('.settings-tab[data-stab="general"]').click();
+    $("settingsLaunchArgs").focus();
+  };
+
+  /* ── Look ── */
+  var speed = $("settingsAnimSpeed");
+  function showSpeed() {
+    var value = Number(speed.value) || 100;
+    document.documentElement.style.setProperty("--speed", 100 / value);
+    speed.style.setProperty("--at", ((value - 50) / 100) * 100 + "%");
+    $("settingsAnimSpeedValue").textContent = value + "%";
+  }
+  T7.resetLook = function () {
+    speed.value = 100;
+    remember("trapshack_speed", "100");
+    showSpeed();
+    defaultMode.selectedIndex = 0;
+    remember("trapshack_default_mode", defaultMode.value);
+    showQuality();
+  };
+  speed.value = recall("trapshack_speed") || 100;
+  speed.oninput = function () {
+    showSpeed();
+    remember("trapshack_speed", speed.value);
+  };
+  showSpeed();
+  var quality = $("settingsBackgroundQuality");
+  function showQuality() {
+    var high = T7.setting("backgroundVideo") !== false;
+    quality.value = high ? "high" : "low";
+    document.body.classList.toggle("low-backgrounds", !high);
     updateMotion();
   }
-
-  // The panels' pictures keep the size of the open panel, so opening one
-  // uncovers more of its picture instead of stretching it.
-  function sizeBars() {
-    var width = $("bars").clientWidth;
-    if (width)
-      $("bars").style.setProperty("--media", Math.ceil(width * 0.78) + "px");
-  }
-  new ResizeObserver(sizeBars).observe($("bars"));
+  quality.onchange = function () {
+    T7.setSetting("backgroundVideo", quality.value === "high");
+    showQuality();
+  };
 
   /* ── Motion: only while somebody can see it ── */
   var gameRunning = false;
-  function calm() {
-    return (
-      T7.setting("reducedMotion") ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches
-    );
-  }
   function updateMotion() {
-    var visible = page === "main" && !document.hidden && !gameRunning;
-    var footage = T7.setting("backgroundVideo") !== false && videoFolder;
-    Object.keys(bars).forEach(function (mode) {
-      var bar = bars[mode];
-      if (footage && FOOTAGE[mode] && !bar.video && !bar.tried) {
-        bar.tried = true;
-        bar.video = makeVideo(bar, FOOTAGE[mode]);
-      }
-      if (!bar.video) return;
-      bar.video.hidden = !footage;
-      var play =
-        visible && footage && !calm() && (mode === T7.mode || bar.hover);
-      if (play === bar.playing) return;
-      bar.playing = play;
-      if (play) bar.video.play().catch(function () {});
-      else bar.video.pause();
-    });
-    var burning = visible && footage && !calm() && T7.mode === "mp";
+    document.documentElement.classList.toggle(
+      "paused",
+      document.hidden || gameRunning
+    );
+    var burning =
+      page === "main" &&
+      !document.hidden &&
+      !gameRunning &&
+      T7.setting("backgroundVideo") !== false &&
+      !T7.setting("reducedMotion") &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (burning && !embers.running) embers.start();
     else if (!burning) embers.stop();
   }
@@ -286,14 +447,6 @@
     return self;
   })();
 
-  // The artwork leans a few pixels towards the pointer.
-  $("mainPage").addEventListener("pointermove", function (e) {
-    if (calm()) return;
-    var style = $("bars").style;
-    style.setProperty("--px", (0.5 - e.clientX / innerWidth).toFixed(3));
-    style.setProperty("--py", (0.5 - e.clientY / innerHeight).toFixed(3));
-  });
-
   /* ── Play ── */
   var playBtn = $("playBtn");
   var installed = null;
@@ -303,56 +456,75 @@
     var busy = Date.now() < starting;
     playBtn.classList.toggle("busy", busy);
     playBtn.disabled = gameRunning || busy || !!missing;
-    $("playLabel").textContent = gameRunning
-      ? "In game"
+    var label = gameRunning
+      ? "In Game"
       : busy
         ? "Starting"
         : missing
-          ? "Not installed"
+          ? "Not Installed"
           : "Play";
+    $("playLabel").textContent = label;
+    playBtn.classList.toggle("is-long", label.length > 8);
+
+    var ok = !missing && installed;
+    $("readyState").classList.toggle("is-off", !ok);
+    $("readyTitle").textContent = gameRunning
+      ? "Game Running"
+      : busy
+        ? "Starting the Game"
+        : !installed
+          ? "Checking"
+          : missing
+            ? MODES[T7.mode] + " Is Missing"
+            : "Ready to Play";
+    $("readyDetail").textContent = missing
+      ? "Install it in Steam"
+      : "Black Ops III (Steam)";
+    $("installState").classList.toggle("is-off", !installed);
+    $("installTitle").textContent = installed
+      ? "Game installation detected"
+      : "No game found in this folder";
+    $("installDetail").textContent = !installed
+      ? "Choose the folder with BlackOps3.exe."
+      : missing
+        ? "Some game modes are not installed."
+        : "Black Ops III is ready to launch.";
   }
   T7.launching = function () {
     starting = Date.now() + 15000;
     updatePlay();
     setTimeout(updatePlay, 15100);
   };
-
-  /* ── Game folder ── */
   function checkInstall() {
     var info = readJson(ask("getModeFilesInfo"));
     if (!info.multiplayer) return;
-    installed = {
+    var found = {
       mp: info.multiplayer.count > 0,
       zm: info.zombies.count > 0,
       cp: info.campaign.count > 0,
     };
-    var size =
-      info.multiplayer.size + info.zombies.size + info.campaign.size;
-    $("gameDetail").textContent = T7.formatSize(size) + " installed";
-    Object.keys(bars).forEach(function (mode) {
-      bars[mode].node.classList.toggle("missing", !installed[mode]);
+    installed = found.mp || found.zm || found.cp ? found : null;
+    var size = info.multiplayer.size + info.zombies.size + info.campaign.size;
+    $("infoSize").textContent = size
+      ? "~ " + (size / 1073741824).toFixed(1) + " GB"
+      : "Not found";
+    all(".mode[data-mode]").forEach(function (node) {
+      node.classList.toggle("missing", !found[node.dataset.mode]);
     });
     updatePlay();
   }
-  var tile = $("gameTile");
-  var menu = $("gameMenu");
-  function openGameMenu(open) {
-    menu.classList.toggle("open", open);
-    tile.setAttribute("aria-expanded", String(open));
+
+  var nameInput = $("playerName");
+  function countName() {
+    $("nameCount").textContent = nameInput.value.length + " / 16";
   }
-  tile.onclick = function (e) {
-    e.stopPropagation();
-    openGameMenu(!menu.classList.contains("open"));
-  };
-  document.addEventListener("click", function () {
-    openGameMenu(false);
+  nameInput.addEventListener("input", function () {
+    countName();
+    renderParty();
   });
-  document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") openGameMenu(false);
-  });
+  countName();
 
   /* ── Steam friends ── */
-  var MODES = { mp: "Multiplayer", zm: "Zombies", cp: "Campaign" };
   var MAPS = {
     mp_aerospace: "Spire",
     mp_apartments: "Evac",
@@ -455,14 +627,15 @@
     image.src = pictures[node.dataset.id];
     node.replaceChildren(image);
   }
-  function avatar(node, id, name) {
+  function avatar(id, dot) {
+    var node = el("span", dot ? "avatar" : "avatar no-dot");
     node.dataset.id = id;
     if (pictures[id]) {
       showPicture(node);
       return node;
     }
-    node.textContent = (Array.from(String(name || "?").trim())[0] || "?")
-      .toUpperCase();
+    node.innerHTML =
+      '<svg class="i t7" aria-hidden="true"><use href="#i-t7"></use></svg>';
     if (id && id !== "0" && !(id in wanted) && !(" " + id in wanted)) {
       wanted[id] = 8;
       if (!fetching) {
@@ -473,20 +646,32 @@
     return node;
   }
 
+  var current = { friends: [] };
+  var invited = [];
+  var sortBy = recall("trapshack_friend_sort") === "name" ? "name" : "online";
   var ORDER = { open: 0, client: 1, online: 2, offline: 3 };
-  var STATE = {
-    open: "Party open",
-    client: "In TrapShack",
-    online: "Online",
-    offline: "Offline",
-  };
+
+  function inGame(f) {
+    return (f.state === "open" && f.party && f.party.inMatch) || !!f.game;
+  }
   function describe(f) {
-    if (f.state !== "open" || !f.party) return STATE[f.state];
-    return (
-      MODES[f.party.mode] +
-      (f.party.inMatch ? " on " : ", next up ") +
-      mapName(f.party.map)
-    );
+    if (f.state === "open" && f.party)
+      return (
+        (f.party.inMatch ? "In Game" : "In Lobby") +
+        " – Black Ops III (" +
+        MODES[f.party.mode] +
+        ")"
+      );
+    if (f.state === "open") return "Party Open";
+    if (f.state === "client") return "In Menus";
+    if (f.state === "offline") return "Offline";
+    if (f.game === "bo3") return "In Game – Black Ops III";
+    return f.game ? "In Another Game" : "Online";
+  }
+  function byId(id) {
+    return (current.friends || []).filter(function (f) {
+      return f.id === id;
+    })[0];
   }
   function join(f) {
     if (ask("joinFriend", f.id)) refreshFriends();
@@ -496,147 +681,259 @@
         f.name + "'s party just closed. Ask them to open it or invite you."
       );
   }
-  function joinButton(f) {
-    var button = el("button", "btn btn-primary", "Join");
-    button.type = "button";
-    button.setAttribute("aria-label", "Join " + f.name);
-    button.onclick = function () {
-      join(f);
+  function setInvited(f, on) {
+    if (gameRunning) {
+      T7.toast("The game is running", "Invite friends from the friends menu in the game.");
+      return;
+    }
+    if (on && f.state === "offline") {
+      T7.toast(f.name + " is offline", "You can invite them once they are online.");
+      return;
+    }
+    if (on && invited.length + 1 >= PARTY_SIZE[T7.mode]) {
+      T7.toast("Your party is full", MODES[T7.mode] + " has room for " + PARTY_SIZE[T7.mode] + " players.");
+      return;
+    }
+    invited = invited.filter(function (id) {
+      return id !== f.id;
+    });
+    if (on) {
+      invited.push(f.id);
+      T7.toast(f.name + " added to your party", "They get a Steam invite as soon as your lobby is open.");
+    }
+    render();
+  }
+  T7.takeInvites = function () {
+    return invited.join(",");
+  };
+  function openUrl(url) {
+    ask("openUrl", url);
+  }
+  $("workshopLinkBtn").onclick = function () {
+    openUrl("https://steamcommunity.com/app/311210/workshop/");
+  };
+  function friendMenu(owner, f) {
+    var chosen = invited.indexOf(f.id) >= 0;
+    T7.menu(owner, [
+      f.state === "open"
+        ? { icon: "playline", label: "Join party", run: function () { join(f); } }
+        : undefined,
+      {
+        icon: chosen ? "leave" : "invite",
+        label: chosen ? "Remove from party" : "Invite to party",
+        off: !chosen && f.state === "offline",
+        run: function () { setInvited(f, !chosen); },
+      },
+      null,
+      { icon: "message", label: "Send a message", run: function () { openUrl("steam://friends/message/" + f.id); } },
+      { icon: "steam", label: "View Steam profile", run: function () { openUrl("steam://url/SteamIDPage/" + f.id); } },
+    ]);
+  }
+
+  function friendRow(f) {
+    var row = el("div", "friend is-" + f.state);
+    var text = el("span", "seat-text");
+    text.append(el("span", "seat-name", f.name), el("span", "seat-state", describe(f)));
+    if (f.party && f.party.map)
+      row.title = mapName(f.party.map) + ", " + f.party.players + " of " + f.party.max + " players";
+    row.append(avatar(f.id, f.state === "open"), text);
+    if (f.state === "open") {
+      var go = button("btn btn-primary", "playline", "Join");
+      go.setAttribute("aria-label", "Join " + f.name);
+      go.onclick = function () {
+        join(f);
+      };
+      row.append(go);
+    }
+    var chosen = invited.indexOf(f.id) >= 0;
+    var ask = button("btn", chosen ? "check" : "invite", chosen ? "Added" : "Invite");
+    ask.setAttribute("aria-label", (chosen ? "Remove " : "Invite ") + f.name);
+    ask.setAttribute("aria-pressed", String(chosen));
+    ask.onclick = function () {
+      setInvited(f, !chosen);
     };
-    return button;
-  }
-  function capacity(party) {
-    var meter = el("span", "capacity");
-    var seats = el("span", "seats");
-    seats.setAttribute("aria-hidden", "true");
-    for (var i = 0; i < party.max; i++)
-      seats.append(el("i", i < party.players ? "taken" : ""));
-    meter.append(seats, party.players + " of " + party.max);
-    return meter;
-  }
-  function person(f, className) {
-    var node = el("div", className + " is-" + f.state);
-    var text = el("span", "person-text");
-    text.append(
-      el("span", "person-name", f.name),
-      el("span", "person-state", describe(f))
-    );
-    node.append(avatar(el("span", "avatar"), f.id, f.name), text);
-    node.title = f.name;
-    return node;
+    var more = button("btn friend-dots", "dots");
+    more.setAttribute("aria-label", "More about " + f.name);
+    more.onclick = function (e) {
+      e.stopPropagation();
+      friendMenu(more, f);
+    };
+    row.append(ask, more);
+    return row;
   }
 
-  function emptyText(state, friends) {
-    if (state.playing)
+  function emptyText() {
+    if (current.playing)
       return "Black Ops III is running. Use the friends menu in the game.";
-    if (!state.connected) return "Open Steam and sign in to see your friends.";
-    return friends.length
-      ? "None of your Steam friends are online right now."
-      : "Friends you add on Steam show up here.";
+    if (!current.connected) return "Open Steam and sign in to see your friends.";
+    return "Friends you add on Steam show up here.";
   }
-
-  function renderDock(friends, state) {
-    var dock = $("railList");
-    var around = friends.filter(function (f) {
+  function renderFriends() {
+    var friends = (current.friends || []).slice().sort(function (a, b) {
+      return (
+        (sortBy === "online" ? ORDER[a.state] - ORDER[b.state] : 0) ||
+        a.name.localeCompare(b.name)
+      );
+    });
+    var query = $("friendSearch").value.trim().toLowerCase();
+    var filter = $("friendFilter").value;
+    var matching = friends.filter(function (f) {
+      return (
+        f.name.toLowerCase().indexOf(query) >= 0 &&
+        (filter === "all" ||
+          (filter === "online" && f.state !== "offline") ||
+          (filter === "offline" && f.state === "offline") ||
+          (filter === "game" && inGame(f)))
+      );
+    });
+    all("[data-friends]").forEach(function (panel) {
+      var list = panel.querySelector("[data-friends-list]");
+      var shown = panel.closest("#friendsPage") ? matching : friends;
+      panel.querySelector("[data-friends-count]").textContent =
+        "(" + shown.length + ")";
+      if (!shown.length)
+        list.replaceChildren(
+          el("p", "quiet", friends.length ? "No friends match this search." : emptyText())
+        );
+      else list.replaceChildren.apply(list, shown.map(friendRow));
+    });
+    var count = function (test) {
+      return String(friends.filter(test).length);
+    };
+    $("statFriends").textContent = friends.length;
+    $("statOnline").textContent = count(function (f) {
       return f.state !== "offline";
     });
-    if (!around.length) {
-      dock.replaceChildren(el("p", "quiet", emptyText(state, friends)));
-      return;
-    }
-    var nodes = [];
-    var room = Math.max(2, Math.floor((dock.clientWidth - 60) / 58));
-    around.forEach(function (f) {
-      var cost = f.state === "open" ? 5 : f.state === "client" ? 3 : 1;
-      if (around.length <= 3 && cost < 3) cost = 3;
-      if (room < cost) cost = 1;
-      if (room < 1) return;
-      room -= cost;
-      var node = person(f, cost > 1 ? "person" : "person person-small");
-      if (f.state === "open" && cost > 1) node.append(joinButton(f));
-      nodes.push(node);
+    $("statGame").textContent = count(inGame);
+    $("statParty").textContent = count(function (f) {
+      return f.state === "open";
     });
-    if (around.length > nodes.length) {
-      var more = el("button", "more", "+" + (around.length - nodes.length));
-      more.type = "button";
-      more.setAttribute("aria-label", "See all friends");
-      more.onclick = function () {
-        T7.setPage("friends");
-      };
-      nodes.push(more);
-    }
-    dock.replaceChildren.apply(dock, nodes);
   }
 
-  function renderPage(friends, state) {
-    var list = $("friendsList");
-    if (!friends.length) {
-      list.replaceChildren(el("p", "quiet", emptyText(state, friends)));
+  function seat(id, name, state, leader) {
+    var node = el("div", leader ? "seat is-leader" : "seat");
+    var text = el("span", "seat-text");
+    var title = el("span", "seat-name");
+    title.append(el("b", "", name));
+    if (leader) title.insertAdjacentHTML("beforeend", T7.icon("crown"));
+    text.append(title, el("span", "seat-state", state));
+    node.append(avatar(id, leader ? current.connected : true), text);
+    return node;
+  }
+  function inviteFriends() {
+    T7.setPage("friends");
+    $("friendFilter").value = "online";
+    renderFriends();
+    $("friendSearch").focus();
+  }
+  function leaveParty() {
+    if (!invited.length) {
+      T7.toast("You are on your own", "There is nobody in your party to leave.");
       return;
     }
-    var groups = [
-      ["open", "Open parties"],
-      ["client", "In TrapShack"],
-      ["online", "Online"],
-      ["offline", "Offline"],
-    ];
-    var nodes = [];
-    groups.forEach(function (group) {
-      var members = friends.filter(function (f) {
-        return f.state === group[0];
-      });
-      if (!members.length) return;
-      var section = el("section", "friend-group group-" + group[0]);
-      var head = el("h3", "", group[1]);
-      head.append(el("span", "", String(members.length)));
-      var rows = el("div", "friend-rows");
-      members.forEach(function (f) {
-        var node = person(f, group[0] === "open" ? "person party" : "person");
-        if (f.state === "open") {
-          if (f.party) {
-            node.classList.add("party-" + f.party.mode);
-            node.append(capacity(f.party));
-          }
-          node.append(joinButton(f));
-        }
-        rows.append(node);
-      });
-      section.append(head, rows);
-      nodes.push(section);
-    });
-    list.replaceChildren.apply(list, nodes);
+    invited = [];
+    render();
   }
+  function renderParty() {
+    var size = PARTY_SIZE[T7.mode] || 4;
+    invited = invited.filter(function (id) {
+      var f = byId(id);
+      return f && f.state !== "offline";
+    });
+    all("[data-party]").forEach(function (panel) {
+      var seats = [
+        seat(
+          current.me || "0",
+          nameInput.value.trim() || current.myName || "You",
+          "Party Leader",
+          true
+        ),
+      ];
+      invited.forEach(function (id) {
+        var f = byId(id);
+        var node = seat(id, f.name, "Invite goes out when you play");
+        var drop = button("icon-btn", "close");
+        drop.setAttribute("aria-label", "Remove " + f.name);
+        drop.onclick = function () {
+          setInvited(f, false);
+        };
+        node.append(drop);
+        seats.push(node);
+      });
+      while (seats.length < 4) {
+        var empty = button("seat is-empty");
+        var plus = el("span", "plus avatar no-dot");
+        plus.innerHTML = T7.icon("plus");
+        empty.append(plus, "Invite to Party");
+        empty.onclick = inviteFriends;
+        seats.push(empty);
+      }
+      var slots = panel.querySelector("[data-party-slots]");
+      slots.replaceChildren.apply(slots, seats);
+      panel.querySelector("[data-party-count]").textContent =
+        1 + invited.length + " / " + size + " Players";
+    });
+  }
+  all("[data-party-invite]").forEach(function (node) {
+    node.onclick = inviteFriends;
+  });
+  all("[data-party-leave]").forEach(function (node) {
+    node.onclick = leaveParty;
+  });
+  all("[data-party-menu]").forEach(function (node) {
+    node.onclick = function (e) {
+      e.stopPropagation();
+      T7.menu(node, [
+        { icon: "invite", label: "Invite friends", run: inviteFriends },
+        {
+          icon: "lock",
+          label: "Private match settings",
+          run: function () {
+            T7.setPage("settings");
+            document.querySelector('.settings-tab[data-stab="match"]').click();
+          },
+        },
+        null,
+        { icon: "leave", label: "Leave party", danger: true, off: !invited.length, run: leaveParty },
+      ]);
+    };
+  });
+  all("[data-friends-sort]").forEach(function (node) {
+    node.value = sortBy;
+    node.onchange = function () {
+      sortBy = node.value;
+      remember("trapshack_friend_sort", sortBy);
+      all("[data-friends-sort]").forEach(function (other) {
+        other.value = sortBy;
+      });
+      renderFriends();
+    };
+  });
+  $("friendSearch").oninput = renderFriends;
+  $("friendFilter").onchange = renderFriends;
+  $("friendsRefresh").onclick = function () {
+    lastState = "";
+    refreshFriends();
+  };
+  $("addFriendBtn").onclick = function () {
+    openUrl("steam://openurl/https://steamcommunity.com/my/friends/add");
+  };
 
   var lastState = "";
   var lastOpen = null;
-  var current = { friends: [] };
   var joining = false;
   function render() {
-    var friends = (current.friends || []).slice().sort(function (a, b) {
-      return (
-        ORDER[a.state] - ORDER[b.state] || a.name.localeCompare(b.name)
-      );
-    });
-    renderDock(friends, current);
-    renderPage(friends, current);
-
+    renderFriends();
+    renderParty();
     var status = $("steamStatus");
-    status.classList.toggle("is-on", !!current.connected);
+    status.classList.toggle("is-on", !!current.connected || !!current.playing);
     status.textContent = current.connected
-      ? "Steam connected"
+      ? "Steam Linked"
       : current.playing
-        ? "In game"
-        : "Steam is closed";
-    var online = friends.filter(function (f) {
-      return f.state !== "offline";
-    }).length;
-    $("navFriends").textContent = online || "";
-    if (current.me && current.me !== "0")
-      avatar($("myAvatar"), current.me, current.myName);
-    if (!$("playerName").value && current.myName)
-      $("playerName").placeholder = current.myName;
+        ? "In Game"
+        : "Steam Is Closed";
+    if (current.myName) nameInput.placeholder = current.myName;
   }
-
   function announceParties() {
     var open = {};
     current.friends.forEach(function (f) {
@@ -652,7 +949,6 @@
     });
     lastOpen = open;
   }
-
   function refreshFriends() {
     var text = ask("friendsState");
     if (!text) return;
@@ -682,16 +978,11 @@
       joining = false;
     }
   }
-  new ResizeObserver(render).observe($("railList"));
 
   /* ── Start ── */
-  var remembered = "";
-  try {
-    remembered = localStorage.getItem("trapshack_mode");
-  } catch (e) {}
-  sizeBars();
-  selectMode(remembered || "mp");
-  document.fonts.ready.then(moveInk);
+  selectMode(defaultMode.value || recall("trapshack_mode") || "zm");
+  showQuality();
+  render();
   refreshFriends();
   // Slower in the background, where nobody is watching the list.
   (function tick() {
@@ -703,8 +994,5 @@
       document.hidden ? 5000 : 2000
     );
   })();
-  setTimeout(checkInstall, 400);
-  requestAnimationFrame(function () {
-    document.body.classList.add("loaded");
-  });
+  setTimeout(checkInstall, 300);
 })();

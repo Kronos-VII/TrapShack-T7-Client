@@ -13,6 +13,9 @@ namespace nat {
 std::string create_invite();
 void begin_join(const trapshack::invite &target);
 bool set_open_to_friends(bool enabled);
+// Called by the launcher: the game started next invites these Steam IDs,
+// separated by commas, once its lobby is open.
+void invite_after_start(const std::string &friends);
 std::string joinable_lobby();
 void join_match_lobby(const game::net::netadr_t &host,
                       std::function<void()> fallback);

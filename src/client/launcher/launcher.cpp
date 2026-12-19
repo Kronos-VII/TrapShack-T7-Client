@@ -10,6 +10,7 @@
 #include <utils/properties.hpp>
 #include <utils/string.hpp>
 
+#include "component/nat.hpp"
 #include "component/start_mode.hpp"
 #include "component/steam_transport.hpp"
 #include "component/auth.hpp"
@@ -1528,6 +1529,10 @@ std::string friends_state() {
                   : entry.in_client       ? "client"
                   : entry.online          ? "online"
                                           : "offline");
+    if (entry.in_bo3 || entry.in_other_game) {
+      writer.Key("game");
+      writer.String(entry.in_bo3 ? "bo3" : "other");
+    }
     if (const auto party = trapshack::parse_party_status(entry.party);
         party && open) {
       writer.Key("party");
@@ -1586,7 +1591,7 @@ bool run() {
   std::shared_ptr<std::vector<std::string>> launch_options =
       std::make_shared<std::vector<std::string>>();
   {
-    html_window window("TrapShack T7", 1280, 760, WS_OVERLAPPEDWINDOW, true);
+    html_window window("TrapShack T7", 1672, 941, WS_OVERLAPPEDWINDOW, true);
 
     window.get_html_frame()->register_callback(
         "openFolder",
@@ -2966,6 +2971,9 @@ bool run() {
           start_mode::set(params.size() >= 3 && params[2].is_string()
                               ? params[2].get_string()
                               : "");
+          nat::invite_after_start(params.size() >= 4 && params[3].is_string()
+                                      ? params[3].get_string()
+                                      : "");
 
           std::vector<std::string> opts;
           if (!option_list.empty()) {
@@ -3016,6 +3024,9 @@ bool run() {
           start_mode::set(params.size() >= 3 && params[2].is_string()
                               ? params[2].get_string()
                               : "");
+          nat::invite_after_start(params.size() >= 4 && params[3].is_string()
+                                      ? params[3].get_string()
+                                      : "");
 
           launch_options->clear();
           if (!option_list.empty()) {

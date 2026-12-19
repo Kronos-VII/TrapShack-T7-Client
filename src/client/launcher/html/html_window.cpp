@@ -2,6 +2,51 @@
 
 #include "html_window.hpp"
 
+#include <utils/properties.hpp>
+
+#include <format>
+
+namespace {
+constexpr const char PLACEMENT[] = "launcherWindow";
+
+void save_placement(const HWND window) {
+  WINDOWPLACEMENT place{.length = sizeof(place)};
+  if (!GetWindowPlacement(window, &place))
+    return;
+  const RECT &area = place.rcNormalPosition;
+  utils::properties::store(
+      PLACEMENT, std::format("{} {} {} {} {} {}", area.left, area.top,
+                             area.right, area.bottom, IsZoomed(window) ? 1 : 0,
+                             GetDpiForWindow(window)));
+}
+
+void restore_placement(const HWND window) {
+  const auto saved = utils::properties::load(PLACEMENT);
+  RECT area{};
+  int zoomed{};
+  unsigned int dpi{};
+  if (!saved ||
+      sscanf_s(saved->c_str(), "%ld %ld %ld %ld %d %u", &area.left, &area.top,
+               &area.right, &area.bottom, &zoomed, &dpi) != 6)
+    return;
+  // Only if it still fits a screen that is there, at the same scaling.
+  MONITORINFO monitor{.cbSize = sizeof(monitor)};
+  const HMONITOR screen = MonitorFromRect(&area, MONITOR_DEFAULTTONULL);
+  RECT shared{};
+  if (!screen || !GetMonitorInfoW(screen, &monitor) ||
+      !IntersectRect(&shared, &area, &monitor.rcMonitor) ||
+      shared.right - shared.left < (area.right - area.left) / 2 ||
+      shared.bottom - shared.top < (area.bottom - area.top) / 2 ||
+      dpi != GetDpiForWindow(window))
+    return;
+  WINDOWPLACEMENT place{.length = sizeof(place)};
+  GetWindowPlacement(window, &place);
+  place.rcNormalPosition = area;
+  place.showCmd = zoomed ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL;
+  SetWindowPlacement(window, &place);
+}
+} // namespace
+
 html_window::html_window(const std::string &title, int width, int height,
                          long flags, const bool own_frame)
     : own_frame_(own_frame), window_(
@@ -19,6 +64,12 @@ html_window::html_window(const std::string &title, int width, int height,
   SetWindowPos(this->window_, nullptr, 0, 0, 0, 0,
                SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
                    SWP_NOACTIVATE);
+  // Windows 11 adds its own edge; kept dark, as the page draws the red line.
+  constexpr DWORD BORDER_COLOR_ATTRIBUTE = 34;
+  const COLORREF border = RGB(4, 2, 3);
+  DwmSetWindowAttribute(this->window_, BORDER_COLOR_ATTRIBUTE, &border,
+                        sizeof(border));
+  restore_placement(this->window_);
 }
 
 void html_window::perform(const std::string &action) {
@@ -78,6 +129,11 @@ std::optional<LRESULT> html_window::processor(const UINT message,
       return 0;
     this->frame_.resize(LOWORD(l_param), HIWORD(l_param));
     return 0;
+  }
+
+  if (this->own_frame_ && message == WM_DESTROY) {
+    save_placement(this->window_);
+    return {};
   }
 
   if (message == WM_GETMINMAXINFO) {

@@ -498,9 +498,59 @@ std::string current_party_status() {
   });
 }
 
+// Friends picked in the launcher get their invite as soon as the lobby of the
+// picked mode is open.
+constexpr const char PLANNED_VARIABLE[] = "TRAPSHACK_INVITES";
+std::vector<uint64_t> planned_invites;
+
+void read_planned_invites() {
+  char list[1024]{};
+  const DWORD length =
+      GetEnvironmentVariableA(PLANNED_VARIABLE, list, sizeof(list));
+  // A restart of the game does not invite everybody again.
+  SetEnvironmentVariableA(PLANNED_VARIABLE, nullptr);
+  if (!length || length >= sizeof(list))
+    return;
+  for (const std::string &part : utils::string::split(std::string(list), ','))
+    if (const uint64_t id = std::strtoull(part.c_str(), nullptr, 10))
+      planned_invites.push_back(id);
+}
+
+void send_planned_invites() {
+  static std::chrono::steady_clock::time_point lobby_since{};
+  if (planned_invites.empty())
+    return;
+  const auto now = std::chrono::steady_clock::now();
+  if (!can_host() || !trapshack::steam_session::own_id()) {
+    lobby_since = {};
+    return;
+  }
+  // The menus may still be switching lobbies right after the start.
+  const auto settle =
+      lobby_host_info(game::lobby::LobbyType::GAME) ? 4s : 15s;
+  if (lobby_since == std::chrono::steady_clock::time_point{})
+    lobby_since = now;
+  if (now - lobby_since < settle)
+    return;
+  const std::string invite = create_invite();
+  if (invite.empty())
+    return;
+  size_t sent = 0;
+  for (const uint64_t id : planned_invites)
+    sent += trapshack::steam_session::is_friend(id) &&
+            trapshack::steam_session::invite(id, invite);
+  planned_invites.clear();
+  if (sent)
+    toast::show("Friends",
+                sent == 1 ? "Invite sent to your friend."
+                          : std::format("Invites sent to {} friends.", sent),
+                "uie_t7_icon_menu_invite_sent");
+}
+
 // Friends see this in Steam: it fills in their friends list and puts Join Game
 // on our name.
 void update_hosting() {
+  send_planned_invites();
   if (!open_to_friends) {
     trapshack::steam_session::set_presence("connect", "");
     trapshack::steam_session::set_presence("party", "");
@@ -853,6 +903,11 @@ std::vector<game::net::netadr_t> get_lobby_peers() {
   return peers;
 }
 
+void invite_after_start(const std::string &friends) {
+  SetEnvironmentVariableA(PLANNED_VARIABLE,
+                          friends.empty() ? nullptr : friends.c_str());
+}
+
 bool set_open_to_friends(const bool enabled) {
   if (enabled && !can_host())
     return false;
@@ -888,6 +943,7 @@ public:
     network::on("lobbyFollow", receive_lobby_follow);
     network::on("lobbyDenied", receive_lobby_denied);
 
+    read_planned_invites();
     scheduler::loop(update_joining, scheduler::pipeline::main, 250ms);
     scheduler::loop(update_accepted_invite, scheduler::pipeline::main, 250ms);
     scheduler::loop(update_hosting, scheduler::pipeline::main,

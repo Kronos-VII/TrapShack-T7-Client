@@ -128,6 +128,7 @@ struct game_played {
   uint64_t lobby_id;
 };
 
+constexpr uint64_t BLACK_OPS_3_APP_ID = 311210;
 constexpr int32_t IDENTITY_STEAM_ID = 16;
 
 network_identity identity_of(const uint64_t id) {
@@ -505,8 +506,12 @@ std::vector<friend_info> friends() {
     entry.online =
         vcall<int32_t>(steam.friends, FRIENDS_PERSONA_STATE, entry.id) != 0;
     game_played game{};
-    if (vcall<bool>(steam.friends, FRIENDS_GAME_PLAYED, entry.id, &game) &&
-        (game.game_id & 0xFFFFFF) == APP_ID) {
+    const bool in_game =
+        vcall<bool>(steam.friends, FRIENDS_GAME_PLAYED, entry.id, &game);
+    const uint64_t app = game.game_id & 0xFFFFFF;
+    entry.in_bo3 = in_game && app == BLACK_OPS_3_APP_ID;
+    entry.in_other_game = in_game && !entry.in_bo3 && app != APP_ID;
+    if (in_game && app == APP_ID) {
       vcall<void>(steam.friends, FRIENDS_REQUEST_PRESENCE, entry.id);
       entry.in_client = !text(vcall<const char *>(steam.friends,
                                                   FRIENDS_GET_PRESENCE, entry.id,

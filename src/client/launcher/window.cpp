@@ -65,8 +65,8 @@ window::window(
 
   RECT rect{};
   if (GetWindowRect(this->handle_, &rect)) {
-    const int win_w = rect.right - rect.left;
-    const int win_h = rect.bottom - rect.top;
+    int win_w = rect.right - rect.left;
+    int win_h = rect.bottom - rect.top;
 
     const HMONITOR monitor =
         MonitorFromWindow(this->handle_, MONITOR_DEFAULTTONEAREST);
@@ -75,6 +75,11 @@ window::window(
     if (GetMonitorInfoA(monitor, &mi)) {
       const int work_w = mi.rcWork.right - mi.rcWork.left;
       const int work_h = mi.rcWork.bottom - mi.rcWork.top;
+      // Smaller screens get the same shape with some desktop around it.
+      const double fit = std::min({1.0, work_w * 0.94 / win_w,
+                                   work_h * 0.94 / win_h});
+      win_w = static_cast<int>(win_w * fit);
+      win_h = static_cast<int>(win_h * fit);
       const int x = mi.rcWork.left + (work_w - win_w) / 2;
       const int y = mi.rcWork.top + (work_h - win_h) / 2;
       MoveWindow(this->handle_, x, y, win_w, win_h, TRUE);
@@ -134,6 +139,8 @@ LRESULT window::processor(const UINT message, const WPARAM w_param,
   }
 
   if (message == WM_DESTROY) {
+    if (this->callback_)
+      this->callback_(this, message, w_param, l_param);
     if (--window_count == 0) {
       PostQuitMessage(0);
     }

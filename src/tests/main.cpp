@@ -2,6 +2,7 @@
 #include <trapshack/party_status.hpp>
 #include <trapshack/invite.hpp>
 #include <trapshack/packet_queue.hpp>
+#include <trapshack/page_data.hpp>
 #include <trapshack/pending_join.hpp>
 #include <trapshack/virtual_address.hpp>
 
@@ -164,6 +165,18 @@ void bad_party_status_is_refused() {
         "zm|zm_zod|1|4|0|9", "zm|zm_zod|-1|4|0", "zm||1|4|0"})
     CHECK(!parse_party_status(text));
 }
+
+void workshop_pages_give_their_lists() {
+  using trapshack::embedded_list;
+  const char page[] =
+      R"(x="{\"results\":[{\"title\":\"A \\\"b\\\" ] \\u00e9\",\"children\":[1,2]}],\"next\":[3]}";)";
+  CHECK(embedded_list(page, "results") ==
+        R"([{"title":"A \"b\" ] \u00e9","children":[1,2]}])");
+  CHECK(embedded_list(page, "next") == "[3]");
+  CHECK(embedded_list(page, "missing").empty());
+  CHECK(embedded_list(R"(x="{\"results\":[{\"title\":)", "results").empty());
+  CHECK(embedded_list(R"(x="{\"results\":[1,2";)", "results").empty());
+}
 } // namespace
 
 int main(const int argc, char **argv) {
@@ -183,6 +196,7 @@ int main(const int argc, char **argv) {
   only_the_right_friends_get_in();
   party_status_round_trips();
   bad_party_status_is_refused();
+  workshop_pages_give_their_lists();
   std::puts(failures ? "tests failed" : "all tests passed");
   return failures ? 1 : 0;
 }
