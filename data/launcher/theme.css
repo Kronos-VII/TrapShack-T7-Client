@@ -1390,14 +1390,14 @@ button.quick-row:hover > span {
 }
 .home-social .party .panel-head {
   height: 4.8rem;
-  padding: 0.1rem 1rem 0 1.6rem;
-  gap: 1.5rem;
+  padding: 0.1rem 1rem 0 2.55rem;
+  gap: 2.1rem;
   border-bottom: 1px solid var(--line-soft);
 }
 .home-social .friends .panel-head {
   height: 4.4rem;
-  padding: 0 1.5rem 0.4rem 2.2rem;
-  gap: 2.1rem;
+  padding: 0 1.5rem 0 2.05rem;
+  gap: 2.05rem;
   border-bottom: 1px solid var(--line-soft);
 }
 .friends h2 span {
@@ -1438,6 +1438,11 @@ button.quick-row:hover > span {
   display: flex;
   align-items: center;
   width: 100%;
+  height: calc(var(--pic) + 2 * var(--inset) + 2px);
+  gap: var(--seat-gap);
+  padding: 0 var(--inset);
+  border: 1px solid transparent;
+  border-radius: var(--r-m);
   text-align: left;
 }
 .avatar {
@@ -1445,23 +1450,25 @@ button.quick-row:hover > span {
   flex: none;
   display: grid;
   place-items: center;
-  border: 1px solid #303137;
+  width: var(--pic);
+  height: var(--pic);
   border-radius: var(--r-m);
   background: #0c0c0e;
   color: var(--red);
 }
 .avatar img {
-  display: block;
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  border-radius: calc(var(--r-m) - 1px);
+  border-radius: inherit;
   object-fit: cover;
 }
 .avatar::after {
   content: "";
   position: absolute;
-  right: -0.2rem;
-  bottom: -0.1rem;
+  right: -0.3rem;
+  bottom: -0.3rem;
   width: 1.2rem;
   height: 1.2rem;
   border-radius: 50%;
@@ -1513,72 +1520,46 @@ button.quick-row:hover > span {
   box-shadow: inset 0 0 1.2rem rgba(229, 9, 20, 0.16), 0 0 1rem rgba(229, 9, 20, 0.12);
 }
 .seat .icon-btn {
-  margin-right: 0.5rem;
   color: var(--text-2);
 }
 .home-social .party-slots {
-  padding: 1.1rem 1.5rem 0;
-}
-.home-social .seat {
-  height: 4.9rem;
-  gap: 1.9rem;
-  padding-left: 0.8rem;
+  --pic: 3.8rem;
+  --inset: 0.45rem;
+  --seat-gap: 1.6rem;
+  padding: 1.1rem 1.6rem 0;
 }
 .home-social .seat + .seat {
-  margin-top: 0.4rem;
-}
-/* Keeps every picture in line with the leader's, which has a border. */
-.seat:not(.is-leader):not(.is-empty) {
-  border: 1px solid transparent;
+  margin-top: 0.7rem;
 }
 .home-social .seat.is-empty {
   display: none;
 }
 .home-social .seat.is-empty:nth-child(2) {
   display: flex;
-  gap: 2.3rem;
-  padding-left: 0.3rem;
 }
 /* Three or four players: two by two, so nobody hides behind the buttons. */
 .home-social .party-slots.is-group {
+  --seat-gap: 1rem;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: 4.9rem;
   align-content: start;
-  gap: 0.4rem 0.8rem;
+  gap: 0.7rem 0.8rem;
 }
 .home-social .is-group .seat,
 .home-social .is-group .seat.is-empty {
   display: flex;
-  gap: 1rem;
   margin: 0;
-  padding-left: 0.5rem;
+}
+.home-social .is-group .seat.is-empty {
   font-size: 1.5rem;
-}
-.home-social .is-group .avatar {
-  width: 4rem;
-}
-.home-social .is-group .seat.is-empty .plus {
-  width: 4.2rem;
 }
 .home-social .is-group .seat .icon-btn {
   width: 2.6rem;
-}
-.home-social .is-group .seat.is-empty {
-  padding-left: 0.3rem;
 }
 .home-social .is-group .seat:not(.is-leader) .seat-state {
   display: none;
 }
 
-.home-social .avatar {
-  width: 5rem;
-  height: 4rem;
-}
-.home-social .party .avatar::after {
-  right: 0;
-  bottom: -0.1rem;
-}
 .home-social .party .seat-name {
   font-size: 1.76rem;
 }
@@ -1586,7 +1567,7 @@ button.quick-row:hover > span {
   flex: none;
   display: grid;
   gap: 0.7rem;
-  padding: 0.6rem 1.7rem 1.4rem 1.9rem;
+  padding: 0.6rem 1.6rem 1.4rem;
 }
 .home-social .party-actions .btn {
   height: 3.4rem;
@@ -1596,19 +1577,13 @@ button.quick-row:hover > span {
   background: linear-gradient(180deg, #111316, #0b0c0e);
 }
 .seat.is-empty .plus {
-  height: auto;
-  border-color: transparent;
-  color: #fff;
-  display: grid;
-  place-items: center;
-  align-self: stretch;
-  border-radius: var(--r-m);
+  border-radius: calc(var(--r-m) - 1px);
   background: #1d1e22;
+  color: #fff;
 }
 .seat.is-empty {
   color: #cfcfd4;
-  border: 1px solid #202125;
-  border-radius: var(--r-m);
+  border-color: #202125;
   background: #0f1013;
   transition: border-color var(--fast), background-color var(--fast);
 }
@@ -1621,6 +1596,7 @@ button.quick-row:hover > span {
   height: 2.4rem;
 }
 .friend-list {
+  --pic: 3.8rem;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -1650,10 +1626,7 @@ button.quick-row:hover > span {
 .friend.is-offline .seat-state::before {
   background: #4a4b50;
 }
-.friend.is-offline .avatar::after {
-  display: none;
-}
-.friend:not(:first-child) .avatar::after {
+.friend .avatar::after {
   display: none;
 }
 .friend .btn {
@@ -1674,9 +1647,10 @@ button.quick-row:hover > span {
   height: round(down, calc(100% - 4.8rem), 4.62rem);
   scroll-snap-type: y mandatory;
   margin: 0.4rem 0.8rem 0 0;
-  padding: 0 2.6rem 0 3.9rem;
+  padding: 0 2.6rem 0 1.6rem;
 }
 .home-social .friend {
+  gap: 1.6rem;
   height: 4.62rem;
   scroll-snap-align: start;
 }
@@ -1914,8 +1888,8 @@ button.quick-row:hover > span {
 }
 .friends-grid .party .panel-head {
   height: 6.6rem;
-  padding: 0.4rem 1.6rem 0 1.8rem;
-  gap: 1.5rem;
+  padding: 0.4rem 1.6rem 0 3rem;
+  gap: 2.3rem;
   border-bottom: 1px solid var(--line-soft);
 }
 .friends-grid .party .panel-head > .i {
@@ -1937,8 +1911,8 @@ button.quick-row:hover > span {
 }
 .friends-grid .friends .panel-head {
   height: 6.1rem;
-  padding: 0 1.3rem 0 1.5rem;
-  gap: 1.3rem;
+  padding: 0 1.3rem 0 2.45rem;
+  gap: 2.45rem;
   border-bottom: 1px solid var(--line-soft);
 }
 .friends-grid .friends .panel-head > .i {
@@ -1953,38 +1927,20 @@ button.quick-row:hover > span {
   font-size: 1.62rem;
 }
 .friends-grid .party-slots {
+  --pic: 4.4rem;
+  --inset: 0.5rem;
+  --seat-gap: 1.8rem;
   padding: 1.7rem 2rem 0;
   scrollbar-width: auto;
 }
 .friends-grid .seat {
   flex: none;
-  height: 5rem;
-  gap: 2rem;
-  padding-left: 0.7rem;
 }
 .friends-grid .seat + .seat {
-  margin-top: 1rem;
-}
-.friends-grid .seat.is-leader {
-  height: 6.2rem;
-  gap: 2rem;
-  padding-left: 0.7rem;
-}
-.friends-grid .seat.is-leader + .seat {
-  margin-top: 1.5rem;
+  margin-top: 1.1rem;
 }
 .friends-grid .seat.is-empty {
-  height: 5rem;
-  gap: 2rem;
-  padding: 0.2rem;
   font-size: 1.82rem;
-}
-.friends-grid .seat.is-empty .plus {
-  width: 5.1rem;
-}
-.friends-grid .avatar {
-  width: 5rem;
-  height: 4.8rem;
 }
 .friends-grid .seat-name {
   font-size: 1.98rem;
@@ -2008,15 +1964,17 @@ button.quick-row:hover > span {
   height: 2.5rem;
 }
 .friends-grid .friend-list {
-  margin: 0.5rem 0.4rem 0.8rem 0;
-  padding: 0 1.8rem 2rem 3.1rem;
+  --pic: 4.3rem;
+  margin: 0.5rem 0.4rem 0 0;
+  padding: 0 1.8rem 0 2rem;
+  flex: none;
+  height: round(down, calc(100% - 7.2rem), 5.53rem);
+  scroll-snap-type: y mandatory;
 }
 .friends-grid .friend {
   height: 5.53rem;
-  gap: 2.6rem;
-}
-.friends-grid .friend .avatar {
-  height: 4.6rem;
+  gap: 2rem;
+  scroll-snap-align: start;
 }
 .friends-grid .friend .seat-name {
   line-height: 2.3rem;
