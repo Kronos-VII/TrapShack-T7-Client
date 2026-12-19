@@ -777,9 +777,12 @@
     ask("openSteam", !!show);
     render();
   }
-  // For anything that needs friends. Does nothing when Steam is already there.
+  // For anything that needs friends. Does nothing when Steam is already there,
+  // and only tries once: after that it is up to the Open Steam button.
+  var steamTried = false;
   function needSteam() {
-    if (steamView() !== "closed") return;
+    if (steamTried || steamView() !== "closed") return;
+    steamTried = true;
     openSteam(false);
     T7.toast(
       "Opening Steam",
@@ -830,6 +833,34 @@
     }
     return node;
   }
+  // Nobody to show, but there are friends: the search or the filter hides them.
+  function noMatch() {
+    var query = $("friendSearch").value.trim();
+    var hidden = $("friendFilter").value !== "all";
+    var node = el("div", "list-note");
+    node.setAttribute("role", "status");
+    node.innerHTML = T7.icon("users");
+    node.append(
+      el("strong", "", query ? "No friend called \u201c" + query + "\u201d" : "Nobody here right now"),
+      el(
+        "p",
+        "",
+        hidden
+          ? "The list only shows some of your friends."
+          : "The search looks through your Steam friends by name."
+      )
+    );
+    var act = button("btn", "", hidden ? "Show all friends" : "Clear search");
+    act.onclick = function () {
+      if (hidden) {
+        $("friendFilter").value = "all";
+        $("friendFilter").dispatchEvent(new Event("change", { bubbles: true }));
+      } else $("friendSearch").value = "";
+      renderFriends();
+    };
+    node.append(act);
+    return node;
+  }
   var shownView = "";
   function renderFriends() {
     shownView = steamView();
@@ -856,11 +887,7 @@
       panel.querySelector("[data-friends-count]").textContent =
         "(" + shown.length + ")";
       if (!shown.length)
-        list.replaceChildren(
-          friends.length
-            ? el("p", "quiet", "No friends match this search.")
-            : listNote(shownView)
-        );
+        list.replaceChildren(friends.length ? noMatch() : listNote(shownView));
       else list.replaceChildren.apply(list, shown.map(friendRow));
     });
     var count = function (test) {
@@ -888,8 +915,6 @@
   }
   function inviteFriends() {
     T7.setPage("friends");
-    $("friendFilter").value = "online";
-    renderFriends();
     $("friendSearch").focus();
   }
   function leaveParty() {
@@ -982,7 +1007,50 @@
     lastState = "";
     refreshFriends();
   };
+  // Steam calls the last part of an account's ID its friend code.
+  function friendCode() {
+    try {
+      return current.connected
+        ? String(BigInt(current.me) - BigInt("76561197960265728"))
+        : "";
+    } catch (e) {
+      return "";
+    }
+  }
   $("addFriendBtn").onclick = function () {
+    needSteam();
+    var code = friendCode();
+    $("friendCode").textContent = code || "Waiting for Steam";
+    $("friendCodeCopy").disabled = !code;
+    $("friendCodeCopy").textContent = "Copy";
+    $("addFriendPopup").classList.add("active");
+  };
+  $("friendCodeCopy").onclick = function () {
+    var range = document.createRange();
+    range.selectNodeContents($("friendCode"));
+    var selection = getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    if (document.execCommand("copy")) $("friendCodeCopy").textContent = "Copied";
+    selection.removeAllRanges();
+  };
+  function closeAddFriend() {
+    $("addFriendPopup").classList.remove("active");
+    $("addFriendBtn").focus();
+  }
+  all('[data-close="addFriendPopup"]').forEach(function (node) {
+    node.onclick = closeAddFriend;
+  });
+  $("addFriendPopup").addEventListener("click", function (e) {
+    if (e.target === this) closeAddFriend();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && $("addFriendPopup").classList.contains("active"))
+      closeAddFriend();
+  });
+  // The only button here that brings Steam to the front, and it says so.
+  $("addFriendSteam").onclick = function () {
+    closeAddFriend();
     openUrl("steam://openurl/https://steamcommunity.com/my/friends/add");
   };
 
@@ -1036,6 +1104,10 @@
       }
       watchSteam();
       render();
+      if ($("addFriendPopup").classList.contains("active") && friendCode()) {
+        $("friendCode").textContent = friendCode();
+        $("friendCodeCopy").disabled = false;
+      }
       if (current.connected) announceParties();
     } else if (steamView() !== shownView) render();
     if (current.error) T7.showMessage("Invite", current.error);

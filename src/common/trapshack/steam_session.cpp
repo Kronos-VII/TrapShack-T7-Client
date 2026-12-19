@@ -7,6 +7,7 @@
 #include <windows.h>
 
 #include <shellapi.h>
+#include <tlhelp32.h>
 
 #include <atomic>
 #include <chrono>
@@ -16,6 +17,7 @@
 #include <map>
 #include <mutex>
 #include <shared_mutex>
+#include <string_view>
 #include <thread>
 #include <type_traits>
 
@@ -159,6 +161,9 @@ struct connection {
 std::shared_mutex connection_mutex;
 connection steam;
 
+// Steam answered, but without an account. Also while it is still starting.
+std::atomic_bool nobody_signed_in{false};
+
 std::mutex error_mutex;
 std::string error_text;
 
@@ -185,23 +190,55 @@ std::wstring steam_folder() {
   return path;
 }
 
-bool steam_is_running() {
-  DWORD pid{};
-  DWORD size = sizeof(pid);
-  if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Valve\\Steam\\ActiveProcess",
-                   L"pid", RRF_RT_REG_DWORD, nullptr, &pid,
-                   &size) != ERROR_SUCCESS ||
-      !pid)
+bool is_steam_process(const DWORD pid) {
+  // Windows only hands out multiples of 4. The game sees an invented Steam
+  // process with another number (see arxan.cpp).
+  if (!pid || pid % 4)
     return false;
   const HANDLE process =
       OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
   if (!process)
     return false;
+  wchar_t path[1024]{};
+  DWORD length = static_cast<DWORD>(std::size(path));
   DWORD exit_code{};
   const bool running =
-      GetExitCodeProcess(process, &exit_code) && exit_code == STILL_ACTIVE;
+      GetExitCodeProcess(process, &exit_code) && exit_code == STILL_ACTIVE &&
+      QueryFullProcessImageNameW(process, 0, path, &length);
   CloseHandle(process);
-  return running;
+  const std::wstring_view name(path, running ? length : 0);
+  const size_t slash = name.find_last_of(L'\\');
+  return slash != std::wstring_view::npos &&
+         _wcsicmp(path + slash + 1, L"steam.exe") == 0;
+}
+
+// Steam also writes its process number to the registry, but that can be out of
+// date or belong to another program while Steam runs fine. So look for Steam.
+bool steam_is_running() {
+  static std::atomic<DWORD> last_seen{};
+  if (is_steam_process(last_seen))
+    return true;
+
+  const HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+  if (snapshot == INVALID_HANDLE_VALUE)
+    return false;
+  DWORD session{};
+  ProcessIdToSessionId(GetCurrentProcessId(), &session);
+  DWORD found{};
+  PROCESSENTRY32W entry{};
+  entry.dwSize = sizeof(entry);
+  for (BOOL more = Process32FirstW(snapshot, &entry); more && !found;
+       more = Process32NextW(snapshot, &entry)) {
+    DWORD owner{};
+    // Another Windows user's Steam is of no use to this one.
+    if (_wcsicmp(entry.szExeFile, L"steam.exe") == 0 &&
+        ProcessIdToSessionId(entry.th32ProcessID, &owner) &&
+        owner == session && is_steam_process(entry.th32ProcessID))
+      found = entry.th32ProcessID;
+  }
+  CloseHandle(snapshot);
+  last_seen = found;
+  return found != 0;
 }
 
 // Steam takes the app from the environment when steamclient64.dll is loaded and
@@ -277,6 +314,7 @@ bool open(connection &value) {
   if (!value.pipe)
     return fail("Steam refused a connection");
   value.user = vcall<int32_t>(value.client, CLIENT_CONNECT_USER, value.pipe);
+  nobody_signed_in = !value.user;
   if (!value.user)
     return fail("Steam has no signed-in user");
   value.utils = vcall<void *>(value.client, CLIENT_GET_UTILS, value.pipe,
@@ -432,12 +470,7 @@ client_state steam_client() {
     return client_state::missing;
   if (!steam_is_running())
     return client_state::closed;
-  DWORD user{};
-  DWORD size = sizeof(user);
-  if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Valve\\Steam\\ActiveProcess",
-                   L"ActiveUser", RRF_RT_REG_DWORD, nullptr, &user,
-                   &size) != ERROR_SUCCESS ||
-      !user)
+  if (nobody_signed_in)
     return client_state::signed_out;
   return client_state::ready;
 }
@@ -446,6 +479,9 @@ bool open_steam(const bool show) {
   const std::wstring folder = steam_folder();
   if (folder.empty())
     return false;
+  // Starting Steam a second time brings its window to the front.
+  if (!show && steam_is_running())
+    return true;
   const auto result = reinterpret_cast<intptr_t>(ShellExecuteW(
       nullptr, L"open", (folder + L"\\steam.exe").c_str(),
       show ? L"steam://open/main" : L"-silent", folder.c_str(),

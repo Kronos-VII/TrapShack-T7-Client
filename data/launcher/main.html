@@ -2676,6 +2676,27 @@
       </div>
     </div>
 
+    <div class="popup-backdrop" id="addFriendPopup">
+      <div class="popup msg-popup" role="dialog" aria-labelledby="addFriendTitle">
+        <div class="popup-header">
+          <h3 id="addFriendTitle">Add a friend</h3>
+          <button type="button" class="popup-close" data-close="addFriendPopup" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
+        </div>
+        <div class="popup-content">
+          <p>Send your friend this code. They add it in Steam, you accept, and they show up here by themselves.</p>
+          <div class="friend-code">
+            <span>Your friend code</span>
+            <strong id="friendCode"></strong>
+            <button type="button" class="btn" id="friendCodeCopy">Copy</button>
+          </div>
+        </div>
+        <div class="popup-actions popup-actions-center">
+          <button type="button" class="btn" id="addFriendSteam">I have their code: open Steam</button>
+          <button type="button" class="btn btn-primary" data-close="addFriendPopup">Done</button>
+        </div>
+      </div>
+    </div>
+
     <div class="popup-backdrop" id="messagePopup">
       <div class="popup msg-popup">
         <div class="popup-header">

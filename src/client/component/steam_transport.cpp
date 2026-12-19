@@ -4,6 +4,7 @@
 
 #include "nat.hpp"
 #include "network.hpp"
+#include "scheduler.hpp"
 #include "steam_transport.hpp"
 
 #include <trapshack/packet_queue.hpp>
@@ -150,7 +151,25 @@ void pass_invite_to_child(const std::function<bool()> &start_child) {
 struct component final : client_component {
   DEFINE_COMPONENT_NAME("steam_transport");
 
-  void post_unpack() override { start(); }
+  void post_unpack() override {
+    start();
+    scheduler::loop(
+        [] {
+          static std::string last;
+          const bool connected = trapshack::steam_session::connected();
+          std::string now =
+              connected ? "connected" : trapshack::steam_session::last_error();
+          if (now.empty() || now == last)
+            return;
+          last = std::move(now);
+          if (connected)
+            printf("Steam friends: connected, %zu friends\n",
+                   trapshack::steam_session::friends().size());
+          else
+            printf("Steam friends: %s\n", last.c_str());
+        },
+        scheduler::pipeline::main, 2s);
+  }
   void pre_destroy() override { stop(); }
 };
 } // namespace steam_transport

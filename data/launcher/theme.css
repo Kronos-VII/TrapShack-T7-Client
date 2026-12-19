@@ -845,6 +845,23 @@ select option {
   color: var(--text-2);
   text-align: center;
 }
+.friend-code {
+  display: flex;
+  align-items: center;
+  gap: 1.4rem;
+  margin-top: 1.6rem;
+  padding: 1.2rem 1.4rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.6rem;
+  font-size: 1.5rem;
+  color: var(--text-2);
+}
+.friend-code strong {
+  flex: 1;
+  font-size: 2rem;
+  color: #fff;
+  user-select: text;
+}
 /* The friends list while there is nobody to show. */
 .list-note {
   display: flex;
