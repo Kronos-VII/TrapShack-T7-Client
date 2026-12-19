@@ -630,8 +630,7 @@
       showPicture(node);
       return node;
     }
-    node.innerHTML =
-      '<svg class="i t7" aria-hidden="true"><use href="#i-t7"></use></svg>';
+    node.innerHTML = '<img src="img/logo-avatar.webp" alt="" />';
     if (id && id !== "0" && !(id in wanted) && !(" " + id in wanted)) {
       wanted[id] = 8;
       if (!fetching) {
@@ -908,6 +907,7 @@
     var text = el("span", "seat-text");
     var title = el("span", "seat-name");
     title.append(el("b", "", name));
+    title.title = name;
     if (leader) title.insertAdjacentHTML("beforeend", T7.icon("crown"));
     text.append(title, el("span", "seat-state", state));
     node.append(avatar(id, leader ? current.connected : true), text);
@@ -951,6 +951,17 @@
         node.append(drop);
         seats.push(node);
       });
+      // The Play page has room for four. More people are on the Friends page.
+      var home = !panel.closest("#friendsPage");
+      if (home && seats.length > 4) {
+        var rest = button("seat is-empty");
+        var number = el("span", "plus avatar no-dot", "+" + (seats.length - 3));
+        rest.append(number, "More players");
+        rest.onclick = function () {
+          T7.setPage("friends");
+        };
+        seats.splice(3, seats.length, rest);
+      }
       while (seats.length < 4) {
         var empty = button("seat is-empty");
         var plus = el("span", "plus avatar no-dot");
@@ -960,6 +971,7 @@
         seats.push(empty);
       }
       var slots = panel.querySelector("[data-party-slots]");
+      slots.classList.toggle("is-group", invited.length > 1);
       slots.replaceChildren.apply(slots, seats);
       panel.querySelector("[data-party-count]").textContent =
         1 + invited.length + " / " + size + " Players";
