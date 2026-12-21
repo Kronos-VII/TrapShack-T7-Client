@@ -127,6 +127,30 @@ float cl_key_state_pitch_speed_stub(void *key) {
 
 void stub_func() {}
 
+// Looks up one entry of a stats table: a table, which half of it, the entry
+// and the session mode. It returns null when the mode has no such table.
+using stats_table_entry_t = const void *(*)(uint32_t table, uint32_t part,
+                                            uint32_t index, int32_t mode);
+
+/*
+  When a match ends, the game goes through the stats it shows on the results
+  screen and reads the entry count straight from this lookup's answer. A map
+  or mode without that table (custom Zombies maps from the Workshop) gets
+  null, and the host's game crashes reading it, taking everyone in the lobby
+  down with it. Everywhere else the game checks for null, so the answer here
+  is an empty entry: the game skips it like a table with nothing in it.
+*/
+const void *stats_table_entry_or_empty(const uint32_t table,
+                                       const uint32_t part,
+                                       const uint32_t index,
+                                       const int32_t mode) {
+  static constexpr std::array<uint8_t, 0x1C0> empty{};
+  const auto lookup = reinterpret_cast<stats_table_entry_t>(
+      game::relocate(0x1400AD3D0));
+  const void *entry = lookup(table, part, index, mode);
+  return entry ? entry : empty.data();
+}
+
 utils::hook::detour sd_alloc_block_hook;
 
 utils::hook::detour sd_free_hook;
@@ -621,6 +645,8 @@ public:
       utils::hook::call(
           game::live::stats::LiveStats_CompareStatsVsStableBuffer.offset(0x130),
           return_const<0>);
+      utils::hook::call(game::relocate(0x141E9DF8A),
+                        stats_table_entry_or_empty);
     }
 
     cl_yaw_speed = game::register_dvar_float(

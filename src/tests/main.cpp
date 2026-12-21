@@ -1,5 +1,6 @@
 #include <trapshack/lobby_access.hpp>
 #include <trapshack/party_status.hpp>
+#include <trapshack/gamepad_map.hpp>
 #include <trapshack/invite.hpp>
 #include <trapshack/packet_queue.hpp>
 #include <trapshack/page_data.hpp>
@@ -267,6 +268,56 @@ void programs_are_replaced_safely() {
   CHECK(read_text(program) == "three");
   fs::remove_all(folder);
 }
+void playstation_buttons_match_xbox_positions() {
+  pad_reading pad{};
+  CHECK(to_xinput(pad).buttons == 0);
+  pad.south = true;
+  CHECK(to_xinput(pad).buttons == 0x1000); // Cross is A
+  pad = {};
+  pad.east = true;
+  CHECK(to_xinput(pad).buttons == 0x2000); // Circle is B
+  pad = {};
+  pad.west = true;
+  CHECK(to_xinput(pad).buttons == 0x4000); // Square is X
+  pad = {};
+  pad.north = true;
+  CHECK(to_xinput(pad).buttons == 0x8000); // Triangle is Y
+  pad = {};
+  pad.up = pad.down = pad.left = pad.right = true;
+  CHECK(to_xinput(pad).buttons == 0x000F);
+  pad = {};
+  pad.start = true;
+  pad.back = true;
+  pad.left_stick = true;
+  pad.right_stick = true;
+  pad.left_shoulder = true;
+  pad.right_shoulder = true;
+  CHECK(to_xinput(pad).buttons == 0x03F0);
+  pad = {};
+  pad.touchpad = true;
+  CHECK(to_xinput(pad).buttons == 0x0020); // the scoreboard, like Back
+}
+
+void sticks_and_triggers_are_converted() {
+  pad_reading pad{};
+  pad.left_x = 1000;
+  pad.left_y = 1000; // down
+  pad.right_x = -32768;
+  pad.right_y = -32768; // fully up
+  pad.left_trigger = 32767;
+  pad.right_trigger = 0;
+  const xinput_pad out = to_xinput(pad);
+  CHECK(out.left_x == 1000);
+  CHECK(out.left_y == -1000);
+  CHECK(out.right_x == -32768);
+  CHECK(out.right_y == 32767);
+  CHECK(out.left_trigger == 255 && out.right_trigger == 0);
+  pad = {};
+  pad.left_y = 32767; // fully down
+  pad.left_trigger = 128;
+  CHECK(to_xinput(pad).left_y == -32767);
+  CHECK(to_xinput(pad).left_trigger == 1);
+}
 } // namespace
 
 int main(const int argc, char **argv) {
@@ -291,6 +342,8 @@ int main(const int argc, char **argv) {
   untrusted_releases_are_refused();
   only_higher_versions_are_newer();
   programs_are_replaced_safely();
+  playstation_buttons_match_xbox_positions();
+  sticks_and_triggers_are_converted();
   std::puts(failures ? "tests failed" : "all tests passed");
   return failures ? 1 : 0;
 }

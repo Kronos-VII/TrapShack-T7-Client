@@ -8,12 +8,30 @@
 #include "scheduler.hpp"
 
 #include <utils/hook.hpp>
+#include <utils/properties.hpp>
 #include <utils/string.hpp>
 
 namespace network_password {
 namespace {
 game::EngineDependentDvar net_password_dvar;
+
+// The game rewrites its config file without this setting, so it is kept with
+// the launcher's own settings instead.
+constexpr std::string_view STORED_NAME = "netPassword";
+
+std::string stored_password() {
+  return utils::properties::load(STORED_NAME).value_or("");
 }
+
+void keep_changes() {
+  static std::string last = stored_password();
+  const std::string current{net_password_dvar.get_string().value_or("")};
+  if (current != last) {
+    last = current;
+    utils::properties::store(STORED_NAME, current);
+  }
+}
+} // namespace
 
 // FNV1a-64 hash
 uint64_t hash_password(const std::string_view &password) {
@@ -44,9 +62,11 @@ struct component final : generic_component {
   void post_unpack() override {
     scheduler::once(
         [] {
+          const std::string saved = stored_password();
           net_password_dvar = game::register_dvar_string(
-              "net_password", "", game::dvarFlags_e::NONE,
+              "net_password", saved.c_str(), game::dvarFlags_e::NONE,
               "Network password for private server isolation");
+          scheduler::loop(keep_changes, scheduler::pipeline::main, 2s);
         },
         scheduler::pipeline::main);
   }

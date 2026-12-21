@@ -114,6 +114,11 @@ input:focus-visible,
 select:focus-visible {
   outline: 0;
 }
+/* Moving with a controller shows where you are on everything. */
+.pad-mode :focus {
+  outline: 3px solid #ff5a62;
+  outline-offset: 2px;
+}
 .sprite {
   position: absolute;
   width: 0;

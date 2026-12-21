@@ -2328,9 +2328,6 @@ bool run() {
               w.Key("networkpassword");
               w.String(pw.c_str());
 
-              const std::string net_pw = extract_dvar("net_password");
-              w.Key("netpassword");
-              w.String(net_pw.c_str());
 
               const std::string retry = extract_dvar("workshop_retry_attempts");
               w.Key("workshop_retry_attempts");
@@ -2344,6 +2341,10 @@ bool run() {
 
           const std::filesystem::path dll_bak =
               std::filesystem::path(cwd) / "d3dcompiler_46.dll.bak";
+          // Older versions kept it in config.cfg, which the game rewrites.
+          w.Key("netpassword");
+          w.String(utils::properties::load("netPassword").value_or("").c_str());
+
           w.Key("reduceStutter");
           w.Bool(std::filesystem::exists(dll_bak));
 
@@ -2454,14 +2455,21 @@ bool run() {
                     : "write_error");
           }
 
-          if (key == "networkpassword" || key == "netpassword" ||
+          if (key == "netpassword") {
+            std::string password = value;
+            utils::string::trim(password);
+            if (password.size() > 32)
+              password.resize(32);
+            utils::properties::store("netPassword", password);
+            return CComVariant("ok");
+          }
+
+          if (key == "networkpassword" ||
               key == "workshop_retry_attempts" || key == "workshop_timeout") {
             // Map setting key to dvar name
             std::string dvar_name;
             if (key == "networkpassword")
               dvar_name = "g_password";
-            else if (key == "netpassword")
-              dvar_name = "net_password";
             else
               dvar_name = key; // workshop_retry_attempts, workshop_timeout
 
