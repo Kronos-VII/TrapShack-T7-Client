@@ -252,7 +252,11 @@
         if (target) target.scrollTop += scroll * 18;
       }
     } else {
+      // A button still down when the launcher comes back was not meant for it.
       held = {};
+      Object.keys(pressed).forEach(function (name) {
+        held[name] = { next: Infinity };
+      });
     }
     running = any;
     if (any) requestAnimationFrame(poll);

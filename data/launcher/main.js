@@ -2796,22 +2796,29 @@
         launchOptionTokens.indexOf("keep-launcher") !== -1 ||
         launchOptionTokens.indexOf("keeplauncher") !== -1;
       var keepLauncher = hasKeepLauncher || !getSetting("closeLauncher");
+      var startGame = function () {
+        window.T7.launching();
+        var result = getExternal().launchGame(
+          window.getPlayerName(),
+          opts,
+          mode,
+          invites
+        );
+        if (result === "error") window.T7.launchFailed();
+      };
       if (window._workshopPollInterval && !keepLauncher) {
         showConfirm(
           "Download in progress",
           "A workshop download is in progress. Keep the launcher open while you play?",
           function () {
-            try {
-              getExternal().launchGame(window.getPlayerName(), opts, mode, invites);
-            } catch (e2) {}
+            startGame();
           }
         );
         return;
       }
 
       if (keepLauncher) {
-        window.T7.launching();
-        getExternal().launchGame(window.getPlayerName(), opts, mode, invites);
+        startGame();
         return;
       }
 

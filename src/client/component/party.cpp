@@ -676,7 +676,7 @@ void connect_stub(const char *address) {
     const bool is_loopback = address_copy.starts_with("127.");
     if (const auto friend_id =
             is_loopback ? 0 : friends::find_browser_route(address_copy)) {
-      if (!friends::connect_to_friend(friend_id)) {
+      if (!nat::rejoin_friend(friend_id)) {
         friend_unavailable("No joinable match was found");
       }
       return;

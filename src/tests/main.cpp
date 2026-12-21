@@ -6,6 +6,7 @@
 #include <trapshack/page_data.hpp>
 #include <trapshack/pending_join.hpp>
 #include <trapshack/release.hpp>
+#include <trapshack/settings_file.hpp>
 #include <trapshack/virtual_address.hpp>
 
 #include <cstdio>
@@ -14,6 +15,8 @@
 #include <fstream>
 #include <iterator>
 #include <string>
+
+#include <windows.h>
 
 int steam_check();
 
@@ -318,6 +321,50 @@ void sticks_and_triggers_are_converted() {
   CHECK(to_xinput(pad).left_y == -32767);
   CHECK(to_xinput(pad).left_trigger == 1);
 }
+
+void settings_survive_trouble() {
+  namespace fs = std::filesystem;
+  const fs::path folder = fs::temp_directory_path() / "trapshack_settings_test";
+  fs::remove_all(folder);
+  const fs::path file = folder / "players" / "properties.json";
+
+  // The folder does not exist yet the first time.
+  CHECK(store_setting(file, "name", "Zo\xC3\xAB"));
+  CHECK(store_setting(file, "netPassword", "one"));
+  CHECK(store_setting(file, "netPassword", "two"));
+  CHECK(load_setting(file, "name") == "Zo\xC3\xAB");
+  CHECK(load_setting(file, "netPassword") == "two");
+  CHECK(!load_setting(file, "missing"));
+
+  // Saving never leaves a half-written or extra file behind.
+  CHECK(std::distance(fs::directory_iterator(file.parent_path()),
+                      fs::directory_iterator()) == 1);
+
+  // Written by an older version, with a byte order mark.
+  write_text(file, "\xEF\xBB\xBF{\"name\":\"old\",\"count\":3}");
+  CHECK(load_setting(file, "name") == "old");
+  CHECK(!load_setting(file, "count"));
+  CHECK(store_setting(file, "extra", "x"));
+  CHECK(load_setting(file, "name") == "old");
+  CHECK(read_text(file).find("\"count\":3") != std::string::npos);
+
+  // A damaged file is set aside instead of being overwritten.
+  write_text(file, "{\"name\":\"kep");
+  CHECK(!load_setting(file, "name"));
+  CHECK(store_setting(file, "name", "new"));
+  CHECK(load_setting(file, "name") == "new");
+  CHECK(read_text(folder / "players" / "properties.json.damaged") ==
+        "{\"name\":\"kep");
+
+  // A file that can't be opened right now must keep its settings.
+  const HANDLE busy = CreateFileW(file.c_str(), GENERIC_READ, 0, nullptr,
+                                  OPEN_EXISTING, 0, nullptr);
+  CHECK(busy != INVALID_HANDLE_VALUE);
+  CHECK(!store_setting(file, "other", "y"));
+  CloseHandle(busy);
+  CHECK(load_setting(file, "name") == "new");
+  fs::remove_all(folder);
+}
 } // namespace
 
 int main(const int argc, char **argv) {
@@ -344,6 +391,7 @@ int main(const int argc, char **argv) {
   programs_are_replaced_safely();
   playstation_buttons_match_xbox_positions();
   sticks_and_triggers_are_converted();
+  settings_survive_trouble();
   std::puts(failures ? "tests failed" : "all tests passed");
   return failures ? 1 : 0;
 }

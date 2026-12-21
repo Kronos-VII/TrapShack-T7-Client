@@ -12,6 +12,8 @@ namespace nat {
 // What an invited friend needs to join us, empty when we are not the host.
 std::string create_invite();
 void begin_join(const trapshack::invite &target);
+// Joins again after a mod or map was loaded, with the invite used before.
+bool rejoin_friend(uint64_t steam_id);
 bool set_open_to_friends(bool enabled);
 // Called by the launcher: the game started next invites these Steam IDs,
 // separated by commas, once its lobby is open.

@@ -122,8 +122,9 @@ std::optional<trapshack::invite> take_accepted_invite(const bool ready) {
 }
 
 void join(const trapshack::invite &target) {
-  accepted.set(target);
+  // First, or taking the invite in between would leave it set for good.
   accepted_host = target.host_id;
+  accepted.set(target);
 }
 
 uint64_t accepted_invite_host() { return accepted_host; }

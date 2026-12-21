@@ -405,7 +405,17 @@ void join_lobby(const game::net::netadr_t &host,
     workshop::setup_same_mod_as_host(game::LOCAL_CLIENT_0, usermap, host_mod);
     scheduler::once(
         [friend_id = joining_friend] {
-          friends::connect_to_friend(friend_id);
+          // Loading the mod restarts the menus, so wait for their lobby.
+          const auto deadline = std::chrono::steady_clock::now() + 20s;
+          scheduler::schedule(
+              [=] {
+                if (!lobby_host_info() &&
+                    std::chrono::steady_clock::now() < deadline)
+                  return scheduler::COND_CONTINUE;
+                rejoin_friend(friend_id);
+                return scheduler::COND_END;
+              },
+              scheduler::pipeline::main, 250ms);
         },
         scheduler::pipeline::main, 3s);
     return;
@@ -557,8 +567,20 @@ void update_hosting() {
     return;
   }
   const uint64_t own_id = trapshack::steam_session::own_id();
-  if (!can_host() || !own_id)
+  static std::chrono::steady_clock::time_point last_joinable{};
+  const auto now = std::chrono::steady_clock::now();
+  if (!own_id || !can_host()) {
+    // Changing maps closes the lobby for a moment. A guest in a match still
+    // points friends at its host.
+    if (own_id && joined_match_token()) {
+      last_joinable = now;
+    } else if (now - last_joinable > 30s) {
+      trapshack::steam_session::set_presence("connect", "");
+      trapshack::steam_session::set_presence("party", "");
+    }
     return;
+  }
+  last_joinable = now;
   if (open_token.empty())
     open_token = new_token();
   trapshack::steam_session::set_presence(
@@ -738,7 +760,7 @@ void receive_lobby_denied(const game::net::netadr_t &sender,
           ? "Your friend's party is closed. Ask them to open it or invite you."
       : parts[1] == "password"
           ? "Your friend's party has a different T7 password. Set the same one "
-            "in TrapShack under Settings > Network, or ask for an invite."
+            "in TrapShack under Settings > Private Match, or ask for an invite."
           : "That invite has expired. Ask your friend for a new one.";
   scheduler::once([message] { show_error(message); },
                   scheduler::pipeline::main);
@@ -798,6 +820,15 @@ void begin_join(const trapshack::invite &target) {
   joined = joined_match{target.token, *address};
   toast::show("Friends", "Joining your friend...", "t7_icon_connect_overlays");
   request_lobby(*address, target.token);
+}
+
+bool rejoin_friend(const uint64_t steam_id) {
+  // A closed party has no public token, but the invite we came with still works.
+  if (joined && steam_id && steam_id == joining_friend) {
+    begin_join({.host_id = steam_id, .token = joined->token});
+    return true;
+  }
+  return friends::connect_to_friend(steam_id);
 }
 
 std::string joinable_lobby() {

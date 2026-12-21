@@ -2043,8 +2043,8 @@ bool run() {
             w.String(f.c_str());
           w.EndArray();
           w.EndObject();
-          return CComVariant(
-              std::string(buf.GetString(), buf.GetSize()).c_str());
+          return page_text(
+              std::string(buf.GetString(), buf.GetSize()));
         });
 
     window.get_html_frame()->register_callback(
@@ -2070,8 +2070,8 @@ bool run() {
           w.Key("running");
           w.Bool(remove_running.load());
           w.EndObject();
-          return CComVariant(
-              std::string(buf.GetString(), buf.GetSize()).c_str());
+          return page_text(
+              std::string(buf.GetString(), buf.GetSize()));
         });
 
     window.get_html_frame()->register_callback(
@@ -2137,7 +2137,7 @@ bool run() {
           if (!stored) {
             return CComVariant("");
           }
-          return CComVariant(stored->c_str());
+          return page_text(*stored);
         });
 
     window.get_html_frame()->register_callback(
@@ -2154,7 +2154,7 @@ bool run() {
         [](const std::vector<html_argument> & /*params*/) -> CComVariant {
           const std::optional<std::string> stored =
               utils::properties::load("launcherUiSettings");
-          return CComVariant(stored ? stored->c_str() : "");
+          return page_text(stored.value_or(""));
         });
 
     window.get_html_frame()->register_callback(
@@ -2404,8 +2404,8 @@ bool run() {
           }
 
           w.EndObject();
-          return CComVariant(
-              std::string(buf.GetString(), buf.GetSize()).c_str());
+          return page_text(
+              std::string(buf.GetString(), buf.GetSize()));
         });
 
     window.get_html_frame()->register_callback(
@@ -2477,10 +2477,17 @@ bool run() {
                                                    "trapshack_players" / "user" /
                                                    "config.cfg";
             std::string cfg_data;
-            if (std::filesystem::exists(cfg_path))
-              utils::io::read_file(cfg_path.string(), &cfg_data);
+            // Writing without the old text would lose the game's settings.
+            if (std::filesystem::exists(cfg_path) &&
+                !utils::io::read_file(cfg_path.string(), &cfg_data))
+              return CComVariant("read_error");
 
-            std::string dvar_line = "set " + dvar_name + " \"" + value + "\"";
+            // A quote or a line break would end the value early.
+            std::string clean = value;
+            std::erase_if(clean, [](const char c) {
+              return c == '"' || static_cast<uint8_t>(c) < 32;
+            });
+            std::string dvar_line = "set " + dvar_name + " \"" + clean + "\"";
             std::string search = "set " + dvar_name + " \"";
             const size_t pos = cfg_data.find(search);
             if (pos != std::string::npos) {
@@ -2824,8 +2831,8 @@ bool run() {
 
           writer.EndArray();
           writer.EndObject();
-          return CComVariant(
-              std::string(buffer.GetString(), buffer.GetSize()).c_str());
+          return page_text(
+              std::string(buffer.GetString(), buffer.GetSize()));
         });
 
     window.get_html_frame()->register_callback(
@@ -2942,8 +2949,8 @@ bool run() {
           }
           writer.EndArray();
           writer.EndObject();
-          return CComVariant(
-              std::string(buffer.GetString(), buffer.GetSize()).c_str());
+          return page_text(
+              std::string(buffer.GetString(), buffer.GetSize()));
         });
 
     window.get_html_frame()->register_callback(
@@ -3005,8 +3012,8 @@ bool run() {
             writer.EndObject();
           }
           writer.EndArray();
-          return CComVariant(
-              std::string(buffer.GetString(), buffer.GetSize()).c_str());
+          return page_text(
+              std::string(buffer.GetString(), buffer.GetSize()));
         });
 
     window.get_html_frame()->register_callback(
@@ -3078,8 +3085,12 @@ bool run() {
             }
           }
 
-          steam_transport::pass_invite_to_child(
-              [&opts] { return relaunch_with_launch_options(opts); });
+          bool started = false;
+          steam_transport::pass_invite_to_child([&] {
+            return started = relaunch_with_launch_options(opts);
+          });
+          if (!started)
+            return CComVariant("error");
           // Two sessions would compete for friends' packets. friends_state()
           // reconnects once the game is closed.
           steam_transport::stop();

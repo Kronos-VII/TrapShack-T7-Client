@@ -491,6 +491,14 @@
     updatePlay();
     setTimeout(updatePlay, 15100);
   };
+  T7.launchFailed = function () {
+    starting = 0;
+    updatePlay();
+    T7.showMessage(
+      "The game did not start",
+      "Windows could not start Black Ops III. Restart TrapShack and try again."
+    );
+  };
   function checkInstall() {
     var info = readJson(ask("getModeFilesInfo"));
     if (!info.multiplayer) return;
@@ -583,7 +591,10 @@
   var pictures = {};
   var wanted = {};
   function fetchPictures() {
-    var ids = Object.keys(wanted);
+    // Those marked with a space already had their turn this round.
+    var ids = Object.keys(wanted).filter(function (key) {
+      return key[0] !== " ";
+    });
     // A few at a time keeps the page responsive.
     for (var i = 0; i < Math.min(ids.length, 6); i++) {
       var id = ids[i];
@@ -668,6 +679,8 @@
       return f.id === id;
     })[0];
   }
+  // Names of picked friends, for while Steam is reconnecting.
+  var names = {};
   function join(f) {
     if (ask("joinFriend", f.id)) refreshFriends();
     else
@@ -694,6 +707,7 @@
     });
     if (on) {
       invited.push(f.id);
+      names[f.id] = f.name;
       T7.toast(f.name + " added to your party", "They get a Steam invite as soon as your lobby is open.");
     }
     render();
@@ -928,6 +942,8 @@
   function renderParty() {
     var size = PARTY_SIZE[T7.mode] || 4;
     invited = invited.filter(function (id) {
+      // An empty list only means that Steam is reconnecting.
+      if (!current.connected) return true;
       var f = byId(id);
       return f && f.state !== "offline";
     });
@@ -941,7 +957,7 @@
         ),
       ];
       invited.forEach(function (id) {
-        var f = byId(id);
+        var f = byId(id) || { id: id, name: names[id] };
         var node = seat(id, f.name, "Invite goes out when you play");
         var drop = button("icon-btn", "close");
         drop.setAttribute("aria-label", "Remove " + f.name);
@@ -1111,6 +1127,8 @@
       if (gameRunning !== !!current.playing) {
         gameRunning = !!current.playing;
         starting = 0;
+        // Their invites are on the way now.
+        if (gameRunning) invited = [];
         updatePlay();
         updateMotion();
       }

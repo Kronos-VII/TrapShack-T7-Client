@@ -696,11 +696,12 @@ std::string find_culprit(const std::vector<resolved_frame> &frames) {
            "then verify the game files in Steam.";
   }
 
+  const utils::nt::library own = utils::nt::library::get_by_address(
+      reinterpret_cast<const void *>(&find_culprit));
+  const std::filesystem::path own_path = own.get_path();
   const utils::nt::library crashed =
       utils::nt::library::get_by_address(exception_data.address);
-  if (crashed.get_ptr() == utils::nt::library::get_by_address(
-                               reinterpret_cast<const void *>(&find_culprit))
-                               .get_ptr()) {
+  if (crashed.get_ptr() == own.get_ptr()) {
     return "This is a bug in the TrapShack client, not a problem with your PC or "
            "game files.\nFix: Send the crash dump to whoever gave you TrapShack.";
   }
@@ -712,7 +713,8 @@ std::string find_culprit(const std::vector<resolved_frame> &frames) {
   for (const void *address : addresses) {
     const utils::nt::library module =
         utils::nt::library::get_by_address(address);
-    if (module) {
+    // The game runs inside our program, so ours is not foreign software.
+    if (module && module.get_path() != own_path) {
       if (std::string help = error_help::explain_module(module.get_path());
           !help.empty()) {
         return help;
