@@ -173,6 +173,8 @@ local function showFocus(self, focused, time)
     label:setAlpha(alpha)
   end
   self.tsIcon:setAlpha(alpha)
+  local color = self.tsRed and not focused and RED or WHITE
+  self.tsIcon:setRGB(color[1], color[2], color[3])
 end
 
 -- The same look in every state, whatever the game calls it.
@@ -232,11 +234,8 @@ local function styleButton(self)
     placeButton(self)
     local icon = iconFor(id)
     self.tsIcon:setImage(picture("icon_" .. icon))
-    if icon == "three" then
-      self.tsIcon:setRGB(RED[1], RED[2], RED[3])
-    else
-      self.tsIcon:setRGB(WHITE[1], WHITE[2], WHITE[3])
-    end
+    self.tsRed = icon == "three"
+    showFocus(self, self:isInFocus(), 0)
   end)
   self:linkToElementModel(self, "disabled", true, function(model)
     self.tsDisabled = Engine.GetModelValue(model) == true
@@ -468,10 +467,19 @@ local function flatten(element)
   end
 end
 
+local function isBacking(id)
+  id = tostring(id)
+  return id == "fe_BTNBG"
+    or id == "FE_ButtonPanelShaderContainer"
+    or id == "LobbyStreamerBlackFade"
+    or string.find(id, "Background") ~= nil
+    or string.find(id, "BG$") ~= nil
+end
+
 local function hideImages(parent)
   local child = parent and parent:getFirstChild()
   while child do
-    if child.id == "LUIImage" or child.id == "fe_BTNBG" then
+    if child.id == "LUIImage" or isBacking(child.id) then
       hideForGood(child)
     end
     child = child:getNextSibling()
@@ -758,18 +766,43 @@ local WITH_BACKDROP = {
   StartMenu_Main = true,
   Social_Main = true,
   ChangeMap = true,
+  ChangeGameMode = true,
+  EditCodCasterSettings = true,
+  Leaderboard_GameMode = true,
+  LeaderboardMain = true,
+  Theater_SelectFilm = true,
+  MenuModsLoad = true,
+  WeaponBuildKitsCategorySelect = true,
   TrapShackQuickSettingsMenu = true,
   TrapShackWorkshopMenu = true,
 }
 
+-- Small lists that open beside a lobby button.
+local function placeFlyout(menu)
+  local options = childNamed(menu, "Options") or menu.Options
+  if not options or not string.find(tostring(menu.menuName), "Flyout") then
+    return
+  end
+  flatten(options)
+  local layout = current.layout
+  local left, top = layout.left + layout.width + 22, layout.top + pitchFor(layout, current.rows)
+  local _, _, y1, y2 = options:getLocalTopBottom()
+  options:setLeftRight(true, false, left, left + 280)
+  options:setTopBottom(true, false, top, top + (y2 - y1))
+end
+
 local function styleOther(menu)
+  placeFlyout(menu)
   if not WITH_BACKDROP[menu.menuName] or menu.tsScene then
     return
   end
   local child = menu:getFirstChild()
   while child do
     local id = tostring(child.id)
-    if string.find(id, "Background") or string.find(id, "BG$") then
+    if id == "GameSettings_Background" then
+      -- This one holds the title and the hints as well.
+      hideImages(child)
+    elseif isBacking(id) then
       hideForGood(child)
     elseif id == "LUIImage" then
       local across, _, x1, x2 = child:getLocalLeftRight()
@@ -795,7 +828,6 @@ local root = LUI.roots.UIRootFull
 local addElement = root.addElement
 root.addElement = function(self, element, ...)
   if element and element.menuName then
-    if TSLOG then print("T7L add " .. tostring(element.menuName)) end
     local ok, problem = pcall(styleOther, element)
     if not ok then
       print("TrapShack look: " .. tostring(problem))
