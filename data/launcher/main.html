@@ -96,6 +96,7 @@
       <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15L19.5 12Z" fill="currentColor" /></symbol>
       <symbol id="i-people" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><circle cx="8.700" cy="7.600" r="3.900"/><path d="M1.200 19.800c0-4 3.200-6.400 7.500-6.400s7.500 2.400 7.500 6.400c0 .6-.4 1-1 1h-13c-.6 0-1-.4-1-1Z"/><circle cx="17" cy="8.200" r="3.100"/><path d="M15.700 13.300c4-.5 7.100 1.700 7.100 5.400 0 .6-.4 1-1 1h-3.900c0-2.600-.6-4.700-2.200-6.400Z"/></g></symbol>
       <symbol id="i-crown" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M3 7.500 7.600 11 12 4l4.400 7L21 7.500 19.300 17H4.700ZM4.800 18.500h14.400V21H4.800Z"/></symbol>
+      <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 3.500h10v6.200a5 5 0 0 1-10 0Z" /><path d="M7 5.500H3.500c0 3.300 1.300 5.200 4 5.600M17 5.500h3.500c0 3.300-1.300 5.200-4 5.600M12 14.700v3.300M7.500 20.500c0-1.500 1-2.500 2.500-2.500h4c1.500 0 2.500 1 2.500 2.500Z" /></symbol>
       <symbol id="i-steam" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.031 4.524 4.527s-2.03 4.525-4.524 4.525h-.105l-4.076 2.911c0 .052.004.105.004.159 0 1.875-1.515 3.396-3.39 3.396-1.635 0-3.016-1.173-3.331-2.727L.436 15.27C1.862 20.307 6.486 24 11.979 24c6.627 0 11.999-5.373 11.999-12S18.605 0 11.979 0zM7.54 18.21l-1.473-.61c.262.543.714.999 1.314 1.25 1.297.539 2.793-.076 3.332-1.375.263-.63.264-1.319.005-1.949s-.75-1.121-1.377-1.383c-.624-.26-1.29-.249-1.878-.03l1.523.63c.956.4 1.409 1.5 1.009 2.455-.397.957-1.497 1.41-2.454 1.012H7.54zm11.415-9.303c0-1.662-1.353-3.015-3.015-3.015-1.665 0-3.015 1.353-3.015 3.015 0 1.665 1.35 3.015 3.015 3.015 1.663 0 3.015-1.35 3.015-3.015zm-5.273-.005c0-1.252 1.013-2.266 2.265-2.266 1.249 0 2.266 1.014 2.266 2.266 0 1.251-1.017 2.265-2.266 2.265-1.253 0-2.265-1.014-2.265-2.265z"/></symbol>
       <symbol id="i-bo3" viewBox="0 0 560 540"><path fill="#ff3a05" d="M0 4H164V538H2V460C8 430 34 410 34 360V190C34 150 4 110 0 70ZM212 2H352V540H212ZM398 2H558V60C556 100 526 140 526 190V360C526 400 558 430 558 470V538H400Z"/></symbol>
     </svg>
@@ -109,6 +110,7 @@
           <button type="button" class="nav-btn" data-page="friends"><svg class="i" aria-hidden="true"><use href="#i-users" /></svg><span>Friends</span></button>
           <button type="button" class="nav-btn" data-page="workshop"><svg class="i" aria-hidden="true"><use href="#i-box" /></svg><span>Workshop</span></button>
           <button type="button" class="nav-btn" data-page="library"><svg class="i" aria-hidden="true"><use href="#i-book" /></svg><span>Library</span></button>
+          <button type="button" class="nav-btn" data-page="records"><svg class="i" aria-hidden="true"><use href="#i-trophy" /></svg><span>Records</span></button>
           <button type="button" class="nav-btn" data-page="settings"><svg class="i" aria-hidden="true"><use href="#i-gear" /></svg><span>Settings</span></button>
         </nav>
         <div class="game-dock">
@@ -178,19 +180,13 @@
               </div>
             </div>
             <div class="home-side">
-              <section class="panel info">
-                <h2 class="section-title"><i class="slashes" aria-hidden="true"></i>Game Info</h2>
-                <div class="info-row"><svg class="i" aria-hidden="true"><use href="#i-pad" /></svg><div><strong>Game</strong><span>Call of Duty: Black Ops III</span></div></div>
-                <div class="info-row"><svg class="i" aria-hidden="true"><use href="#i-doc" /></svg><div><strong>Mode Focus</strong><span id="infoMode">Zombies</span></div></div>
-                <div class="info-row"><svg class="i" aria-hidden="true"><use href="#i-steam" /></svg><div><strong>Platform</strong><span>Steam</span></div></div>
-                <div class="info-row"><svg class="i" aria-hidden="true"><use href="#i-drive" /></svg><div><strong>Install Size</strong><span id="infoSize">Checking</span></div></div>
-              </section>
               <section class="panel quick">
                 <h2 class="section-title"><i class="slashes" aria-hidden="true"></i>Quick Actions</h2>
-                <div class="quick-row"><svg class="i" aria-hidden="true"><use href="#i-puzzle" /></svg><span>Enable Mods</span><button type="button" class="settings-toggle" data-mirror="!safe-mode" aria-label="Enable Mods"></button></div>
-                <div class="quick-row"><svg class="i" aria-hidden="true"><use href="#i-infinity" /></svg><span>Developer Mode</span><button type="button" class="settings-toggle" data-mirror="console" aria-label="Developer Mode"></button></div>
-                <div class="quick-row"><svg class="i" aria-hidden="true"><use href="#i-shield" /></svg><span>Allow Cheats</span><button type="button" class="settings-toggle" data-mirror="cheats" aria-label="Allow Cheats"></button></div>
-                <button type="button" class="quick-row" id="launchArgsBtn"><svg class="i" aria-hidden="true"><use href="#i-rocket" /></svg><span>Custom Launch Args</span><svg class="i" aria-hidden="true"><use href="#i-next" /></svg></button>
+                <div class="quick-row"><svg class="i" aria-hidden="true"><use href="#i-puzzle" /></svg><div><strong>Enable Mods</strong><span>Load your installed mods</span></div><button type="button" class="settings-toggle" data-mirror="!safe-mode" aria-label="Enable Mods"></button></div>
+                <div class="quick-row"><svg class="i" aria-hidden="true"><use href="#i-infinity" /></svg><div><strong>Developer Mode</strong><span>Open the console in game</span></div><button type="button" class="settings-toggle" data-mirror="console" aria-label="Developer Mode"></button></div>
+                <div class="quick-row"><svg class="i" aria-hidden="true"><use href="#i-shield" /></svg><div><strong>Allow Cheats</strong><span>For everyone you host</span></div><button type="button" class="settings-toggle" data-mirror="cheats" aria-label="Allow Cheats"></button></div>
+                <label class="quick-row"><svg class="i" aria-hidden="true"><use href="#i-lock" /></svg><div><strong>T7 Password</strong><span>For friends</span></div><input type="text" class="settings-input" id="homeNetPassword" placeholder="No password" autocomplete="off" spellcheck="false" maxlength="32" /></label>
+                <button type="button" class="quick-row" id="launchArgsBtn"><svg class="i" aria-hidden="true"><use href="#i-rocket" /></svg><div><strong>Custom Launch Args</strong><span>Extra start options</span></div><svg class="i" aria-hidden="true"><use href="#i-next" /></svg></button>
               </section>
             </div>
           </div>
@@ -318,6 +314,26 @@
           
         </div>
 
+        <div id="recordsPage" class="page">
+          <header class="page-head"><div class="page-art" aria-hidden="true"></div><h1><i class="slashes" aria-hidden="true"></i>Records</h1><p>Your best Zombies rounds and latest matches. Saved on this PC only.</p></header>
+          <div class="stats">
+            <div class="stat"><span class="stat-icon"><svg class="i" aria-hidden="true"><use href="#i-trophy" /></svg></span><div><strong id="recordBest">–</strong><span>Best Round</span></div></div>
+            <div class="stat"><span class="stat-icon"><svg class="i" aria-hidden="true"><use href="#i-padplus" /></svg></span><div><strong id="recordMatches">–</strong><span>Matches Played</span></div></div>
+            <div class="stat"><span class="stat-icon"><svg class="i" aria-hidden="true"><use href="#i-map" /></svg></span><div><strong id="recordMaps">–</strong><span>Maps Played</span></div></div>
+            <div class="stat"><span class="stat-icon"><svg class="i" aria-hidden="true"><use href="#i-history" /></svg></span><div><strong id="recordTime">–</strong><span>Time Played</span></div></div>
+          </div>
+          <div class="records-grid">
+            <section class="panel">
+              <header class="panel-head"><svg class="i" aria-hidden="true"><use href="#i-trophy" /></svg><div><h2>Best Rounds</h2><p>Your highest round on each map</p></div></header>
+              <div class="record-list" id="recordBestList"></div>
+            </section>
+            <section class="panel">
+              <header class="panel-head"><svg class="i" aria-hidden="true"><use href="#i-history" /></svg><div><h2>Latest Matches</h2><p>What you played most recently</p></div></header>
+              <div class="record-list" id="recordRecentList"></div>
+            </section>
+          </div>
+        </div>
+
         <div id="settingsPage" class="page">
           <header class="page-head"><div class="page-art" aria-hidden="true"></div><h1><i class="slashes" aria-hidden="true"></i>Settings</h1><p>Configure the launcher, game, and client options.</p></header>
           <div class="settings-layout">
@@ -326,6 +342,7 @@
             <button type="button" class="settings-tab" data-stab="match" data-title="Private Match" data-desc="Who can join the games you host." data-icon="users"><svg class="i" aria-hidden="true"><use href="#i-users" /></svg><span>Private Match</span></button>
             <button type="button" class="settings-tab" data-stab="graphics" data-title="Graphics" data-desc="How Black Ops III looks and runs." data-icon="monitor"><svg class="i" aria-hidden="true"><use href="#i-monitor" /></svg><span>Graphics</span></button>
             <button type="button" class="settings-tab" data-stab="game" data-title="Game" data-desc="Intros, limits and smoothness in the game." data-icon="padplus"><svg class="i" aria-hidden="true"><use href="#i-padplus" /></svg><span>Game</span></button>
+            <button type="button" class="settings-tab" data-stab="info" data-title="Game Info" data-desc="The Black Ops III that TrapShack starts." data-icon="doc"><svg class="i" aria-hidden="true"><use href="#i-doc" /></svg><span>Game Info</span></button>
             <button type="button" class="settings-tab" data-stab="binds" data-title="Key Binds" data-desc="Your own keys for game commands." data-icon="keyboard"><svg class="i" aria-hidden="true"><use href="#i-keyboard" /></svg><span>Key Binds</span></button>
             <button type="button" class="settings-tab" data-stab="assetpools" data-title="Asset Pools" data-desc="Memory limits for heavy maps and mods." data-icon="layers"><svg class="i" aria-hidden="true"><use href="#i-layers" /></svg><span>Asset Pools</span></button>
             <button type="button" class="settings-tab" data-stab="diagnostics" data-title="Repair" data-desc="Check, verify, back up and clean." data-icon="wrench"><svg class="i" aria-hidden="true"><use href="#i-wrench" /></svg><span>Repair</span></button>
@@ -408,7 +425,11 @@
                   <div class="notice-warn" id="restartNotice" hidden><svg class="i" aria-hidden="true"><use href="#i-warn" /></svg><div><strong>Restart Required</strong><span>Some changes will take effect after restarting the launcher.</span></div></div>
                 </div>
                 <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-download" /></svg><div><h3>Workshop Downloads</h3><p>How hard to try when Steam is slow.</p></div></header>
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-download" /></svg><div><h3>Workshop Downloads</h3><p>What to download, and how hard to try.</p></div></header>
+                  <div class="settings-row">
+                    <div><div class="settings-row-label">Missing Maps and Mods</div><div class="settings-row-desc">When the host picks one you don't have. Joining always asks first.</div></div>
+                    <select class="settings-select" id="settingsHostDownloads" aria-label="Missing maps and mods"><option value="ask">Ask first</option><option value="2">Download up to 2 GB</option><option value="5">Download up to 5 GB</option><option value="any">Download any size</option><option value="off">Do nothing</option></select>
+                  </div>
                   <div class="settings-row">
                     <div><div class="settings-row-label">Retry Attempts</div><div class="settings-row-desc">Connection retries for each download (1–1000).</div></div>
                     <input type="number" class="settings-input" id="settingsWorkshopRetry" min="1" max="1000" value="30" autocomplete="off" style="width: 9rem" />
@@ -743,6 +764,28 @@
                   </div>
                 </div>
             </div>
+            <div class="settings-tab-content" id="settingsTabInfo" data-stab="info">
+                <div class="settings-section">
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-pad" /></svg><div><h3>Your Game</h3><p>What TrapShack found on this PC.</p></div></header>
+                  <div class="settings-row">
+                    <div><div class="settings-row-label">Game</div><div class="settings-row-desc">The game TrapShack plays.</div></div>
+                    <span class="settings-value">Call of Duty: Black Ops III</span>
+                  </div>
+                  <div class="settings-row">
+                    <div><div class="settings-row-label">Mode</div><div class="settings-row-desc">What Play starts right now.</div></div>
+                    <span class="settings-value" id="infoMode">Zombies</span>
+                  </div>
+                  <div class="settings-row">
+                    <div><div class="settings-row-label">Platform</div><div class="settings-row-desc">Where your copy comes from.</div></div>
+                    <span class="settings-value">Steam</span>
+                  </div>
+                  <div class="settings-row">
+                    <div><div class="settings-row-label">Install Size</div><div class="settings-row-desc">Multiplayer, Zombies and Campaign together.</div></div>
+                    <span class="settings-value" id="infoSize">Checking</span>
+                  </div>
+                </div>
+            </div>
+
             <div class="settings-tab-content" id="settingsTabBinds" data-stab="binds">
                 <div class="settings-section">
                   <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-keyboard" /></svg><div><h3>Custom Key Binds</h3><p>Run any game command with one key.</p></div></header>

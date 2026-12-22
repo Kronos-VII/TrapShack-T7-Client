@@ -96,7 +96,9 @@ local function guestButton()
   if not check.active or check.hosting then
     return nil
   end
-  if check.can_fix then
+  if check.can_stop then
+    return "STOP DOWNLOAD", game.stopreadydownload
+  elseif check.can_fix then
     return "GET MISSING FILES", game.fixready
   elseif check.can_ready then
     return check.ready and READY or NOT_READY, toggleReady
@@ -224,6 +226,8 @@ local function note(ready)
     return "Everybody is ready."
   elseif check.can_fix then
     return "Choose Get Missing Files to download them."
+  elseif check.can_stop then
+    return "You can get ready once the download is done."
   elseif check.can_ready and not check.ready then
     return "Choose Ready Up when you want to play."
   end

@@ -6,6 +6,7 @@
 #include <functional>
 #include <game/game.hpp>
 #include <string>
+#include <trapshack/download_offer.hpp>
 #include <vector>
 
 namespace workshop {
@@ -149,6 +150,28 @@ struct cdn_progress {
 bool download_from_steam(const std::string_view &workshop_id,
                          const std::filesystem::path &destination,
                          const download_job &job, cdn_progress &progress);
+
+struct offer_item {
+  std::string id;
+  game::ZoneType type;
+  // Used when Steam does not know a better one.
+  std::string title;
+};
+struct offer_request {
+  // Why this is needed, in one sentence.
+  std::string reason;
+  std::vector<offer_item> items;
+  trapshack::download_choice choice;
+  bool show_overlay{true};
+  // Asked again on the main thread once the sizes are known.
+  std::function<bool()> still_wanted;
+};
+// Looks up the size and the free space in the background, then asks or starts
+// the download. A new offer replaces the one before. Returns a number to take
+// it back with.
+uint32_t offer(offer_request request);
+// Returns whether the player had no chance to answer it yet.
+bool withdraw_offer(uint32_t number);
 
 void start_download(const std::string_view &id, game::ZoneType zoneType);
 bool cancel_download();

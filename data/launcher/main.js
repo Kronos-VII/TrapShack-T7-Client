@@ -3655,12 +3655,27 @@
   }
 
   var netPasswordInput = document.getElementById("settingsNetPassword");
-  if (netPasswordInput) {
-    netPasswordInput.onchange = function () {
+  // The home page has the same one.
+  var homePasswordInput = document.getElementById("homeNetPassword");
+  function showNetPassword(value) {
+    netPasswordInput.value = value;
+    homePasswordInput.value = value;
+  }
+  netPasswordInput.onchange = homePasswordInput.onchange = function () {
+    showNetPassword(this.value);
+    try {
+      var ex = getExternal();
+      if (ex && ex.setGameSetting) ex.setGameSetting("netpassword", this.value);
+    } catch (e) {}
+  };
+
+  var hostDownloadsSelect = document.getElementById("settingsHostDownloads");
+  if (hostDownloadsSelect) {
+    hostDownloadsSelect.onchange = function () {
       try {
         var ex = getExternal();
         if (ex && ex.setGameSetting)
-          ex.setGameSetting("netpassword", netPasswordInput.value);
+          ex.setGameSetting("hostDownloads", hostDownloadsSelect.value);
       } catch (e) {}
     };
   }
@@ -3829,8 +3844,7 @@
 
       if (s.networkpassword !== undefined && networkPwInput)
         networkPwInput.value = s.networkpassword;
-      if (s.netpassword !== undefined && netPasswordInput)
-        netPasswordInput.value = s.netpassword;
+      if (s.netpassword !== undefined) showNetPassword(s.netpassword);
       if (s.reduceStutter !== undefined) {
         setSetting(
           "reduceStutter",
@@ -3907,6 +3921,12 @@
         }
       }
 
+      if (hostDownloadsSelect && s.hostDownloads !== undefined) {
+        hostDownloadsSelect.value = s.hostDownloads;
+        // Not one of the choices, which the game treats as asking.
+        if (hostDownloadsSelect.selectedIndex < 0)
+          hostDownloadsSelect.value = "ask";
+      }
       if (s.workshop_retry_attempts !== undefined) {
         var wri = document.getElementById("settingsWorkshopRetry");
         if (wri) wri.value = s.workshop_retry_attempts;
@@ -3939,6 +3959,7 @@
                 ex.setGameSetting("disable_asset_pools", "0");
                 ex.setGameSetting("networkpassword", "");
                 ex.setGameSetting("netpassword", "");
+                ex.setGameSetting("hostDownloads", "ask");
                 ex.setGameSetting("workshop_retry_attempts", "30");
                 ex.setGameSetting("workshop_timeout", "300");
                 // Reset all pool sizes to defaults
@@ -3957,7 +3978,7 @@
           applySettingsToUI();
           window.T7.resetLook();
           if (networkPwInput) networkPwInput.value = "";
-          if (netPasswordInput) netPasswordInput.value = "";
+          showNetPassword("");
           loadGameSettings();
           showMessage(
             "Settings Reset",

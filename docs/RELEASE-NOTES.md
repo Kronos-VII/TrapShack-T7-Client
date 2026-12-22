@@ -3,10 +3,12 @@
 **New in this version**
 
 - New ready check in the lobby: see who has the picked map or mod, who is still downloading and who is ready. Guests press Ready up, and the host is asked first when starting without somebody.
+- When the host picks a map or mod you don't have, TrapShack offers to download it. It shows the size and your free space first, and never starts a download that does not fit. Under Settings, Workshop Downloads you can let smaller ones start by themselves, or turn the offers off.
+- New Records page: your best Zombies round on every map, your latest matches and who you played with. It stays on your PC.
 - Xbox, PlayStation 4 and PlayStation 5 controllers work in game, over USB or Bluetooth, with rumble. The buttons match by position: Cross is A, Circle is B, Square is X, Triangle is Y.
 - Controllers also work in the launcher: move with the D-pad or left stick, A or Cross to select, B or Circle to go back, LB and RB to switch pages, Start to go to Play.
 - Fixed a crash at the end of a match, seen on Workshop Zombies maps, that closed the game for everyone in the lobby.
-- The T7 Password is now remembered between restarts.
+- The T7 Password is now remembered between restarts, and you can set it right on the Play page under Quick Actions. Game Info moved to Settings.
 - Joining a friend by invite works after their mod or map had to load first.
 - Settings can no longer be lost when the PC or the launcher stops while saving.
 - Every friend gets their profile picture, and your party stays when Steam reconnects.

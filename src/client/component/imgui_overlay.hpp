@@ -1,5 +1,6 @@
 #pragma once
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <string>
 
@@ -20,8 +21,17 @@ void update(const download_state &state);
 void clear();
 download_state get_state();
 
-void show_confirmation(const std::string &title, const std::string &message,
-                       std::function<void()> on_yes,
-                       std::function<void()> on_no = {});
+struct confirmation_labels {
+  std::string yes{"Yes"};
+  std::string no{"No"};
+};
+// Returns a number to close it with.
+uint32_t show_confirmation(const std::string &title, const std::string &message,
+                           std::function<void()> on_yes,
+                           std::function<void()> on_no = {},
+                           const confirmation_labels &labels = {});
+// Takes the question back without an answer. Does nothing when another one
+// is shown by now, and returns false then.
+bool close_confirmation(uint32_t number);
 bool confirmation_active();
 } // namespace imgui_overlay

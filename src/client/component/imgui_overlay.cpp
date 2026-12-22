@@ -3,6 +3,7 @@
 #include "scheduler.hpp"
 #include <loader/component_loader.hpp>
 
+#include "gamepad.hpp"
 #include "gpu.hpp"
 #include "imgui_overlay.hpp"
 #include "menu_tint.hpp"
@@ -14,6 +15,10 @@
 #include <imgui.h>
 #include <imgui_impl_dx11.h>
 #include <imgui_impl_win32.h>
+
+#include <Xinput.h>
+
+#include <utils/io.hpp>
 
 // Declared in imgui_impl_win32.cpp but guarded by #if 0 in the header
 extern LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg,
@@ -30,6 +35,8 @@ WNDPROC original_wndproc{nullptr};
 // Confirmation dialog state
 struct confirm_state {
   bool active{false};
+  uint32_t number{};
+  confirmation_labels labels;
   std::string title;
   std::string message;
   std::function<void()> on_yes;
@@ -55,16 +62,16 @@ void apply_cod_theme() {
   style.FrameBorderSize = 0.0f;
   style.WindowTitleAlign = ImVec2(0.5f, 0.5f);
 
-  // BO3-inspired orange palette
-  constexpr auto orange_hi = ImVec4(0.91f, 0.46f, 0.07f, 1.00f); // #E87512
-  constexpr auto orange_mid = ImVec4(0.80f, 0.40f, 0.05f, 1.00f);
-  constexpr auto orange_lo = ImVec4(0.65f, 0.32f, 0.04f, 1.00f);
-  constexpr auto orange_dim = ImVec4(0.40f, 0.20f, 0.03f, 1.00f);
+  // The red of the launcher
+  constexpr auto red_hi = ImVec4(0.96f, 0.08f, 0.13f, 1.00f);
+  constexpr auto red_mid = ImVec4(0.80f, 0.03f, 0.07f, 1.00f);
+  constexpr auto red_lo = ImVec4(0.62f, 0.03f, 0.06f, 1.00f);
+  constexpr auto red_dim = ImVec4(0.36f, 0.03f, 0.05f, 1.00f);
 
   constexpr auto bg_dark = ImVec4(0.06f, 0.06f, 0.07f, 0.94f);
   constexpr auto bg_panel = ImVec4(0.09f, 0.09f, 0.10f, 1.00f);
   constexpr auto bg_frame = ImVec4(0.12f, 0.12f, 0.14f, 1.00f);
-  constexpr auto border_col = ImVec4(0.30f, 0.18f, 0.06f, 0.60f);
+  constexpr auto border_col = ImVec4(0.50f, 0.05f, 0.08f, 0.60f);
 
   constexpr auto text_main = ImVec4(0.93f, 0.93f, 0.93f, 1.00f);
   constexpr auto text_dim = ImVec4(0.55f, 0.55f, 0.55f, 1.00f);
@@ -77,8 +84,8 @@ void apply_cod_theme() {
   c[ImGuiCol_ChildBg] = ImVec4(0.f, 0.f, 0.f, 0.f);
 
   // Title bar
-  c[ImGuiCol_TitleBg] = ImVec4(0.10f, 0.08f, 0.06f, 1.00f);
-  c[ImGuiCol_TitleBgActive] = ImVec4(0.18f, 0.12f, 0.05f, 1.00f);
+  c[ImGuiCol_TitleBg] = ImVec4(0.08f, 0.05f, 0.06f, 1.00f);
+  c[ImGuiCol_TitleBgActive] = ImVec4(0.20f, 0.03f, 0.05f, 1.00f);
   c[ImGuiCol_TitleBgCollapsed] = ImVec4(0.06f, 0.06f, 0.06f, 0.80f);
 
   // Borders
@@ -91,53 +98,53 @@ void apply_cod_theme() {
 
   // Frames (input boxes, progress bar bg)
   c[ImGuiCol_FrameBg] = bg_frame;
-  c[ImGuiCol_FrameBgHovered] = ImVec4(0.16f, 0.14f, 0.12f, 1.00f);
-  c[ImGuiCol_FrameBgActive] = ImVec4(0.20f, 0.16f, 0.10f, 1.00f);
+  c[ImGuiCol_FrameBgHovered] = ImVec4(0.16f, 0.12f, 0.13f, 1.00f);
+  c[ImGuiCol_FrameBgActive] = ImVec4(0.22f, 0.10f, 0.12f, 1.00f);
 
   // Buttons
-  c[ImGuiCol_Button] = orange_lo;
-  c[ImGuiCol_ButtonHovered] = orange_mid;
-  c[ImGuiCol_ButtonActive] = orange_hi;
+  c[ImGuiCol_Button] = red_lo;
+  c[ImGuiCol_ButtonHovered] = red_mid;
+  c[ImGuiCol_ButtonActive] = red_hi;
 
   // Headers (collapsing, selectable)
-  c[ImGuiCol_Header] = orange_dim;
-  c[ImGuiCol_HeaderHovered] = orange_lo;
-  c[ImGuiCol_HeaderActive] = orange_mid;
+  c[ImGuiCol_Header] = red_dim;
+  c[ImGuiCol_HeaderHovered] = red_lo;
+  c[ImGuiCol_HeaderActive] = red_mid;
 
   // Scroll bar
   c[ImGuiCol_ScrollbarBg] = ImVec4(0.05f, 0.05f, 0.05f, 0.60f);
-  c[ImGuiCol_ScrollbarGrab] = orange_dim;
-  c[ImGuiCol_ScrollbarGrabHovered] = orange_lo;
-  c[ImGuiCol_ScrollbarGrabActive] = orange_mid;
+  c[ImGuiCol_ScrollbarGrab] = red_dim;
+  c[ImGuiCol_ScrollbarGrabHovered] = red_lo;
+  c[ImGuiCol_ScrollbarGrabActive] = red_mid;
 
   // Separator
-  c[ImGuiCol_Separator] = ImVec4(0.30f, 0.20f, 0.08f, 0.50f);
-  c[ImGuiCol_SeparatorHovered] = orange_lo;
-  c[ImGuiCol_SeparatorActive] = orange_mid;
+  c[ImGuiCol_Separator] = ImVec4(0.40f, 0.06f, 0.09f, 0.50f);
+  c[ImGuiCol_SeparatorHovered] = red_lo;
+  c[ImGuiCol_SeparatorActive] = red_mid;
 
   // Check / slider
-  c[ImGuiCol_CheckMark] = orange_hi;
-  c[ImGuiCol_SliderGrab] = orange_mid;
-  c[ImGuiCol_SliderGrabActive] = orange_hi;
+  c[ImGuiCol_CheckMark] = red_hi;
+  c[ImGuiCol_SliderGrab] = red_mid;
+  c[ImGuiCol_SliderGrabActive] = red_hi;
 
   // Progress bar fill uses PlotHistogram
-  c[ImGuiCol_PlotHistogram] = orange_hi;
-  c[ImGuiCol_PlotHistogramHovered] = ImVec4(1.00f, 0.55f, 0.10f, 1.00f);
+  c[ImGuiCol_PlotHistogram] = red_hi;
+  c[ImGuiCol_PlotHistogramHovered] = ImVec4(1.00f, 0.25f, 0.29f, 1.00f);
 
   // Resize grip
-  c[ImGuiCol_ResizeGrip] = orange_dim;
-  c[ImGuiCol_ResizeGripHovered] = orange_lo;
-  c[ImGuiCol_ResizeGripActive] = orange_mid;
+  c[ImGuiCol_ResizeGrip] = red_dim;
+  c[ImGuiCol_ResizeGripHovered] = red_lo;
+  c[ImGuiCol_ResizeGripActive] = red_mid;
 
   // Tabs (override default blue)
-  c[ImGuiCol_Tab] = ImVec4(0.14f, 0.11f, 0.08f, 1.00f);
-  c[ImGuiCol_TabHovered] = orange_mid;
-  c[ImGuiCol_TabSelected] = orange_lo;
-  c[ImGuiCol_TabDimmed] = ImVec4(0.10f, 0.08f, 0.06f, 1.00f);
-  c[ImGuiCol_TabDimmedSelected] = ImVec4(0.16f, 0.12f, 0.08f, 1.00f);
+  c[ImGuiCol_Tab] = ImVec4(0.14f, 0.08f, 0.09f, 1.00f);
+  c[ImGuiCol_TabHovered] = red_mid;
+  c[ImGuiCol_TabSelected] = red_lo;
+  c[ImGuiCol_TabDimmed] = ImVec4(0.08f, 0.05f, 0.06f, 1.00f);
+  c[ImGuiCol_TabDimmedSelected] = ImVec4(0.18f, 0.08f, 0.10f, 1.00f);
 
   // Nav / selection highlight
-  c[ImGuiCol_NavHighlight] = orange_hi;
+  c[ImGuiCol_NavHighlight] = red_hi;
   c[ImGuiCol_NavWindowingHighlight] = ImVec4(1.00f, 1.00f, 1.00f, 0.70f);
   c[ImGuiCol_NavWindowingDimBg] = ImVec4(0.80f, 0.80f, 0.80f, 0.20f);
 
@@ -145,81 +152,119 @@ void apply_cod_theme() {
   c[ImGuiCol_ModalWindowDimBg] = ImVec4(0.00f, 0.00f, 0.00f, 0.55f);
 
   // Plot lines
-  c[ImGuiCol_PlotLines] = orange_mid;
-  c[ImGuiCol_PlotLinesHovered] = orange_hi;
+  c[ImGuiCol_PlotLines] = red_mid;
+  c[ImGuiCol_PlotLinesHovered] = red_hi;
 
   // Drag/drop target
-  c[ImGuiCol_DragDropTarget] = orange_hi;
-  c[ImGuiCol_TextSelectedBg] = ImVec4(0.91f, 0.46f, 0.07f, 0.35f);
+  c[ImGuiCol_DragDropTarget] = red_hi;
+  c[ImGuiCol_TextSelectedBg] = ImVec4(0.96f, 0.08f, 0.13f, 0.35f);
+}
+
+void answer_confirmation(const confirm_state &question, const bool yes) {
+  confirm_.access([&](confirm_state &state) {
+    if (state.number == question.number)
+      state = {};
+  });
+  if (const auto &answer = yes ? question.on_yes : question.on_no)
+    answer();
+}
+
+// Missing on some systems, then the built-in one is used.
+ImFont *prompt_font{};
+
+// A and B, or Cross and Circle. The box can appear in the middle of a press,
+// so they only count after everything was let go for a moment.
+std::optional<bool> read_controller_answer(const uint32_t question) {
+  static uint32_t last_question{};
+  static std::chrono::steady_clock::time_point armed_at{};
+  static bool armed{};
+  const auto now = std::chrono::steady_clock::now();
+  const uint16_t buttons = gamepad::pressed_buttons();
+  if (std::exchange(last_question, question) != question) {
+    armed = false;
+    armed_at = now + 600ms;
+  }
+  if (!buttons)
+    armed = now >= armed_at;
+  else if (armed && buttons & (XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B))
+    return (buttons & XINPUT_GAMEPAD_B) == 0;
+  return std::nullopt;
 }
 
 void render_confirmation() {
   const auto cstate = confirm_.copy();
+  gamepad::hold(cstate.active);
   if (!cstate.active)
     return;
+  const bool controller = gamepad::is_connected();
+  if (controller) {
+    if (const auto answer = read_controller_answer(cstate.number)) {
+      answer_confirmation(cstate, *answer);
+      return;
+    }
+  }
 
   const auto &io = ImGui::GetIO();
   if (io.DisplaySize.x <= 0.f || io.DisplaySize.y <= 0.f)
     return;
 
+  // The game may run at anything from 720p to 4K.
+  const float scale = std::max(1.f, io.DisplaySize.y / 720.f);
   ImGui::SetNextWindowPos(
       ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.5f),
-      ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-  ImGui::SetNextWindowSize(ImVec2(560.f, 0.f), ImGuiCond_Always);
+      ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSize(ImVec2(480.f * scale, 0.f), ImGuiCond_Always);
 
   constexpr ImGuiWindowFlags flags =
       ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
+      ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoTitleBar |
       ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollbar |
       ImGuiWindowFlags_AlwaysAutoResize;
 
-  if (!ImGui::Begin(cstate.title.c_str(), nullptr, flags)) {
-    ImGui::End();
-    return;
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
+                      ImVec2(22.f * scale, 20.f * scale));
+  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
+                      ImVec2(10.f * scale, 8.f * scale));
+  ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.03f, 0.03f, 0.04f, 0.97f));
+  ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.90f, 0.04f, 0.08f, 0.70f));
+  if (ImGui::Begin("##confirmation", nullptr, flags)) {
+    ImGui::PushFont(prompt_font, 22.f * scale);
+    ImGui::TextWrapped("%s", cstate.title.c_str());
+    ImGui::PopFont();
+    ImGui::PushFont(prompt_font, 16.f * scale);
+    ImGui::Spacing();
+    ImGui::TextWrapped("%s", cstate.message.c_str());
+    ImGui::Dummy(ImVec2(0.f, 6.f * scale));
+
+    const ImVec2 button_size{
+        (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) *
+            0.5f,
+        34.f * scale};
+    const auto button = [&](const std::string &label, const char *hint,
+                            const ImVec4 &color, const ImVec4 &hovered) {
+      ImGui::PushStyleColor(ImGuiCol_Button, color);
+      ImGui::PushStyleColor(ImGuiCol_ButtonHovered, hovered);
+      ImGui::PushStyleColor(ImGuiCol_ButtonActive, color);
+      const bool pressed = ImGui::Button(
+          (label + (controller ? hint : "") + "##" + hint).c_str(),
+          button_size);
+      ImGui::PopStyleColor(3);
+      return pressed;
+    };
+    if (button(cstate.labels.yes, "  (A / Cross)",
+               ImVec4(0.80f, 0.03f, 0.07f, 1.f),
+               ImVec4(0.96f, 0.08f, 0.13f, 1.f)))
+      answer_confirmation(cstate, true);
+    ImGui::SameLine();
+    if (button(cstate.labels.no, "  (B / Circle)",
+               ImVec4(0.15f, 0.15f, 0.17f, 1.f),
+               ImVec4(0.25f, 0.25f, 0.28f, 1.f)))
+      answer_confirmation(cstate, false);
+    ImGui::PopFont();
   }
-
-  ImGui::TextWrapped("%s", cstate.message.c_str());
-  ImGui::Spacing();
-  ImGui::Spacing();
-  ImGui::Separator();
-  ImGui::Spacing();
-  ImGui::Spacing();
-
-  const float button_width =
-      (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) *
-      0.5f;
-  const float btn_h = 32.f;
-
-  // Yes — bright orange (action)
-  ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.85f, 0.43f, 0.06f, 1.f));
-  ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
-                        ImVec4(0.95f, 0.52f, 0.10f, 1.f));
-  ImGui::PushStyleColor(ImGuiCol_ButtonActive,
-                        ImVec4(0.70f, 0.35f, 0.04f, 1.f));
-  if (ImGui::Button("Yes", ImVec2(button_width, btn_h))) {
-    const auto cb = cstate.on_yes;
-    confirm_.access([](confirm_state &s) { s = {}; });
-    if (cb)
-      cb();
-  }
-  ImGui::PopStyleColor(3);
-
-  ImGui::SameLine();
-
-  // No — muted dark gray (dismiss)
-  ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.22f, 0.22f, 0.24f, 1.f));
-  ImGui::PushStyleColor(ImGuiCol_ButtonHovered,
-                        ImVec4(0.32f, 0.32f, 0.34f, 1.f));
-  ImGui::PushStyleColor(ImGuiCol_ButtonActive,
-                        ImVec4(0.16f, 0.16f, 0.18f, 1.f));
-  if (ImGui::Button("No", ImVec2(button_width, btn_h))) {
-    const auto no_cb = cstate.on_no;
-    confirm_.access([](confirm_state &s) { s = {}; });
-    if (no_cb)
-      no_cb();
-  }
-  ImGui::PopStyleColor(3);
-
   ImGui::End();
+  ImGui::PopStyleColor(2);
+  ImGui::PopStyleVar(2);
 }
 
 void render() {
@@ -368,6 +413,13 @@ HRESULT __stdcall present_stub(IDXGISwapChain *swap_chain, UINT sync_interval,
       ImGui::GetIO().ConfigFlags |= ImGuiConfigFlags_NoMouseCursorChange;
 
       apply_cod_theme();
+      // The built-in font first, which everything else uses.
+      ImGui::GetIO().Fonts->AddFontDefault();
+      char windows[MAX_PATH]{};
+      GetWindowsDirectoryA(windows, sizeof(windows));
+      const std::string font = std::string(windows) + "\\Fonts\\segoeui.ttf";
+      if (utils::io::file_exists(font))
+        prompt_font = ImGui::GetIO().Fonts->AddFontFromFileTTF(font.c_str());
 
       ImGui_ImplWin32_Init(desc.OutputWindow);
       ImGui_ImplDX11_Init(device, context);
@@ -468,15 +520,20 @@ void clear() {
 
 download_state get_state() { return state_.copy(); }
 
-void show_confirmation(const std::string &title, const std::string &message,
-                       std::function<void()> on_yes,
-                       std::function<void()> on_no) {
+uint32_t show_confirmation(const std::string &title, const std::string &message,
+                           std::function<void()> on_yes,
+                           std::function<void()> on_no,
+                           const confirmation_labels &labels) {
+  static std::atomic<uint32_t> last_number{};
+  const uint32_t number = ++last_number;
   std::function<void()> replaced{};
   confirm_.access([&](confirm_state &cstate) {
     if (cstate.active) {
       replaced = std::move(cstate.on_no);
     }
     cstate.active = true;
+    cstate.number = number;
+    cstate.labels = labels;
     cstate.title = title;
     cstate.message = message;
     cstate.on_yes = std::move(on_yes);
@@ -485,6 +542,17 @@ void show_confirmation(const std::string &title, const std::string &message,
   if (replaced) {
     replaced();
   }
+  return number;
+}
+
+bool close_confirmation(const uint32_t number) {
+  bool closed = false;
+  confirm_.access([&](confirm_state &state) {
+    closed = state.active && state.number == number;
+    if (closed)
+      state = {};
+  });
+  return closed;
 }
 
 bool confirmation_active() {

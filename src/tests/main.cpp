@@ -1,3 +1,4 @@
+#include <trapshack/download_offer.hpp>
 #include <trapshack/lobby_access.hpp>
 #include <trapshack/party_status.hpp>
 #include <trapshack/gamepad_map.hpp>
@@ -9,6 +10,7 @@
 #include <trapshack/release.hpp>
 #include <trapshack/settings_file.hpp>
 #include <trapshack/virtual_address.hpp>
+#include <trapshack/zombie_records.hpp>
 
 #include <cstdio>
 #include <cstring>
@@ -366,6 +368,110 @@ void settings_survive_trouble() {
   CHECK(load_setting(file, "name") == "new");
   fs::remove_all(folder);
 }
+constexpr uint64_t GIB = 1ull << 30;
+
+void download_settings_are_read() {
+  using enum download_choice::kind;
+  CHECK(parse_download_choice("ask") == download_choice{ask});
+  CHECK(parse_download_choice("off") == download_choice{off});
+  CHECK(parse_download_choice("any") == download_choice{automatic});
+  CHECK(parse_download_choice("5") == (download_choice{automatic, 5 * GIB}));
+  // Never download by itself because of a typo.
+  for (const char *bad : {"", "0", "-1", "5x", "ANY", "99999999999999999999"})
+    CHECK(parse_download_choice(bad) == download_choice{ask});
+}
+
+void downloads_respect_the_disk() {
+  using enum download_verdict;
+  const download_choice ask_first{};
+  const auto up_to_5 = parse_download_choice("5");
+  const auto any = parse_download_choice("any");
+  const std::vector<download_item> modest{{"Test", 2 * GIB}};
+  const std::vector<download_item> large{{"Test", 8 * GIB}};
+  CHECK(judge_download(ask_first, modest, 500 * GIB) == ask);
+  CHECK(judge_download(up_to_5, modest, 500 * GIB) == start);
+  CHECK(judge_download(up_to_5, large, 500 * GIB) == ask);
+  CHECK(judge_download(any, large, 500 * GIB) == start);
+  // It fits, but would nearly fill the drive.
+  CHECK(judge_download(any, large, 15 * GIB) == ask);
+  CHECK(judge_download(any, large, 8 * GIB) == no_space);
+  CHECK(judge_download(ask_first, large, 8 * GIB) == no_space);
+  // Both together count.
+  CHECK(judge_download(up_to_5, {{"A", 3 * GIB}, {"B", 3 * GIB}}, 500 * GIB) ==
+        ask);
+  // Without knowing the size or the space, somebody has to decide.
+  CHECK(judge_download(any, {{"Test", {}}}, 500 * GIB) == ask);
+  CHECK(judge_download(any, modest, {}) == ask);
+  CHECK(judge_download(any, {}, 500 * GIB) == ask);
+}
+
+void downloads_are_described() {
+  CHECK(describe_size(2 * GIB + GIB / 2) == "2.5 GB");
+  CHECK(describe_size(300ull << 20) == "300 MB");
+  CHECK(describe_size(1) == "1 MB");
+  CHECK(describe_download({{"Test", 2 * GIB}}, 80 * GIB) ==
+        "Test\n\nDownload: 2.0 GB\nFree space: 80.0 GB, 78.0 GB left "
+        "afterwards");
+  CHECK(describe_download({{"A", GIB}, {"B", {}}}, 80 * GIB) ==
+        "A and B\n\nDownload: more than 1.0 GB\nFree space: 80.0 GB");
+  CHECK(describe_download({{"Test", {}}}, {}) ==
+        "Test\n\nDownload: size unknown");
+  CHECK(describe_no_space({{"Test", 8 * GIB}}, 3 * GIB)
+            .starts_with("Test needs 8.5 GB, but only 3.0 GB is free. Free up "
+                         "5.5 GB first."));
+}
+
+void best_rounds_are_kept() {
+  record_book book;
+  zombie_match match{.started = 1000, .seconds = 60, .map = "zm_zod",
+                     .title = "", .round = 2, .players = {"Bo"}};
+  book.note(match);
+  match.round = 12;
+  match.seconds = 900;
+  book.note(match);
+  // The same match going on is not a second one.
+  CHECK(book.matches() == 1 && book.seconds() == 900);
+  CHECK(book.recent().size() == 1 && book.best_round("zm_zod") == 12);
+
+  // A worse match later is remembered, but not as the best.
+  book.note({.started = 5000, .seconds = 100, .map = "zm_zod", .title = "", .round = 5});
+  CHECK(book.best_round("zm_zod") == 12 && book.best()[0].started == 1000);
+  CHECK(book.recent()[0].round == 5 && book.matches() == 2);
+  // Cheats never set a record.
+  book.note({.started = 6000, .map = "zm_zod", .title = "", .round = 99, .cheats = true});
+  CHECK(book.best_round("zm_zod") == 12 && book.recent()[0].round == 99);
+
+  book.note({.started = 7000, .map = "zm_moon", .title = "", .round = 30});
+  CHECK(book.best().size() == 2 && book.best()[0].map == "zm_moon");
+  CHECK(book.best_round("zm_tomb") == 0);
+  book.note({.started = 8000, .map = "", .title = "", .round = 3});
+  book.note({.started = 8000, .map = "zm_zod", .title = "", .round = 0});
+  CHECK(book.matches() == 4);
+}
+
+void records_round_trip() {
+  record_book book;
+  for (int i = 1; i <= 80; ++i)
+    book.note({.started = i, .seconds = 10, .map = "zm_" + std::to_string(i),
+               .title = "Quote \" Zo\xC3\xAB", .round = 7,
+               .players = {"Ann", "Bo"}});
+  const auto again = record_book::parse(book.write());
+  CHECK(again && again->best() == book.best());
+  CHECK(again && again->recent() == book.recent());
+  CHECK(again && again->matches() == 80 && again->seconds() == 800);
+  // Old matches make room, but their records stay.
+  CHECK(book.recent().size() == 50 && book.best().size() == 80);
+
+  for (const char *bad : {"", "[]", "{}", "{\"version\":2}", "{\"version\":1"})
+    CHECK(!record_book::parse(bad));
+  const auto odd = record_book::parse(
+      "{\"version\":1,\"best\":[3,{},{\"map\":\"zm_a\",\"round\":-4},"
+      "{\"map\":\"zm_b\",\"round\":4,\"players\":[1,\"Bo\"]}],"
+      "\"recent\":{},\"matches\":\"x\"}");
+  CHECK(odd && odd->best().size() == 1 && odd->matches() == 0);
+  CHECK(odd && odd->best()[0].players == std::vector<std::string>{"Bo"});
+}
+
 const ready_content WANTED{"1.0.9",  "",         "",      "",
                            "zm_test", "12345678", "Test", "aaaa"};
 
@@ -619,6 +725,11 @@ int main(const int argc, char **argv) {
   ready_messages_round_trip();
   ready_messages_stay_clean();
   bad_ready_messages_are_refused();
+  download_settings_are_read();
+  downloads_respect_the_disk();
+  downloads_are_described();
+  best_rounds_are_kept();
+  records_round_trip();
   the_host_keeps_track();
   a_long_match_forgets_nobody();
   friends_on_their_way_are_listed();

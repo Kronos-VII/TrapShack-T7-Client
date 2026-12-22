@@ -16,6 +16,7 @@
 
 #include <steam/steam.hpp>
 
+#include <utils/properties.hpp>
 #include <utils/string.hpp>
 
 // In case of clangd compilation
@@ -34,6 +35,8 @@ using trapshack::ready_state;
 
 constexpr auto INTERVAL = 2s;
 constexpr int64_t SHEET_LIFETIME = 10'000;
+// Hosts often click through a few maps before they settle on one.
+constexpr int64_t SETTLE_TIME = 3000;
 constexpr int64_t FOLLOW_LIFETIME = 2 * 60 * 60 * 1000;
 
 int64_t now() {
@@ -179,8 +182,29 @@ struct guest_state {
   bool ready{};
   ready_state state{};
   uint32_t progress{};
+  // Of the Workshop content the host has picked now, and since when.
+  std::vector<std::string> wanted_ids;
+  int64_t wanted_since{};
+  // Offered since we joined, so nobody is asked the same thing twice.
+  std::vector<std::string> offered;
+  uint32_t offer{};
+  std::vector<std::string> offer_ids;
 };
 guest_state guest;
+
+void take_back_offer() {
+  const uint32_t number = std::exchange(guest.offer, 0);
+  // Nobody saw it, so it may come back.
+  if (number && workshop::withdraw_offer(number))
+    std::erase_if(guest.offered, [](const std::string &id) {
+      return std::ranges::contains(guest.offer_ids, id);
+    });
+}
+
+void forget_host() {
+  take_back_offer();
+  guest = {};
+}
 
 bool sheet_is_fresh() {
   return guest.sheet && now() - guest.received <= SHEET_LIFETIME;
@@ -231,6 +255,83 @@ void examine_own_copy() {
   }
 }
 
+trapshack::download_choice download_setting() {
+  return trapshack::parse_download_choice(
+      utils::properties::load("hostDownloads").value_or("ask"));
+}
+
+void offer_download(std::vector<workshop::offer_item> items,
+                    const std::string &reason,
+                    const trapshack::download_choice &choice) {
+  std::vector<std::string> ids;
+  for (const workshop::offer_item &item : items)
+    ids.push_back(item.id);
+  // An older join must not reconnect us once this is done.
+  workshop::set_pending_download_reconnect({});
+  guest.offer_ids = ids;
+  guest.offer = workshop::offer({
+      .reason = reason,
+      .items = std::move(items),
+      .choice = choice,
+      // The lobby shows the progress.
+      .show_overlay = false,
+      .still_wanted =
+          [ids] {
+            return in_their_lobby() &&
+                   std::ranges::all_of(ids, [](const std::string &id) {
+                     return std::ranges::contains(guest.wanted_ids, id);
+                   });
+          },
+  });
+}
+
+void track_wanted() {
+  const ready_content wanted = wanted_content();
+  std::vector<std::string> ids;
+  for (const std::string &id : {wanted.mod, wanted.map_id})
+    if (!id.empty() && utils::string::is_numeric(id))
+      ids.push_back(id);
+  if (guest.wanted_ids == ids)
+    return;
+  take_back_offer();
+  // Do not fetch what the host has already dropped again.
+  std::erase_if(guest.offered, [&](const std::string &id) {
+    return !std::ranges::contains(ids, id) && workshop::queue::remove(id);
+  });
+  guest.wanted_ids = std::move(ids);
+  guest.wanted_since = now();
+}
+
+// The host picked a map or mod we don't have at all.
+void offer_missing() {
+  track_wanted();
+  const ready_content wanted = wanted_content();
+  if (now() - guest.wanted_since < SETTLE_TIME ||
+      imgui_overlay::confirmation_active())
+    return;
+
+  std::vector<workshop::offer_item> items;
+  const auto add = [&](const std::string &id, const std::string &title,
+                       const game::ZoneType type) {
+    if (std::ranges::contains(guest.wanted_ids, id) && !is_queued(id) &&
+        !std::ranges::contains(guest.offered, id))
+      items.push_back({id, type, title});
+  };
+  if (!wanted.mod.empty() && !workshop::has_mod(wanted.mod))
+    add(wanted.mod, wanted.mod_title, game::ZoneType::MOD);
+  if (!wanted.map_id.empty() && !workshop::has_map(wanted.map))
+    add(wanted.map_id, wanted.map_title, game::ZoneType::USERMAP);
+  if (items.empty())
+    return;
+  const trapshack::download_choice choice = download_setting();
+  if (choice.mode == trapshack::download_choice::kind::off)
+    return;
+  for (const workshop::offer_item &item : items)
+    guest.offered.push_back(item.id);
+  offer_download(std::move(items), "The host picked something you don't have.",
+                 choice);
+}
+
 void answer() {
   if (!guest.host)
     return;
@@ -274,13 +375,17 @@ void receive_sheet(const game::net::netadr_t &sender,
 
 void update_guest() {
   if (hosting() || !game::com::Com_IsRunningUILevel()) {
-    guest = {};
+    forget_host();
     return;
   }
   // The host's sheets keep the answers going from here on.
-  if (sheet_is_fresh())
+  if (sheet_is_fresh()) {
+    if (in_their_lobby())
+      offer_missing();
     return;
+  }
   if (guest.sheet) {
+    take_back_offer();
     guest.sheet.reset();
     guest.ready = false;
   }
@@ -288,7 +393,7 @@ void update_guest() {
     return;
   if (now() > guest.follow_until || !guest.host ||
       !nat::is_joined_host(*guest.host)) {
-    guest = {};
+    forget_host();
     return;
   }
   answer();
@@ -297,9 +402,9 @@ void update_guest() {
 // Building the lobby's buttons again drops the selected one, so only do it when
 // a guest gets a different button, not when it just changes its label.
 void refresh_buttons() {
-  static std::pair<bool, bool> last;
+  static std::array<bool, 3> last{};
   const view current = get();
-  const std::pair shown{current.can_ready, current.can_fix};
+  const std::array shown{current.can_ready, current.can_fix, current.can_stop};
   if (std::exchange(last, shown) != shown)
     nat::refresh_lobby_buttons();
 }
@@ -345,9 +450,10 @@ void follow(const game::net::netadr_t &host,
             const nat::lobby_content &content) {
   if (!steam_transport::steam_id_of(host))
     return;
-  guest = {.host = host,
-           .followed = content,
-           .follow_until = now() + FOLLOW_LIFETIME};
+  forget_host();
+  guest.host = host;
+  guest.followed = content;
+  guest.follow_until = now() + FOLLOW_LIFETIME;
 }
 
 view get() {
@@ -376,6 +482,7 @@ view get() {
   // Checking only takes a moment, so the button stays.
   result.can_ready = guest.state == ready_state::fine ||
                      guest.state == ready_state::checking;
+  result.can_stop = guest.state == ready_state::downloading;
   const ready_content &wanted = result.sheet.content;
   const bool needs_mod = guest.state == ready_state::missing_mod ||
                          guest.state == ready_state::other_mod;
@@ -401,14 +508,40 @@ void fix() {
   const ready_content &wanted = current.sheet.content;
   const bool mod = current.own.state == ready_state::missing_mod ||
                    current.own.state == ready_state::other_mod;
-  const std::string &id = mod ? wanted.mod : wanted.map_id;
-  const std::string &title = mod ? wanted.mod_title : wanted.map_title;
-  if (workshop::queue::add(id, mod ? game::ZoneType::MOD
-                                   : game::ZoneType::USERMAP,
-                           title, 0, false))
-    toast::info("Workshop", "Downloading " + (title.empty() ? id : title));
-  answer();
-  refresh_buttons();
+  const std::string id = mod ? wanted.mod : wanted.map_id;
+  track_wanted();
+  take_back_offer();
+  if (!std::ranges::contains(guest.offered, id))
+    guest.offered.push_back(id);
+  // They asked for it, so "off" does not count here.
+  trapshack::download_choice choice = download_setting();
+  if (choice.mode == trapshack::download_choice::kind::off)
+    choice = {};
+  const bool update = current.own.state == ready_state::other_mod ||
+                      current.own.state == ready_state::other_map;
+  offer_download({{id, mod ? game::ZoneType::MOD : game::ZoneType::USERMAP,
+                   mod ? wanted.mod_title : wanted.map_title}},
+                 update ? "Your files are different from the host's. This gets "
+                          "the latest version."
+                        : "You need this to play with the host.",
+                 choice);
+}
+
+void stop_download() {
+  if (!get().can_stop)
+    return;
+  const ready_content wanted = wanted_content();
+  for (const std::string &id : {wanted.mod, wanted.map_id}) {
+    if (id.empty())
+      continue;
+    // Not offered again by itself, only with the button.
+    if (!std::ranges::contains(guest.offered, id))
+      guest.offered.push_back(id);
+    if (workshop::queue::current_id() == id)
+      workshop::cancel_download();
+    else
+      workshop::queue::remove(id);
+  }
 }
 
 struct component final : client_component {

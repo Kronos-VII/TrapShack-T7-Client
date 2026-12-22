@@ -1,6 +1,7 @@
 #include <std_include.hpp>
 
 #include <trapshack/party_status.hpp>
+#include <trapshack/settings_file.hpp>
 #include <trapshack/steam_session.hpp>
 #include <utils/cryptography.hpp>
 #include <utils/compression.hpp>
@@ -1673,6 +1674,15 @@ bool run() {
         });
 
     window.get_html_frame()->register_callback(
+        "zombieRecords",
+        [](const std::vector<html_argument> & /*params*/) -> CComVariant {
+          return page_text(
+              trapshack::load_setting("trapshack_players/zombies_records.json",
+                                      "records")
+                  .value_or(""));
+        });
+
+    window.get_html_frame()->register_callback(
         "getVersion",
         [](const std::vector<html_argument> & /*params*/) -> CComVariant {
           return CComVariant(SHORTVERSION);
@@ -2344,6 +2354,9 @@ bool run() {
           // Older versions kept it in config.cfg, which the game rewrites.
           w.Key("netpassword");
           w.String(utils::properties::load("netPassword").value_or("").c_str());
+          w.Key("hostDownloads");
+          w.String(
+              utils::properties::load("hostDownloads").value_or("ask").c_str());
 
           w.Key("reduceStutter");
           w.Bool(std::filesystem::exists(dll_bak));
@@ -2453,6 +2466,11 @@ bool run() {
                                       std::string(sb.GetString(), sb.GetSize()))
                     ? "ok"
                     : "write_error");
+          }
+
+          if (key == "hostDownloads") {
+            utils::properties::store(key, value);
+            return CComVariant("ok");
           }
 
           if (key == "netpassword") {

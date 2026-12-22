@@ -479,6 +479,7 @@ select:focus-visible {
 #friendsPage .page-art { background-image: url("img/header-friends.webp"); }
 #workshopPage .page-art { background-image: url("img/header-workshop.webp"); }
 #libraryPage .page-art { background-image: url("img/header-library.webp"); }
+#recordsPage .page-art { background-image: url("img/mode-zombies.webp"); }
 #settingsPage .page-art { background-image: url("img/header-settings.webp"); }
 .page-head {
   flex: none;
@@ -1260,78 +1261,72 @@ select option {
 }
 .home-side {
   display: grid;
-  grid-template-rows: 22.9rem 22.1rem;
-  gap: 1.2rem;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 46.2rem;
 }
 .home-side .panel {
-  padding: 1.2rem 1.6rem 0 2rem;
+  display: flex;
+  flex-direction: column;
+  padding: 1.6rem 1.6rem 0 2rem;
   background: linear-gradient(180deg, rgba(16, 17, 20, 0.97), rgba(7, 8, 10, 0.97) 5rem);
-}
-.home-side .quick {
-  padding-top: 0.9rem;
 }
 .home-side .section-title {
   gap: 1.1rem;
   height: 2.4rem;
-  margin: 0 0 1rem 0.4rem;
+  margin: 0 0 1.4rem 0.4rem;
 }
-.info-row,
 .quick-row {
+  flex: 1;
   display: flex;
   align-items: center;
-  border-top: 1px solid var(--line-soft);
-  margin-left: 0;
-}
-.info-row {
-  height: 4.5rem;
-  padding-left: 1.2rem;
-  gap: 2.7rem;
-  background: none;
-}
-.info-row .i {
-  width: 3rem;
-  height: 3rem;
-  color: #d8d8dc;
-  stroke-width: 1.55;
-}
-.info-row:nth-of-type(3) .i {
-  padding: 0.1rem;
-}
-.info-row strong {
-  display: block;
-  font-size: 1.52rem;
-  line-height: 1.7rem;
-  font-weight: 500;
-}
-.info-row div span {
-  display: block;
-  font-size: 1.36rem;
-  line-height: 1.6rem;
-  color: #c3c3c8;
-}
-.quick-row {
+  gap: 1.8rem;
   width: 100%;
-  height: 3.85rem;
-  gap: 2.2rem;
+  min-height: 0;
   padding: 0 0 0 0.5rem;
-  font-size: 1.58rem;
+  border-top: 1px solid var(--line-soft);
   text-align: left;
 }
-.quick-row span {
+.quick-row div {
   flex: 1;
+  min-width: 0;
+}
+.quick-row strong,
+.quick-row div span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.quick-row strong {
+  font-size: 1.65rem;
+  line-height: 2.1rem;
+  font-weight: 500;
+}
+.quick-row div span {
+  font-size: 1.4rem;
+  line-height: 1.8rem;
+  color: #c3c3c8;
+}
+.quick-row .settings-input {
+  width: 12rem;
+}
+/* The home page is always in view, so the password only shows on a click. */
+#homeNetPassword:not(:focus):not(:placeholder-shown) {
+  -webkit-text-security: disc;
 }
 .quick-row > .i:first-child {
-  width: 2.5rem;
-  height: 2.5rem;
+  flex: none;
+  width: 2.8rem;
+  height: 2.8rem;
   color: #dcdce0;
-  stroke-width: 1.75;
+  stroke-width: 1.6;
 }
 .quick-row > .i:last-child {
   width: 2.2rem;
   height: 2.2rem;
   margin-right: -0.3rem;
 }
-button.quick-row:hover > span {
+button.quick-row:hover strong {
   color: #ff6a71;
 }
 .quick-row .settings-toggle {
@@ -1732,7 +1727,6 @@ button.quick-row:hover > span {
 }
 
 /* Small supporting text uses the narrower cut. */
-.info-row div span,
 .mode > span,
 .ready div span,
 .panel-head p,
@@ -2480,6 +2474,110 @@ button.quick-row:hover > span {
   height: 1.8rem;
 }
 
+/* Records */
+.records-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: 2.2rem;
+  min-height: 0;
+  margin-top: 2.4rem;
+}
+.records-grid .panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.records-grid .panel-head {
+  height: 7rem;
+  padding: 0 2.2rem;
+  gap: 1.6rem;
+  border-bottom: 1px solid var(--line-soft);
+}
+.records-grid .panel-head .i {
+  color: var(--red);
+}
+.record-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.record-row {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  height: 6.8rem;
+  padding: 0 2.2rem;
+}
+.record-row + .record-row {
+  border-top: 1px solid var(--line-soft);
+}
+.record-text {
+  flex: 1;
+  min-width: 0;
+}
+.record-text strong,
+.record-text span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.record-text strong {
+  font-size: 1.8rem;
+  line-height: 2.4rem;
+  font-weight: 600;
+}
+.record-text span,
+.record-detail,
+.record-round span {
+  font-family: var(--small);
+  font-size: 1.5rem;
+  line-height: 2rem;
+  color: var(--text-2);
+}
+.record-detail {
+  flex: none;
+}
+.record-round {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 0.8rem;
+  width: 10.4rem;
+}
+.record-round strong {
+  min-width: 3.4rem;
+  font-size: 2.8rem;
+  line-height: 3.2rem;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--red-bright);
+}
+.record-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.4rem;
+  height: 100%;
+  min-height: 20rem;
+  padding: 2rem;
+  font-size: 1.7rem;
+  color: var(--text-2);
+  text-align: center;
+}
+.record-empty .i {
+  width: 5.2rem;
+  height: 5.2rem;
+  color: #a51a22;
+  stroke-width: 1.2;
+}
+
 /* Library */
 #libraryPage .page-head {
   height: 20.5rem;
@@ -2881,6 +2979,11 @@ button.quick-row:hover > span {
   font-size: 1.43rem;
   line-height: 1.8rem;
   color: #c3c3c9;
+}
+.settings-value {
+  flex: none;
+  font-size: 1.6rem;
+  color: #d8d8dc;
 }
 .settings-input,
 .settings-select {
@@ -3710,6 +3813,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   flex: none;
   height: 48.8rem;
 }
+.is-short .records-grid {
+  flex: 1 0 44rem;
+}
 .is-short .page-scroll {
   flex: none;
   overflow: visible;
@@ -3775,6 +3881,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 }
 .is-small .titlebar::before {
   margin-left: 8.4rem;
+}
+.is-small .record-detail {
+  display: none;
 }
 .is-small .settings-columns {
   grid-template-columns: minmax(0, 1fr);

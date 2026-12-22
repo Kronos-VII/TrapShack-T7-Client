@@ -41,6 +41,19 @@ The lobby shows it as soon as a friend joins. For each friend it says:
 The host can always start. If somebody is not ready, the button first changes to
 **Start anyway**.
 
+## Downloads from the lobby
+
+When the host picks a Workshop map or mod you don't have, TrapShack shows its
+size and your free space, and asks before it downloads anything. **Not now**
+keeps it from asking again in this lobby. **Get missing files** brings the
+question back, and **Stop download** ends a download.
+
+- To let downloads start by themselves, open **Settings**, **Workshop
+  Downloads** and pick the largest size. TrapShack still asks when less than
+  10 GB would be left on the drive.
+- A download that does not fit never starts. TrapShack says how much space to
+  free up. The **Library** page removes maps and mods you no longer play.
+
 ## If it does not work
 
 - **The invite does nothing:** open TrapShack before accepting it. Steam lists it

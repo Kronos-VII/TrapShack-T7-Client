@@ -2,6 +2,8 @@
 
 #include <loader/component_loader.hpp>
 
+#include "gamepad.hpp"
+
 #include <trapshack/gamepad_map.hpp>
 #include <utils/hook.hpp>
 #include <utils/nt.hpp>
@@ -10,6 +12,7 @@
 
 #include <Xinput.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <mutex>
@@ -42,6 +45,17 @@ std::mutex mutex;
 std::array<slot, SLOTS> slots{};
 // Until SDL works, the game keeps using XInput itself.
 std::atomic<bool> ready{false};
+std::atomic<bool> held{false};
+std::atomic<bool> releasing{false};
+
+// Needs the lock.
+uint16_t buttons_down() {
+  uint16_t result = 0;
+  for (const slot &entry : slots)
+    if (entry.pad)
+      result |= entry.state.wButtons;
+  return result;
+}
 
 trapshack::pad_reading read(SDL_Gamepad *pad) {
   const auto pressed = [pad](const SDL_GamepadButton button) {
@@ -183,6 +197,10 @@ DWORD WINAPI get_state_stub(const DWORD index, XINPUT_STATE *state) {
     return ERROR_DEVICE_NOT_CONNECTED;
   state->dwPacketNumber = entry.packet;
   state->Gamepad = entry.state;
+  if (releasing && !buttons_down())
+    releasing = false;
+  if (held || releasing)
+    state->Gamepad = {};
   return ERROR_SUCCESS;
 }
 
@@ -214,6 +232,22 @@ template <typename T> bool redirect(const char *name, T stub, T &original) {
   return true;
 }
 } // namespace
+
+void hold(const bool enabled) {
+  if (held.exchange(enabled) && !enabled)
+    releasing = true;
+}
+
+uint16_t pressed_buttons() {
+  std::scoped_lock lock(mutex);
+  return buttons_down();
+}
+
+bool is_connected() {
+  std::scoped_lock lock(mutex);
+  return std::ranges::any_of(slots,
+                             [](const slot &entry) { return entry.pad; });
+}
 
 struct component final : client_component {
   DEFINE_COMPONENT_NAME("gamepad");

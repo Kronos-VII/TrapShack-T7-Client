@@ -188,6 +188,7 @@ luaReturnCount_e getreadycheck(lua_State *luaVM) {
     result.set("ready", view.own.ready);
     result.set("can_ready", view.can_ready);
     result.set("can_fix", view.can_fix);
+    result.set("can_stop", view.can_stop);
     table rows{};
     int index = 1;
     for (const trapshack::ready_row &row : view.sheet.rows) {
@@ -214,6 +215,10 @@ luaReturnCount_e toggleready(lua_State *luaVM) {
 
 luaReturnCount_e fixready(lua_State *luaVM) {
   return call(luaVM, [] { ready_check::fix(); });
+}
+
+luaReturnCount_e stopreadydownload(lua_State *luaVM) {
+  return call(luaVM, [] { ready_check::stop_download(); });
 }
 
 luaReturnCount_e getsocialplayer(lua_State *luaVM) {
@@ -658,6 +663,8 @@ public:
         lua_state::luaL_LoggedReg<"game", "getreadycheck", getreadycheck>(),
         lua_state::luaL_LoggedReg<"game", "toggleready", toggleready>(),
         lua_state::luaL_LoggedReg<"game", "fixready", fixready>(),
+        lua_state::luaL_LoggedReg<"game", "stopreadydownload",
+                                  stopreadydownload>(),
         lua_state::luaL_LoggedReg<"game", "getsocialplayer", getsocialplayer>(),
         lua_state::luaL_LoggedReg<"game", "issocialfriend", issocialfriend>(),
         lua_state::luaL_LoggedReg<"game", "connectsocialfriend",

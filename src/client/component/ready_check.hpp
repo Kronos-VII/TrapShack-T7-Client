@@ -23,9 +23,11 @@ struct view {
   trapshack::ready_row own;
   bool can_ready{};
   bool can_fix{};
+  bool can_stop{};
 };
 view get();
 void toggle_ready();
-// Downloads what we are missing.
+// Offers to download what we are missing.
 void fix();
+void stop_download();
 } // namespace ready_check

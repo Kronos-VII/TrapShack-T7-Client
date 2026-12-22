@@ -1336,6 +1336,98 @@
     setInterval(offerUpdate, 2000);
   }
 
+  /* ── Zombies records ── */
+  function playTime(seconds) {
+    var minutes = Math.round(seconds / 60);
+    if (minutes < 60) return minutes + " min";
+    var rest = minutes % 60;
+    return Math.floor(minutes / 60) + " h" + (rest ? " " + rest + " min" : "");
+  }
+  function matchDay(started) {
+    var day = new Date(started * 1000);
+    var today = new Date();
+    var yesterday = new Date();
+    yesterday.setDate(today.getDate() - 1);
+    if (day.toDateString() === today.toDateString()) return "Today";
+    if (day.toDateString() === yesterday.toDateString()) return "Yesterday";
+    return day.toLocaleDateString(undefined, {
+      day: "numeric",
+      month: "short",
+      year: day.getFullYear() === today.getFullYear() ? undefined : "numeric",
+    });
+  }
+  function company(players) {
+    if (!players.length) return "Solo";
+    if (players.length === 1) return "With " + players[0];
+    return (
+      "With " +
+      players.slice(0, -1).join(", ") +
+      " and " +
+      players[players.length - 1]
+    );
+  }
+  function recordRow(match, detail) {
+    var row = el("div", "record-row");
+    var text = el("div", "record-text");
+    var name = match.title || mapName(match.map);
+    text.append(el("strong", "", name), el("span", "", company(match.players)));
+    text.firstChild.title = name;
+    text.lastChild.title = match.players.join(", ");
+    var round = el("div", "record-round");
+    round.append(el("span", "", "Round"), el("strong", "", String(match.round)));
+    row.append(text, el("span", "record-detail", detail), round);
+    return row;
+  }
+  function fillRecords(list, rows, message) {
+    list.replaceChildren.apply(list, rows);
+    if (rows.length) return;
+    var empty = el("div", "record-empty");
+    empty.innerHTML = T7.icon("trophy");
+    empty.append(el("span", "", message));
+    list.append(empty);
+  }
+  var shownRecords = null;
+  function showRecords() {
+    var text = ask("zombieRecords") || "";
+    var today = new Date().toDateString();
+    if (shownRecords === today + text) return;
+    shownRecords = today + text;
+    var records = readJson(text);
+    var best = records.best || [];
+    var recent = records.recent || [];
+    $("recordBest").textContent = best.length ? best[0].round : "–";
+    $("recordMatches").textContent = records.matches || 0;
+    $("recordMaps").textContent = best.length;
+    $("recordTime").textContent = playTime(records.seconds || 0);
+    fillRecords(
+      $("recordBestList"),
+      best.map(function (match) {
+        return recordRow(match, matchDay(match.started));
+      }),
+      "Reach round 2 in Zombies to set your first record."
+    );
+    fillRecords(
+      $("recordRecentList"),
+      recent.map(function (match) {
+        return recordRow(
+          match,
+          matchDay(match.started) +
+            ", " +
+            playTime(match.seconds) +
+            (match.cheats ? ", cheats on" : "")
+        );
+      }),
+      "Your matches show up here."
+    );
+  }
+  document.addEventListener("t7-page", function (e) {
+    if (e.detail === "records") showRecords();
+  });
+  // A match may be going on right now.
+  setInterval(function () {
+    if (page === "records" && !document.hidden) showRecords();
+  }, 5000);
+
   /* ── Start ── */
   selectMode(defaultMode.value || recall("trapshack_mode") || "zm");
   showQuality();

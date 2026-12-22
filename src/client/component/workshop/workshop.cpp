@@ -1215,21 +1215,11 @@ workshop_info get_steam_workshop_info(const std::string_view &workshop_id) {
 
 void offer_download(game::ZoneType zoneType, const std::string_view &name,
                     const std::string_view &workshop_id) {
-  const workshop_info info = get_steam_workshop_info(workshop_id);
-  std::string message =
-      std::format("{}  '{}' was not found.\n", game::toString(zoneType), name);
-  if (name != workshop_id)
-    message += std::format("Workshop ID: {}\n", workshop_id);
-  if (!info.title.empty())
-    message += "Title: " + info.title + "\n";
-  if (info.file_size > 0)
-    message += "Size: " + human_readable_size(info.file_size) + "\n";
-  message += "\nDo you want to download it from the Steam Workshop?";
-  imgui_overlay::show_confirmation(
-      std::format("Download {}?", game::toString(zoneType)), message,
-      [id = std::string(workshop_id), zoneType] {
-        start_download(id, zoneType);
-      });
+  offer({.reason = std::format("You don't have this {} yet.",
+                               zoneType == game::ZoneType::MOD ? "mod" : "map"),
+         .items = {{std::string(workshop_id), zoneType, std::string(name)}},
+         .choice = {},
+         .still_wanted = {}});
 }
 
 bool valid_workshop_name(const std::string_view &name) {
