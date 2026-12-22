@@ -5,6 +5,7 @@
 #include <trapshack/packet_queue.hpp>
 #include <trapshack/page_data.hpp>
 #include <trapshack/pending_join.hpp>
+#include <trapshack/ready_check.hpp>
 #include <trapshack/release.hpp>
 #include <trapshack/settings_file.hpp>
 #include <trapshack/virtual_address.hpp>
@@ -365,6 +366,227 @@ void settings_survive_trouble() {
   CHECK(load_setting(file, "name") == "new");
   fs::remove_all(folder);
 }
+const ready_content WANTED{"1.0.9",  "",         "",      "",
+                           "zm_test", "12345678", "Test", "aaaa"};
+
+void copies_are_judged() {
+  using enum trapshack::ready_state;
+  const ready_copy same{"1.0.9", false, "", true, "aaaa", false};
+  CHECK(judge_copy(WANTED, same) == fine);
+  auto own = same;
+  own.version = "1.0.8";
+  CHECK(judge_copy(WANTED, own) == other_version);
+  own = same;
+  own.map_hash = "bbbb";
+  CHECK(judge_copy(WANTED, own) == other_map);
+  // Could not be read on one side, which says nothing about the copy.
+  own.map_hash = "";
+  CHECK(judge_copy(WANTED, own) == fine);
+  own.has_map = false;
+  CHECK(judge_copy(WANTED, own) == missing_map);
+  own.downloading = true;
+  CHECK(judge_copy(WANTED, own) == downloading);
+  // Downloading something else changes nothing for this match.
+  own = same;
+  own.downloading = true;
+  CHECK(judge_copy(WANTED, own) == fine);
+
+  auto stock = WANTED;
+  stock.map_id = "";
+  own = same;
+  own.has_map = false;
+  CHECK(judge_copy(stock, own) == missing_dlc);
+
+  auto modded = WANTED;
+  modded.mod = "87654321";
+  modded.mod_hash = "cccc";
+  CHECK(judge_copy(modded, same) == missing_mod);
+  own = same;
+  own.has_mod = true;
+  own.mod_hash = "dddd";
+  CHECK(judge_copy(modded, own) == other_mod);
+}
+
+void ready_rows_are_described() {
+  ready_row row{1, "Ann", ready_state::fine};
+  CHECK(describe_ready(row) == "Not ready");
+  row.ready = true;
+  CHECK(describe_ready(row) == "Ready");
+  row = {1, "Ann", ready_state::downloading, 43, false, true};
+  CHECK(describe_ready(row) == "Downloading 43%");
+  for (int i = 0; i <= static_cast<int>(ready_state::last); ++i)
+    CHECK(!describe_ready({1, "", static_cast<ready_state>(i)}).empty());
+
+  CHECK(list_unready({}).empty());
+  std::vector<ready_row> rows{{1, "Ann", ready_state::fine, 0, true}};
+  CHECK(list_unready(rows).empty());
+  rows.push_back({2, "Bo", ready_state::fine});
+  CHECK(list_unready(rows) == "Bo");
+  rows.push_back({3, "", ready_state::silent});
+  CHECK(list_unready(rows) == "Bo and a friend");
+  rows.push_back({4, "Di", ready_state::fine});
+  rows.push_back({5, "Ed", ready_state::fine});
+  CHECK(list_unready(rows) == "Bo, a friend and 2 more");
+}
+
+void ready_messages_round_trip() {
+  const ready_answer sent{5, 7, ready_state::downloading, 43, false, "1.0.9"};
+  const auto got = parse_ready_answer(make_ready_answer(sent));
+  CHECK(got && got->player == 5 && got->round == 7 && got->state == ready_state::downloading);
+  CHECK(got && got->progress == 43 && !got->ready && got->version == "1.0.9");
+
+  ready_sheet sheet{3, WANTED, {}};
+  auto back = parse_ready_sheet(make_ready_sheet(sheet));
+  CHECK(back && back->round == 3 && back->content == WANTED);
+  CHECK(back && back->rows.empty());
+  sheet.rows = {{1, "Ann", ready_state::fine, 0, true, false},
+                {2, "", ready_state::missing_map, 0, false, true}};
+  back = parse_ready_sheet(make_ready_sheet(sheet));
+  CHECK(back && back->rows == sheet.rows);
+}
+
+void ready_messages_stay_clean() {
+  // A name can't break the message or colour the menu.
+  ready_sheet sheet{1, WANTED, {{1, "^1a|b;c\n", ready_state::fine, 0, true}}};
+  auto back = parse_ready_sheet(make_ready_sheet(sheet));
+  CHECK(back && back->rows.size() == 1 && back->rows[0].name == "1abc");
+  // Cut in front of a letter, not in the middle of it.
+  sheet.rows[0].name = std::string(23, 'x') + "\xC3\xA9";
+  back = parse_ready_sheet(make_ready_sheet(sheet));
+  CHECK(back && back->rows[0].name == std::string(23, 'x'));
+
+  sheet.content.map_title = std::string(500, 'm');
+  sheet.content.mod_title = std::string(500, 'm');
+  sheet.rows.clear();
+  for (uint64_t id = 1; id <= 30; ++id)
+    sheet.rows.push_back({76561197960265728ULL + id, std::string(80, 'n'),
+                          ready_state::downloading, 100, false, true});
+  const std::string full = make_ready_sheet(sheet);
+  CHECK(full.size() <= 1300);
+  CHECK(parse_ready_sheet(full));
+}
+
+void bad_ready_messages_are_refused() {
+  for (const char *text :
+       {"", "1", "1|5|1|1|0|0", "2|5|1|1|0|0|1.0", "1|5|x|1|0|0|1.0",
+        "1|0|1|1|0|0|1.0", "1|5|1|99|0|0|1.0", "1|5|1|1|101|0|1.0",
+        "1|5|1|1|0|2|1.0", "1|5|1|1|0|0|1.0|9", "1|5|1|1|0|0|^1"})
+    CHECK(!parse_ready_answer(text));
+  const std::string good = make_ready_sheet({1, WANTED, {}});
+  CHECK(parse_ready_sheet(good));
+  CHECK(!parse_ready_sheet(""));
+  CHECK(!parse_ready_sheet("9" + good.substr(1)));
+  CHECK(!parse_ready_sheet(good + ";"));
+  CHECK(!parse_ready_sheet(good + ";1|Ann|1|0|1"));
+  CHECK(!parse_ready_sheet(good + ";x|Ann|1|0|1|0"));
+  CHECK(!parse_ready_sheet(good + ";1|Ann|99|0|1|0"));
+  auto bad = WANTED;
+  bad.map = "../zm";
+  CHECK(!parse_ready_sheet(make_ready_sheet({1, bad, {}})));
+  bad = WANTED;
+  bad.map_id = "12a";
+  CHECK(!parse_ready_sheet(make_ready_sheet({1, bad, {}})));
+}
+
+void the_host_keeps_track() {
+  using enum trapshack::ready_state;
+  ready_desk desk;
+  CHECK(desk.set_content(WANTED));
+  CHECK(!desk.set_content(WANTED));
+  // Steam friends 101 and 102 are players 1 and 2 in the game's lobby.
+  desk.set_members({{1, "^1A|nn"}}, 800);
+  CHECK(desk.sheet(800).rows[0].name == "1Ann");
+  desk.set_members({}, 850);
+  desk.expect(101, "Ann", 900);
+  desk.expect(102, "Bo", 900);
+  desk.set_members({{1, "Ann"}, {2, "Bo"}}, 1000);
+  auto sheet = desk.sheet(1000);
+  CHECK(sheet.rows.size() == 2);
+  CHECK(sheet.rows[0].state == checking);
+  CHECK(desk.audience(1000).size() == 2);
+  const auto answer = [&](const uint32_t round, const ready_state state,
+                          const int64_t now, const char *version = "1.0.9") {
+    desk.receive(101, {1, round, state, 0, true, version}, now);
+    return desk.sheet(now).rows[0];
+  };
+  answer(sheet.round, fine, 2000);
+  desk.set_members({{1, "Ann"}, {2, "Bo"}}, 12000);
+  auto row = answer(sheet.round, fine, 12000);
+  CHECK(row.ready && row.state == fine);
+  // An older TrapShack never answers.
+  row = desk.sheet(12000).rows[1];
+  CHECK(row.state == silent && !row.ready);
+  // Somebody with a problem is never ready, whatever they say.
+  CHECK(!answer(sheet.round, missing_map, 12100).ready);
+  row = answer(sheet.round, fine, 12200, "1.0.8");
+  CHECK(row.state == other_version && !row.ready);
+
+  // Another map clears every Ready, also one that is still on its way.
+  answer(sheet.round, fine, 12300);
+  auto other = WANTED;
+  other.map = "zm_other";
+  CHECK(desk.set_content(other));
+  row = answer(sheet.round, fine, 12400);
+  CHECK(!row.ready && row.state == checking);
+  const uint32_t round = desk.sheet(12400).round;
+  CHECK(round != sheet.round);
+  CHECK(answer(round, fine, 12500).ready);
+  // Gone quiet after answering before.
+  row = desk.sheet(40000).rows[0];
+  CHECK(!row.ready && row.state == checking);
+
+  // Leaving takes them off the list at once.
+  answer(round, fine, 40500);
+  desk.set_members({}, 41000);
+  CHECK(desk.sheet(41000).rows.empty());
+  // Still asked, since they may come back.
+  CHECK(desk.audience(41000).size() == 2);
+  desk.set_members({}, 900000);
+  CHECK(desk.audience(900000).empty());
+}
+
+void a_long_match_forgets_nobody() {
+  ready_desk desk;
+  desk.set_content(WANTED);
+  desk.expect(101, "Ann", 0);
+  desk.set_members({{1, "Ann"}}, 1000);
+  desk.receive(101, {1, 1, ready_state::fine, 0, true, "1.0.9"}, 2000);
+  // Nobody answers during a match. The lobby may be empty for a moment after.
+  constexpr int64_t AFTER = 60 * 60 * 1000;
+  desk.set_members({}, AFTER);
+  CHECK(desk.audience(AFTER).empty());
+  desk.set_members({{1, "Ann"}}, AFTER + 1000);
+  CHECK(desk.audience(AFTER + 1000).size() == 1);
+  CHECK(!desk.sheet(AFTER + 1000).rows[0].ready);
+  desk.receive(101, {1, 1, ready_state::fine, 0, true, "1.0.9"}, AFTER + 2000);
+  CHECK(desk.sheet(AFTER + 2000).rows[0].ready);
+}
+
+void friends_on_their_way_are_listed() {
+  ready_desk desk;
+  desk.set_content(WANTED);
+  // Nobody we did not let in gets on the list.
+  desk.receive(109, {9, 1, ready_state::fine, 0, true, "1.0.9"}, 100);
+  CHECK(desk.sheet(100).rows.empty() && desk.audience(100).empty());
+
+  desk.expect(101, "Ann", 1000);
+  CHECK(desk.sheet(1000).rows.empty());
+  // They have not seen the sheet yet, so their round is not ours.
+  desk.receive(101, {1, 0, ready_state::downloading, 43, false, "1.0.9"},
+               1100);
+  auto sheet = desk.sheet(1200);
+  CHECK(sheet.rows.size() == 1 && sheet.rows[0].arriving);
+  CHECK(sheet.rows.size() == 1 && sheet.rows[0].progress == 43);
+  CHECK(sheet.rows.size() == 1 && sheet.rows[0].name == "Ann");
+  // Closed the game while downloading.
+  CHECK(desk.sheet(60000).rows.empty());
+
+  desk.receive(101, {1, 0, ready_state::downloading, 90, false, "1.0.9"},
+               60100);
+  desk.set_members({{1, "Ann"}}, 61000);
+  sheet = desk.sheet(61000);
+  CHECK(sheet.rows.size() == 1 && !sheet.rows[0].arriving);
+}
 } // namespace
 
 int main(const int argc, char **argv) {
@@ -392,6 +614,14 @@ int main(const int argc, char **argv) {
   playstation_buttons_match_xbox_positions();
   sticks_and_triggers_are_converted();
   settings_survive_trouble();
+  copies_are_judged();
+  ready_rows_are_described();
+  ready_messages_round_trip();
+  ready_messages_stay_clean();
+  bad_ready_messages_are_refused();
+  the_host_keeps_track();
+  a_long_match_forgets_nobody();
+  friends_on_their_way_are_listed();
   std::puts(failures ? "tests failed" : "all tests passed");
   return failures ? 1 : 0;
 }

@@ -13,6 +13,7 @@
 #include "network_password.hpp"
 #include "party.hpp"
 #include "profile_infos.hpp"
+#include "ready_check.hpp"
 #include "scheduler.hpp"
 #include "steam_transport.hpp"
 #include "toast.hpp"
@@ -394,6 +395,7 @@ void join_lobby(const game::net::netadr_t &host,
       (target == game::lobby::LobbyType::GAME && !map.empty() &&
        !workshop::check_valid_usermap_id(map, usermap, usermap, {}))) {
     game_join_fallback = {};
+    ready_check::follow(host, {mod, map, usermap});
     if (joining_friend) {
       friends::remember_browser_route(joining_friend, FRIEND_REJOIN_ROUTE);
       workshop::set_pending_download_reconnect(FRIEND_REJOIN_ROUTE);
@@ -455,14 +457,6 @@ void update_joining() {
   } else if (now >= lobby_joining.next_send) {
     lobby_joining.next_send = now + 1s;
     network::send(lobby_joining.host, "lobbyJoin", lobby_joining.message);
-  }
-}
-
-void refresh_lobby_buttons() {
-  if (const uint16_t global = game::ui::UI_Model_GetGlobalModel()) {
-    if (const uint16_t model = game::ui::UI_Model_CreateModelFromPath(
-            global, "lobbyRoot.lobbyButtonUpdate"))
-      game::ui::UI_Model_ForceNotify(model);
   }
 }
 
@@ -647,26 +641,9 @@ void receive_lobby_join(const game::net::netadr_t &sender,
     return;
 
   add_peer(peer, sender);
-  const std::string mod = workshop::get_mod_publisher_id();
-  const game::ugc::UGCItem &active_usermap = *game::ugc::active_usermap;
-  const bool on_usermap = mod == "usermaps" && active_usermap.publisherId[0];
-  std::string map =
-      on_usermap
-          ? std::string(active_usermap.internalName)
-          : std::string(game::get_dvar_string("ui_mapname").value_or(""));
-
-  const bool numeric_map = utils::string::is_numeric(map.data());
-  const game::ugc::OptionalUGCItemRef usermap_item =
-      numeric_map ? game::ugc::UGC_GetUsermapByPublisherId(map.c_str())
-                  : game::ugc::UGC_GetUsermapByInternalName(map);
-  const std::string usermap_id =
-      usermap_item.has_value() ? std::string(usermap_item->get().publisherId)
-      : on_usermap             ? std::string(active_usermap.publisherId)
-      : numeric_map            ? map
-                               : std::string{};
-  if (usermap_item.has_value() && usermap_item->get().internalName[0]) {
-    map = usermap_item->get().internalName;
-  }
+  // They may have to download something before they really join.
+  ready_check::expect(sender);
+  const lobby_content content = current_lobby_content();
   network::send(sender, "lobbyHost",
                 std::format("{} {:x} {} {} {} {} c:{}:{}:{} {}", parts[0],
                             host->xuid,
@@ -675,8 +652,8 @@ void receive_lobby_join(const game::net::netadr_t &sender,
                             to_hex(&host->secId, sizeof(host->secId)),
                             to_hex(&host->secKey, sizeof(host->secKey)),
                             game_lobby ? "game" : "party",
-                            mod == "usermaps" ? std::string{} : mod, map,
-                            usermap_id, host->name));
+                            content.mod, content.map,
+                            content.usermap_id, host->name));
 }
 
 bool from_lobby_request(const game::net::netadr_t &sender,
@@ -794,6 +771,38 @@ void update_accepted_invite() {
 }
 } // namespace
 
+lobby_content current_lobby_content() {
+  const std::string mod = workshop::get_mod_publisher_id();
+  const game::ugc::UGCItem &active_usermap = *game::ugc::active_usermap;
+  const bool on_usermap = mod == "usermaps" && active_usermap.publisherId[0];
+  std::string map =
+      on_usermap
+          ? std::string(active_usermap.internalName)
+          : std::string(game::get_dvar_string("ui_mapname").value_or(""));
+
+  const bool numeric_map = utils::string::is_numeric(map.data());
+  const game::ugc::OptionalUGCItemRef usermap_item =
+      numeric_map ? game::ugc::UGC_GetUsermapByPublisherId(map.c_str())
+                  : game::ugc::UGC_GetUsermapByInternalName(map);
+  const std::string usermap_id =
+      usermap_item.has_value() ? std::string(usermap_item->get().publisherId)
+      : on_usermap             ? std::string(active_usermap.publisherId)
+      : numeric_map            ? map
+                               : std::string{};
+  if (usermap_item.has_value() && usermap_item->get().internalName[0]) {
+    map = usermap_item->get().internalName;
+  }
+  return {mod == "usermaps" ? std::string{} : mod, map, usermap_id};
+}
+
+void refresh_lobby_buttons() {
+  if (const uint16_t global = game::ui::UI_Model_GetGlobalModel()) {
+    if (const uint16_t model = game::ui::UI_Model_CreateModelFromPath(
+            global, "lobbyRoot.lobbyButtonUpdate"))
+      game::ui::UI_Model_ForceNotify(model);
+  }
+}
+
 std::string create_invite() {
   const uint64_t own_id = trapshack::steam_session::own_id();
   if (!own_id || !can_host())
@@ -829,6 +838,10 @@ bool rejoin_friend(const uint64_t steam_id) {
     return true;
   }
   return friends::connect_to_friend(steam_id);
+}
+
+bool is_joined_host(const game::net::netadr_t &address) {
+  return joined && network::are_addresses_equal(joined->host, address);
 }
 
 std::string joinable_lobby() {

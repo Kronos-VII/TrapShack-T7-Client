@@ -1349,6 +1349,12 @@ void report_version_mismatch(game::ZoneType zoneType,
       scheduler::pipeline::main);
 }
 
+bool has_map(const std::string_view &mapname) {
+  return is_official_map(mapname)
+             ? DB_ValidFastFile(std::string(mapname).c_str(), 0)
+             : has_usermap(mapname);
+}
+
 bool check_valid_usermap_id(const std::string_view &mapname,
                             const std::string_view &pub_id,
                             const std::string_view &workshop_id,

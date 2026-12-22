@@ -22,6 +22,9 @@ int get_workshop_retry_attempts();
 
 std::string get_mod_publisher_id();
 std::string get_mod_resized_name();
+bool has_mod(const std::string_view &id);
+// Comes with the game, from a DLC this player owns or from the Workshop.
+bool has_map(const std::string_view &mapname);
 bool check_valid_usermap_id(const std::string_view &mapname,
                             const std::string_view &pub_id,
                             const std::string_view &workshop_id,

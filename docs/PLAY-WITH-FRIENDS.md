@@ -18,12 +18,28 @@ Close Radmin on both PCs first, so you know Steam is doing the work.
 3. Host: open **Social**, pick your friend and invite them.
 4. Friend: accept the invite in Steam, with TrapShack already open.
 5. The friend should appear in the host's lobby within about 20 seconds.
-6. Host: choose a map with **Change map** and start the game.
+6. Host: choose a map with **Change map**.
+7. Friend: press **Ready up**. The ready check in the lobby shows both of you.
+8. Host: start the game.
 
 Then try joining without an invite: the host presses **Party is closed** so it
 says **Party is open**, and the friend joins from **Friends** in the launcher.
 
 Do the same once in Multiplayer.
+
+## Ready check
+
+The lobby shows it as soon as a friend joins. For each friend it says:
+
+- **Ready** or **Not ready:** they have everything. Picking another map or mod
+  asks everybody again.
+- **Downloading:** they are getting the map or mod from the Workshop.
+- **Map missing**, **Mod missing** or different files: they choose **Get missing
+  files**, or download it on the Workshop page.
+- **Older TrapShack** or no answer: they need the latest version.
+
+The host can always start. If somebody is not ready, the button first changes to
+**Start anyway**.
 
 ## If it does not work
 

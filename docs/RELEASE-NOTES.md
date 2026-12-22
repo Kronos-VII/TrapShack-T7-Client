@@ -2,6 +2,7 @@
 
 **New in this version**
 
+- New ready check in the lobby: see who has the picked map or mod, who is still downloading and who is ready. Guests press Ready up, and the host is asked first when starting without somebody.
 - Xbox, PlayStation 4 and PlayStation 5 controllers work in game, over USB or Bluetooth, with rumble. The buttons match by position: Cross is A, Circle is B, Square is X, Triangle is Y.
 - Controllers also work in the launcher: move with the D-pad or left stick, A or Cross to select, B or Circle to go back, LB and RB to switch pages, Start to go to Play.
 - Fixed a crash at the end of a match, seen on Workshop Zombies maps, that closed the game for everyone in the lobby.

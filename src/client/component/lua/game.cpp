@@ -12,6 +12,7 @@
 #include <component/lua/lua_state.hpp>
 #include <component/name.hpp>
 #include <component/network.hpp>
+#include <component/ready_check.hpp>
 #include <component/scheduler.hpp>
 #include <component/toast.hpp>
 #include <component/workshop/workshop.hpp>
@@ -172,6 +173,47 @@ luaReturnCount_e connecttofriend(lua_State *luaVM) {
     }
     return friends::connect_to_friend(id);
   });
+}
+
+luaReturnCount_e getreadycheck(lua_State *luaVM) {
+  return call(luaVM, []() -> table {
+    const ready_check::view view = ready_check::get();
+    table result{};
+    result.set("active", view.active);
+    result.set("hosting", view.hosting);
+    result.set("map", view.sheet.content.map);
+    result.set("map_title", view.sheet.content.map_title);
+    result.set("mod_title", view.sheet.content.mod_title);
+    result.set("waiting_for", trapshack::list_unready(view.sheet.rows));
+    result.set("ready", view.own.ready);
+    result.set("can_ready", view.can_ready);
+    result.set("can_fix", view.can_fix);
+    table rows{};
+    int index = 1;
+    for (const trapshack::ready_row &row : view.sheet.rows) {
+      using enum trapshack::ready_state;
+      table entry{};
+      entry.set("name", row.name);
+      entry.set("text", trapshack::describe_ready(row));
+      entry.set("ready", row.ready);
+      entry.set("own", row.player == view.own_player);
+      // Needs somebody to do something, unlike a friend who is just not ready.
+      entry.set("problem",
+                row.state != fine && row.state != checking &&
+                    row.state != downloading);
+      rows.set(index++, entry);
+    }
+    result.set("rows", rows);
+    return result;
+  });
+}
+
+luaReturnCount_e toggleready(lua_State *luaVM) {
+  return call(luaVM, [] { ready_check::toggle_ready(); });
+}
+
+luaReturnCount_e fixready(lua_State *luaVM) {
+  return call(luaVM, [] { ready_check::fix(); });
 }
 
 luaReturnCount_e getsocialplayer(lua_State *luaVM) {
@@ -613,6 +655,9 @@ public:
         lua_state::luaL_LoggedReg<"game", "refreshfriends", refreshfriends>(),
         lua_state::luaL_LoggedReg<"game", "invitefriend", invitefriend>(),
         lua_state::luaL_LoggedReg<"game", "connecttofriend", connecttofriend>(),
+        lua_state::luaL_LoggedReg<"game", "getreadycheck", getreadycheck>(),
+        lua_state::luaL_LoggedReg<"game", "toggleready", toggleready>(),
+        lua_state::luaL_LoggedReg<"game", "fixready", fixready>(),
         lua_state::luaL_LoggedReg<"game", "getsocialplayer", getsocialplayer>(),
         lua_state::luaL_LoggedReg<"game", "issocialfriend", issocialfriend>(),
         lua_state::luaL_LoggedReg<"game", "connectsocialfriend",

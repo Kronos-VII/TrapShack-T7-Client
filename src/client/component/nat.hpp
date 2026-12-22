@@ -9,11 +9,22 @@
 #include <vector>
 
 namespace nat {
+// What the lobby we host is set to play. The ids are empty without a mod and
+// for the maps that come with the game.
+struct lobby_content {
+  std::string mod;
+  std::string map;
+  std::string usermap_id;
+};
+lobby_content current_lobby_content();
+void refresh_lobby_buttons();
 // What an invited friend needs to join us, empty when we are not the host.
 std::string create_invite();
 void begin_join(const trapshack::invite &target);
 // Joins again after a mod or map was loaded, with the invite used before.
 bool rejoin_friend(uint64_t steam_id);
+// Whether this is the friend whose party or match we last asked to join.
+bool is_joined_host(const game::net::netadr_t &address);
 bool set_open_to_friends(bool enabled);
 // Called by the launcher: the game started next invites these Steam IDs,
 // separated by commas, once its lobby is open.
