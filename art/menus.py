@@ -6,23 +6,36 @@ and icons, and draws the mask that keeps smoke off the artwork.
 from pathlib import Path
 import cv2
 import numpy as np
+from scipy.ndimage import distance_transform_edt
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = Path(__file__).parent
 OUT = HERE.parent / "data" / "menus"
 SIZE = (1672, 941)
+FULL = {}  # the artwork in 3840 x 2160
+CLEANED = {}  # where each picture was painted over
 rng = np.random.default_rng(7)
 
 
 def load(name):
+    """The artwork at the size all positions here are in, and in full."""
     im = Image.open(HERE / "approved" / f"{name}.webp").convert("RGB")
+    FULL[name] = np.asarray(im).astype(np.float32)
     return np.asarray(im.resize(SIZE, Image.LANCZOS)).astype(np.float32)
+
+
+def region(name, l, t, r, b, width, height):
+    """Part of the full artwork, given in the smaller positions."""
+    k = FULL[name].shape[1] / SIZE[0]
+    part = FULL[name][round(t * k):round(b * k), round(l * k):round(r * k)]
+    return cv2.resize(part, (width, height), interpolation=cv2.INTER_AREA if width < part.shape[1] else cv2.INTER_CUBIC)
 
 
 def redden(im, polygons):
     """The numerals are red, never orange, while the sky keeps its own colors."""
     r, g, b = im[..., 0], im[..., 1], im[..., 2]
-    orange = np.clip((g - b - 6) / 30, 0, 1) * np.clip((r - g - 30) / 50, 0, 1) * shape(polygons, 6)
+    where = cv2.resize(shape(polygons, 6), im.shape[1::-1])
+    orange = np.clip((g - b - 6) / 30, 0, 1) * np.clip((r - g - 30) / 50, 0, 1) * where
     out = im.copy()
     out[..., 1] = g + (np.minimum(g, b * 0.9) - g) * orange
     return out
@@ -49,8 +62,11 @@ def clean(im, polygons, grow=5):
     small = cv2.resize(im, (w // k, h // k), interpolation=cv2.INTER_AREA)
     hole = cv2.resize(hard, (w // k, h // k), interpolation=cv2.INTER_NEAREST) > 0
     hole = cv2.dilate(hole.astype(np.uint8), np.ones((3, 3))) > 0
-    # Bright edges such as the border must not bleed inwards.
-    known = np.minimum(small, cv2.medianBlur(small.clip(0, 255).astype(np.uint8), 15).astype(np.float32) + 14)
+    # What touches the hole counts as its surroundings, not single pixels of it.
+    clear = (~hole).astype(np.float32)
+    near = cv2.GaussianBlur(small * clear[..., None], (0, 0), 2.2) / np.maximum(cv2.GaussianBlur(clear, (0, 0), 2.2), 1e-3)[..., None]
+    # Bright lines such as the border must not bleed inwards.
+    known = np.where(small.max(2, keepdims=True) > near.max(2, keepdims=True) + 40, near * 0.5, near)
     fill, weight = known * ~hole[..., None], (~hole).astype(np.float32)
     levels = [(fill, weight)]
     while min(levels[-1][1].shape) > 4:
@@ -65,17 +81,31 @@ def clean(im, polygons, grow=5):
         blurred = cv2.GaussianBlur(est, (0, 0), 3)
         est = np.where(hole[..., None], blurred, known)
     est = cv2.resize(est, (w, h), interpolation=cv2.INTER_CUBIC)
+    # The panels stood in near darkness, so the haze thins out towards the middle.
+    away, nearest = distance_transform_edt(hard, return_indices=True)
+    est *= (0.55 + 0.45 * np.exp(-away / 45))[..., None]
+    # Close to the edge, smoke carries on inwards and slowly loses its shape.
+    clear = (hard == 0).astype(np.float32)
+    plain = np.where(im.max(2, keepdims=True) > est.max(2, keepdims=True) * 1.5 + 70, est, im) * clear[..., None]
+    carried = np.zeros_like(im)
+    for low, sigma in ((0, 1.5), (5, 4), (12, 9), (26, 18)):
+        soft = cv2.GaussianBlur(plain, (0, 0), sigma) / np.maximum(cv2.GaussianBlur(clear, (0, 0), sigma), 1e-2)[..., None]
+        soft = soft[nearest[0], nearest[1]]
+        carried += (soft - carried) * np.clip((away - low) / max(low, 1) + (low == 0), 0, 1)[..., None]
+    carried = cv2.GaussianBlur(carried, (0, 0), 2)
+    est += (carried - est) * np.exp(-(away / 34) ** 1.5)[..., None]
     est += rng.normal(0, 1.1, (h, w, 1))
     soft = cv2.GaussianBlur(cv2.dilate(hard, np.ones((9, 9))).astype(np.float32), (0, 0), 5)[..., None]
     # Never soften over anything bright, such as a leaf or the border.
     soft *= np.clip(1 - (im.max(2, keepdims=True) - 40) / 40, 0, 1)
     soft = np.maximum(soft, hard[..., None])
+    CLEANED["last"] = soft
     return im * (1 - soft) + est * soft
 
 
 def cutout(im, l, t, r, b, name, outline, scale=3, low=16, high=70):
     """Lifts something bright off the near-black behind it."""
-    part = cv2.resize(im[t:b, l:r], None, fx=scale, fy=scale, interpolation=cv2.INTER_LANCZOS4).clip(0, 255)
+    part = region(im, l, t, r, b, (r - l) * scale, (b - t) * scale)
     top = part.max(2)
     alpha = np.clip((top - low) / (high - low), 0, 1)
     alpha = alpha * alpha * (3 - 2 * alpha)
@@ -93,8 +123,8 @@ def save_rgba(a, name):
 def icon(im, l, t, r, b, name):
     """A white icon, redrawn sharp from the approved menu."""
     k = 8
-    part = im[t:b, l:r].max(2) if name == "three" else im[t:b, l:r].min(2)
-    big = cv2.resize(part, None, fx=k, fy=k, interpolation=cv2.INTER_CUBIC)
+    part = region(im, l, t, r, b, (r - l) * k, (b - t) * k)
+    big = part.max(2) if name == "three" else part.min(2)
     big = cv2.GaussianBlur(big, (0, 0), 2.5)
     a = np.clip((big - 118) / 24, 0, 1)
     ys, xs = np.nonzero(a > 0.5)
@@ -108,10 +138,13 @@ def icon(im, l, t, r, b, name):
 
 
 def plate(im, name):
-    big = cv2.resize(im, (2560, 1440), interpolation=cv2.INTER_LANCZOS4)
-    big = big + 0.35 * (big - cv2.GaussianBlur(big, (0, 0), 1.4))
+    size = (3840, 2160)
+    big = cv2.resize(im, size, interpolation=cv2.INTER_CUBIC)
+    if name in FULL:
+        soft = cv2.resize(CLEANED["last"], size, interpolation=cv2.INTER_LINEAR)[..., None]
+        big = FULL[name] * (1 - soft) + big * soft
     Image.fromarray(big.clip(0, 255).astype(np.uint8)).save(
-        OUT / f"{name}.jpg", quality=93, subsampling=0, optimize=True)
+        OUT / f"{name}.jpg", quality=92, subsampling=0, optimize=True)
 
 
 def mask(im, name, solid, glow, eyes, menu, floor):
@@ -138,19 +171,25 @@ def mask(im, name, solid, glow, eyes, menu, floor):
 OUT.mkdir(exist_ok=True)
 CENTER_LOGO = [(420, 440), (1250, 440), (1250, 660), (1010, 680), (1010, 800), (660, 800), (660, 680), (420, 680)]
 
-main = redden(load("main"), [box(560, 0, 1110, 340)])
-art = clean(main, [[(30, 322), (440, 322), (440, 350), (412, 398), (382, 700), (370, 785), (30, 785)], box(44, 876, 452, 922)])
+main = load("main")
+NUMERALS = [box(560, 0, 1110, 340)]
+main, FULL["main"] = redden(main, NUMERALS), redden(FULL["main"], NUMERALS)
+art = clean(main, [[(30, 315), (440, 315), (440, 350), (412, 398), (382, 700), (370, 785), (30, 785)], box(44, 876, 452, 922)])
 plate(art, "main")
 mask(art, "main", [CENTER_LOGO, box(320, 20, 560, 300), box(480, 90, 1200, 500), [(1090, 170), (1430, 20), (1500, 450), (1240, 480)]],
      [box(590, 20, 1095, 330)], [box(330, 60, 445, 125)], [box(30, 320, 430, 790)], 0.42)
 
-press = redden(load("press"), [box(560, 0, 1110, 340)])
+press = load("press")
+NUMERALS = [box(560, 0, 1110, 340)]
+press, FULL["press"] = redden(press, NUMERALS), redden(FULL["press"], NUMERALS)
 art = clean(press, [[(562, 818), (598, 780), (1074, 780), (1110, 818), (1074, 856), (598, 856)]])
 plate(art, "press")
 mask(art, "press", [CENTER_LOGO, box(310, 10, 560, 300), box(480, 90, 1190, 500), [(1090, 170), (1430, 20), (1500, 450), (1240, 480)]],
      [box(590, 20, 1085, 330)], [box(325, 60, 445, 125), box(150, 170, 270, 345)], [], 0.38)
 
-zombies = redden(load("zombies"), [box(600, 0, 1070, 350), box(1400, 180, 1630, 400)])
+zombies = load("zombies")
+NUMERALS = [box(600, 0, 1070, 350), box(1400, 180, 1630, 400)]
+zombies, FULL["zombies"] = redden(zombies, NUMERALS), redden(FULL["zombies"], NUMERALS)
 art = clean(zombies, [[(44, 200), (350, 200), (352, 278), (446, 282), (450, 330), (414, 384), (412, 726), (44, 726)], box(40, 868, 532, 914)])
 plate(art, "zombies")
 mask(art, "zombies", [CENTER_LOGO, box(390, 20, 620, 300), box(520, 120, 1140, 480), box(1060, 40, 1280, 420)],
@@ -165,6 +204,20 @@ mask(art, "multiplayer", [[(840, 30), (1130, 30), (1160, 480), (1420, 760), (110
      [box(1440, 320, 1530, 490)], [box(975, 140, 1110, 260), box(1140, 260, 1672, 400), box(1150, 580, 1320, 700)],
      [box(44, 60, 470, 778)], 0.40)
 
+# Behind lists and settings: the haze of the artwork without its characters.
+w, h = SIZE
+y, x = np.mgrid[0:1:h * 1j, -1:1:w * 1j].astype(np.float32)
+haze = cv2.GaussianBlur(zombies, (0, 0), 70).mean(2, keepdims=True) / 255
+back = np.dstack([14 + 34 * y**3, 7 + 1 * y, 9 + 3 * y]) + haze * np.array([26, 12, 14])
+back *= (1 - 0.35 * np.abs(x) ** 2)[..., None]
+leaf = shape([box(1330, 600, w, h)], 1) * np.clip((zombies[..., 0] - 1.7 * zombies[..., 1] - 60) / 50, 0, 1)
+leaf *= shape([[(1450, 640), (1672, 640), (1672, 880), (1560, 872), (1450, 800)]], 3)
+back += zombies * leaf[..., None] * 0.30
+back += rng.normal(0, 1.0, (h, w, 1))
+plate(back, "backdrop")
+out = np.dstack([(0.22 + 0.6 * np.clip((y - 0.35) / 0.65, 0, 1)) * (0.6 + 0.4 * np.abs(x)) * (1 - 0.6 * leaf), 0 * y, 0 * y]) * 255
+Image.fromarray(out.clip(0, 255).astype(np.uint8)).resize((836, 470), Image.LANCZOS).save(OUT / "backdrop_mask.png", optimize=True)
+
 CP_LOGO = [(248, 78), (445, 78), (445, 150), (628, 152), (628, 180), (606, 276), (540, 280), (470, 290), (470, 362),
            (92, 362), (92, 188), (205, 162), (248, 120)]
 cp = load("campaign")
@@ -175,19 +228,19 @@ plate(art, "campaign")
 mask(art, "campaign", [[(740, 40), (1060, 40), (1070, 340), (1140, 640), (1250, 840), (820, 840), (560, 640), (520, 420), (640, 260)]],
      [box(1380, 395, 1475, 515)], [box(1120, 280, 1672, 600)], [box(88, 78, 480, 756)], 0.40)
 
-cutout(cp, 92, 78, 628, 362, "logo", CP_LOGO)
-cutout(zombies, 44, 200, 446, 300, "heading_zombies", box(44, 200, 446, 300), low=34, high=95)
-cutout(cp, 98, 384, 512, 484, "heading_campaign", box(98, 384, 512, 484), low=34, high=95)
-words = np.repeat(press[796:842, 655:1055].min(2, keepdims=True), 3, 2)
-words = cv2.resize(words, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+cutout("campaign", 92, 78, 628, 362, "logo", CP_LOGO)
+cutout("zombies", 44, 200, 446, 300, "heading_zombies",
+       [(44, 200), (352, 200), (352, 284), (446, 290), (446, 300), (44, 300)], low=34, high=95)
+cutout("campaign", 98, 384, 512, 484, "heading_campaign", box(98, 384, 512, 484), low=34, high=95)
+words = np.repeat(region("press", 655, 796, 1055, 842, 1200, 138).min(2, keepdims=True), 3, 2)
 save_rgba(np.dstack([np.full_like(words, 255), np.clip((words[..., 0] - 90) / 100, 0, 1) * 255]), "press_start")
-for args in [(main, 64, 338, 105, 384, "skull"), (main, 64, 408, 105, 446, "three"), (main, 62, 466, 107, 512, "soldier"),
-             (main, 62, 530, 109, 576, "mods"), (main, 62, 596, 107, 638, "workshop"), (main, 62, 660, 107, 704, "gear"),
-             (main, 64, 724, 105, 766, "power"), (mp, 84, 418, 136, 462, "rifles"), (mp, 86, 488, 136, 524, "people"),
-             (mp, 88, 606, 134, 642, "film"), (mp, 88, 664, 134, 702, "ranks"), (cp, 120, 504, 150, 536, "play"),
-             (cp, 120, 554, 160, 590, "aim"), (cp, 124, 608, 158, 638, "list"), (zombies, 88, 678, 130, 712, "chart"),
-             (zombies, 86, 444, 120, 482, "lock"), (zombies, 82, 502, 126, 540, "gums"), (zombies, 86, 558, 124, 598, "flask"),
-             (zombies, 76, 618, 148, 654, "gun")]:
+for args in [("main", 64, 338, 105, 384, "skull"), ("main", 64, 408, 105, 446, "three"), ("main", 62, 466, 107, 512, "soldier"),
+             ("main", 62, 530, 109, 576, "mods"), ("main", 62, 596, 107, 638, "workshop"), ("main", 62, 660, 107, 704, "gear"),
+             ("main", 64, 724, 105, 766, "power"), ("multiplayer", 84, 418, 136, 462, "rifles"), ("multiplayer", 86, 488, 136, 524, "people"),
+             ("multiplayer", 88, 606, 134, 642, "film"), ("multiplayer", 88, 664, 134, 702, "ranks"), ("campaign", 120, 504, 150, 536, "play"),
+             ("campaign", 120, 554, 160, 590, "aim"), ("campaign", 124, 608, 158, 638, "list"), ("zombies", 88, 678, 130, 712, "chart"),
+             ("zombies", 86, 444, 120, 482, "lock"), ("zombies", 82, 502, 126, 540, "gums"), ("zombies", 86, 558, 124, 598, "flask"),
+             ("zombies", 76, 618, 148, 654, "gun")]:
     icon(*args)
 
 

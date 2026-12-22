@@ -39,7 +39,7 @@ local function removePublicButtons(buttonTable)
 end
 
 local quickSettingsButton = {
-  stringRef = "^8" .. Engine.Localize("TRAPSHACK SETTINGS"),
+  stringRef = "TRAPSHACK SETTINGS",
   action = function(self, element, controller, param, menu)
     SetPerControllerTableProperty(controller, "disableGameSettingsOptions", true)
     OpenPopup(menu, "TrapShackQuickSettingsMenu", controller)

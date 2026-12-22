@@ -24,7 +24,7 @@ constexpr float FADE_SECONDS = 0.35f;
 // Smoother than any eye can tell, however fast the menu itself runs.
 constexpr auto FRAME = std::chrono::microseconds(8000);
 constexpr auto KEEP_HIDDEN = std::chrono::seconds(4);
-constexpr UINT MAX_HEIGHT = 1440;
+constexpr UINT MAX_HEIGHT = 2160;
 
 constexpr const char SHADER[] = R"(
 cbuffer scene : register(b0) {
@@ -127,17 +127,23 @@ float embers(float2 pixel, float amount) {
 float3 paint(Texture2D<float4> plate, Texture2D<float4> guide, float4 mood, float2 uv, float2 pixel, float4 s) {
   float2 inside = saturate(uv);
   float outside = saturate(max(abs(uv.x - inside.x), abs(uv.y - inside.y)) * 90);
-  float3 still = plate.SampleLevel(smooth_clamp, inside, 0).rgb;
+  float2 full;
+  plate.GetDimensions(full.x, full.y);
+  // The version of the picture closest to the size of the screen, so that it
+  // neither shimmers nor blurs.
+  float sharp = max(0, log2(full.x / min(size.x, size.y * 16 / 9)));
+  float wide = log2(full.x / 2560);
+  float3 still = plate.SampleLevel(smooth_clamp, inside, sharp).rgb;
   // Wider or taller screens carry on with the edge of the picture, out of focus.
-  still = lerp(still, plate.SampleLevel(smooth_clamp, inside, 6).rgb * 0.6, outside);
+  still = lerp(still, plate.SampleLevel(smooth_clamp, inside, 6 + wide).rgb * 0.6, outside);
   if (detail < 0.5)
     return still;
 
   float3 m = guide.SampleLevel(smooth_clamp, inside, 0).rgb;
   m = lerp(m, float3(0.5 * inside.y, 0, 0), outside);
   // The light around each spot, which is what makes smoke belong there.
-  float3 light = plate.SampleLevel(smooth_clamp, inside, 5.5).rgb * 0.65 +
-                 plate.SampleLevel(smooth_clamp, inside, 7.5).rgb * 0.55;
+  float3 light = plate.SampleLevel(smooth_clamp, inside, 5.5 + wide).rgb * 0.65 +
+                 plate.SampleLevel(smooth_clamp, inside, 7.5 + wide).rgb * 0.55;
   float level = dot(light, float3(0.35, 0.45, 0.2));
   float dark_part = 1 - smoothstep(0.10, 0.55, max(still.r, max(still.g, still.b)));
 
@@ -197,6 +203,8 @@ mood mood_of(const std::string &name) {
     return {.smoke = 0.8f, .red = 0.85f, .embers = 0.6f, .light = 0.7f};
   if (name == "campaign")
     return {.smoke = 1.1f, .red = 0.7f, .embers = 0.45f, .light = 0.7f};
+  if (name == "backdrop")
+    return {.smoke = 0.9f, .red = 0.7f, .embers = 0.35f, .light = 0.0f};
   return {.smoke = 1.0f, .red = 1.0f, .embers = 0.8f, .light = 0.9f};
 }
 
