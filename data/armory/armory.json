@@ -1,0 +1,1172 @@
+{
+ "camos": [
+  {
+   "slot": 91,
+   "host": "mc/mtl_t6_wpn_pistol_kard_camo1",
+   "base": "mc/mtl_wpn_t7_camo_darkmater_epic",
+   "like": 7,
+   "textures": {
+    "9": "matter_e.jpg",
+    "10": "matter_e.jpg"
+   },
+   "values": {
+    "16": [
+     0.055,
+     0,
+     0.0004
+    ],
+    "18": [
+     1,
+     0.05,
+     0.02,
+     512
+    ],
+    "20": [
+     0.045,
+     0.0001,
+     0.0002,
+     1
+    ],
+    "27": [
+     0.13,
+     0.0002,
+     0.0006,
+     1
+    ]
+   }
+  },
+  {
+   "slot": 92,
+   "host": "mc/mtl_t6_wpn_pistol_kard_camo2",
+   "base": "mc/mtl_wpn_t7_camo_darkmater_epic",
+   "like": 7,
+   "textures": {
+    "9": "nebula_e.jpg",
+    "10": "nebula_e.jpg",
+    "11": "stars_e.jpg"
+   },
+   "values": {
+    "16": [
+     0.01,
+     0,
+     0.0008
+    ],
+    "18": [
+     2.4,
+     1.6,
+     1.6,
+     512
+    ],
+    "20": [
+     0.05,
+     0.012,
+     0.07,
+     1
+    ],
+    "27": [
+     0.016,
+     0.001,
+     0.022,
+     1
+    ]
+   }
+  },
+  {
+   "slot": 94,
+   "host": "mc/mtl_t6_wpn_pistol_kard_camo3",
+   "base": "mc/mtl_t7_camo_contagious",
+   "like": 13,
+   "textures": {
+    "6": "weed_c.jpg"
+   },
+   "values": {}
+  },
+  {
+   "slot": 100,
+   "host": "mc/mtl_t6_wpn_shotty_870mcs_camo1",
+   "base": "mc/mtl_wpn_t7_camo_darkmater_epic",
+   "like": 7,
+   "textures": {
+    "9": "weed_e.jpg",
+    "10": "matter_e.jpg"
+   },
+   "values": {
+    "16": [
+     0.01,
+     0,
+     0
+    ],
+    "20": [
+     0.42,
+     0.2,
+     0.2,
+     1
+    ],
+    "27": [
+     0.05,
+     0,
+     0.0002,
+     1
+    ]
+   }
+  },
+  {
+   "slot": 101,
+   "host": "mc/mtl_t6_wpn_shotty_870mcs_camo2",
+   "base": "mc/mtl_t7_camo_contagious",
+   "like": 13,
+   "textures": {
+    "6": "ape_c.jpg"
+   },
+   "values": {}
+  },
+  {
+   "slot": 102,
+   "host": "mc/mtl_t6_wpn_shotty_870mcs_camo3",
+   "base": "mc/mtl_t7_camo_contagious",
+   "like": 13,
+   "textures": {
+    "6": "cross_black_c.jpg",
+    "4": "cross_g.png"
+   },
+   "values": {}
+  },
+  {
+   "slot": 108,
+   "host": "mc/mtl_t6_wpn_shield_camo1",
+   "base": "mc/mtl_t7_camo_contagious",
+   "like": 13,
+   "textures": {
+    "6": "cross_white_c.jpg",
+    "4": "cross_g.png"
+   },
+   "values": {}
+  },
+  {
+   "slot": 110,
+   "host": "mc/mtl_t6_wpn_shield_camo2",
+   "base": "mc/mtl_t7_camo_contagious",
+   "like": 13,
+   "textures": {
+    "6": "ttu_c.jpg"
+   },
+   "values": {}
+  },
+  {
+   "slot": 114,
+   "host": "mc/mtl_t6_wpn_shield_camo3",
+   "base": "mc/mtl_t7_camo_contagious",
+   "like": 13,
+   "textures": {
+    "6": "trapshack_c.jpg"
+   },
+   "values": {}
+  },
+  {
+   "slot": 115,
+   "host": "mc/mtl_t6_wpn_knife_base_camo2",
+   "base": "mc/mtl_wpn_t7_camo_darkmater_epic",
+   "like": 7,
+   "textures": {
+    "8": "hell_c.jpg",
+    "9": "hell_e.jpg",
+    "10": "matter_e.jpg"
+   },
+   "values": {
+    "16": [
+     0.006,
+     0,
+     0
+    ],
+    "20": [
+     0.4,
+     0.26,
+     0.2,
+     1
+    ],
+    "27": [
+     0.03,
+     0,
+     0,
+     1
+    ]
+   }
+  }
+ ],
+ "rows": [
+  {
+   "table": "gamedata/weapons/common/weaponoptions.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "91",
+   "cells": {
+    "4": "92"
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/attachmenttable.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "91",
+   "cells": {
+    "3": "TRAPSHACK_CAMO_MATTER",
+    "6": "trapshack_item_camo_matter",
+    "7": "TRAPSHACK_CAMO_MATTER",
+    "8": "TRAPSHACK_CAMO_MATTER",
+    "21": ""
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/weaponoptions.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "92",
+   "cells": {
+    "4": "93"
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/attachmenttable.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "92",
+   "cells": {
+    "3": "TRAPSHACK_CAMO_NEBULA",
+    "6": "trapshack_item_camo_nebula",
+    "7": "TRAPSHACK_CAMO_NEBULA",
+    "8": "TRAPSHACK_CAMO_NEBULA",
+    "21": ""
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/weaponoptions.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "94",
+   "cells": {
+    "4": "95"
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/attachmenttable.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "94",
+   "cells": {
+    "3": "TRAPSHACK_CAMO_KUSH",
+    "6": "trapshack_item_camo_kush",
+    "7": "TRAPSHACK_CAMO_KUSH",
+    "8": "TRAPSHACK_CAMO_KUSH",
+    "21": ""
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/weaponoptions.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "100",
+   "cells": {
+    "4": "101"
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/attachmenttable.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "100",
+   "cells": {
+    "3": "TRAPSHACK_CAMO_GLOW",
+    "6": "trapshack_item_camo_glow",
+    "7": "TRAPSHACK_CAMO_GLOW",
+    "8": "TRAPSHACK_CAMO_GLOW",
+    "21": ""
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/weaponoptions.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "101",
+   "cells": {
+    "4": "102"
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/attachmenttable.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "101",
+   "cells": {
+    "3": "TRAPSHACK_CAMO_APE",
+    "6": "trapshack_item_camo_ape",
+    "7": "TRAPSHACK_CAMO_APE",
+    "8": "TRAPSHACK_CAMO_APE",
+    "21": ""
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/weaponoptions.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "102",
+   "cells": {
+    "4": "103"
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/attachmenttable.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "102",
+   "cells": {
+    "3": "TRAPSHACK_CAMO_CROSS_BLACK",
+    "6": "trapshack_item_camo_cross_black",
+    "7": "TRAPSHACK_CAMO_CROSS_BLACK",
+    "8": "TRAPSHACK_CAMO_CROSS_BLACK",
+    "21": ""
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/weaponoptions.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "108",
+   "cells": {
+    "4": "109"
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/attachmenttable.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "108",
+   "cells": {
+    "3": "TRAPSHACK_CAMO_CROSS_WHITE",
+    "6": "trapshack_item_camo_cross_white",
+    "7": "TRAPSHACK_CAMO_CROSS_WHITE",
+    "8": "TRAPSHACK_CAMO_CROSS_WHITE",
+    "21": ""
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/weaponoptions.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "110",
+   "cells": {
+    "4": "111"
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/attachmenttable.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "110",
+   "cells": {
+    "3": "TRAPSHACK_CAMO_TTU",
+    "6": "trapshack_item_camo_ttu",
+    "7": "TRAPSHACK_CAMO_TTU",
+    "8": "TRAPSHACK_CAMO_TTU",
+    "21": ""
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/weaponoptions.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "114",
+   "cells": {
+    "4": "115"
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/attachmenttable.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "114",
+   "cells": {
+    "3": "TRAPSHACK_CAMO_TRAPSHACK",
+    "6": "trapshack_item_camo_trapshack",
+    "7": "TRAPSHACK_CAMO_TRAPSHACK",
+    "8": "TRAPSHACK_CAMO_TRAPSHACK",
+    "21": ""
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/weaponoptions.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "115",
+   "cells": {
+    "4": "116"
+   }
+  },
+  {
+   "table": "gamedata/weapons/common/attachmenttable.csv",
+   "type_column": 1,
+   "type": "camo",
+   "id_column": 0,
+   "id": "115",
+   "cells": {
+    "3": "TRAPSHACK_CAMO_HELL",
+    "6": "trapshack_item_camo_hell",
+    "7": "TRAPSHACK_CAMO_HELL",
+    "8": "TRAPSHACK_CAMO_HELL",
+    "21": ""
+   }
+  },
+  {
+   "table": "gamedata/emblems/backgrounds.csv",
+   "type_column": 0,
+   "type": "background",
+   "id_column": 1,
+   "id": "684",
+   "cells": {
+    "3": "trapshack_item_card_trapshack",
+    "4": "TRAPSHACK_CARD_TRAPSHACK",
+    "10": "",
+    "11": ""
+   }
+  },
+  {
+   "table": "gamedata/emblems/backgrounds.csv",
+   "type_column": 0,
+   "type": "background",
+   "id_column": 1,
+   "id": "685",
+   "cells": {
+    "3": "trapshack_item_card_ttu",
+    "4": "TRAPSHACK_CARD_TTU",
+    "10": "",
+    "11": ""
+   }
+  },
+  {
+   "table": "gamedata/emblems/backgrounds.csv",
+   "type_column": 0,
+   "type": "background",
+   "id_column": 1,
+   "id": "687",
+   "cells": {
+    "3": "trapshack_item_card_session",
+    "4": "TRAPSHACK_CARD_SESSION",
+    "10": "",
+    "11": ""
+   }
+  },
+  {
+   "table": "gamedata/emblems/backgrounds.csv",
+   "type_column": 0,
+   "type": "background",
+   "id_column": 1,
+   "id": "693",
+   "cells": {
+    "3": "trapshack_item_card_t7",
+    "4": "TRAPSHACK_CARD_T7",
+    "10": "",
+    "11": ""
+   }
+  },
+  {
+   "table": "gamedata/emblems/backgrounds.csv",
+   "type_column": 0,
+   "type": "background",
+   "id_column": 1,
+   "id": "695",
+   "cells": {
+    "3": "trapshack_item_card_leaves",
+    "4": "TRAPSHACK_CARD_LEAVES",
+    "10": "",
+    "11": ""
+   }
+  },
+  {
+   "table": "gamedata/emblems/backgrounds.csv",
+   "type_column": 0,
+   "type": "background",
+   "id_column": 1,
+   "id": "701",
+   "cells": {
+    "3": "trapshack_item_card_cross_black",
+    "4": "TRAPSHACK_CARD_CROSS_BLACK",
+    "10": "",
+    "11": ""
+   }
+  },
+  {
+   "table": "gamedata/emblems/backgrounds.csv",
+   "type_column": 0,
+   "type": "background",
+   "id_column": 1,
+   "id": "703",
+   "cells": {
+    "3": "trapshack_item_card_cross_white",
+    "4": "TRAPSHACK_CARD_CROSS_WHITE",
+    "10": "",
+    "11": ""
+   }
+  },
+  {
+   "table": "gamedata/emblems/backgrounds.csv",
+   "type_column": 0,
+   "type": "background",
+   "id_column": 1,
+   "id": "707",
+   "cells": {
+    "3": "trapshack_item_card_nebula",
+    "4": "TRAPSHACK_CARD_NEBULA",
+    "10": "",
+    "11": ""
+   }
+  },
+  {
+   "table": "gamedata/emblems/backgrounds.csv",
+   "type_column": 0,
+   "type": "background",
+   "id_column": 1,
+   "id": "708",
+   "cells": {
+    "3": "trapshack_item_card_horde",
+    "4": "TRAPSHACK_CARD_HORDE",
+    "10": "",
+    "11": ""
+   }
+  },
+  {
+   "table": "gamedata/emblems/emblemicons.csv",
+   "type_column": 0,
+   "type": "decal",
+   "id_column": 1,
+   "id": "32",
+   "cells": {
+    "3": "trapshack_item_shape_leaf_main",
+    "4": "TRAPSHACK_ICON_LEAF",
+    "8": "icon"
+   }
+  },
+  {
+   "table": "gamedata/emblems/emblemicons.csv",
+   "type_column": 0,
+   "type": "decal",
+   "id_column": 1,
+   "id": "33",
+   "cells": {
+    "3": "trapshack_item_shape_t7_main",
+    "4": "TRAPSHACK_ICON_T7",
+    "8": "icon"
+   }
+  },
+  {
+   "table": "gamedata/emblems/emblemicons.csv",
+   "type_column": 0,
+   "type": "decal",
+   "id_column": 1,
+   "id": "34",
+   "cells": {
+    "3": "trapshack_item_shape_ttu_main",
+    "4": "TRAPSHACK_ICON_TTU",
+    "8": "icon"
+   }
+  },
+  {
+   "table": "gamedata/emblems/emblemicons.csv",
+   "type_column": 0,
+   "type": "decal",
+   "id_column": 1,
+   "id": "45",
+   "cells": {
+    "3": "trapshack_item_shape_trapshack_main",
+    "4": "TRAPSHACK_ICON_TRAPSHACK",
+    "8": "icon"
+   }
+  },
+  {
+   "table": "gamedata/emblems/emblemicons.csv",
+   "type_column": 0,
+   "type": "decal",
+   "id_column": 1,
+   "id": "57",
+   "cells": {
+    "3": "trapshack_item_shape_cross_red_main",
+    "4": "TRAPSHACK_ICON_CROSS_RED",
+    "8": "icon"
+   }
+  },
+  {
+   "table": "gamedata/emblems/emblemicons.csv",
+   "type_column": 0,
+   "type": "decal",
+   "id_column": 1,
+   "id": "60",
+   "cells": {
+    "3": "trapshack_item_shape_cross_white_main",
+    "4": "TRAPSHACK_ICON_CROSS_WHITE",
+    "8": "icon"
+   }
+  },
+  {
+   "table": "gamedata/emblems/emblemicons.csv",
+   "type_column": 0,
+   "type": "decal",
+   "id_column": 1,
+   "id": "64",
+   "cells": {
+    "3": "trapshack_item_shape_bong_main",
+    "4": "TRAPSHACK_ICON_BONG",
+    "8": "icon"
+   }
+  },
+  {
+   "table": "gamedata/emblems/emblemicons.csv",
+   "type_column": 0,
+   "type": "decal",
+   "id_column": 1,
+   "id": "68",
+   "cells": {
+    "3": "trapshack_item_shape_ape_main",
+    "4": "TRAPSHACK_ICON_APE",
+    "8": "icon"
+   }
+  },
+  {
+   "table": "gamedata/emblems/emblemicons.csv",
+   "type_column": 0,
+   "type": "decal",
+   "id_column": 1,
+   "id": "77",
+   "cells": {
+    "3": "trapshack_item_shape_skull_main",
+    "4": "TRAPSHACK_ICON_SKULL",
+    "8": "icon"
+   }
+  },
+  {
+   "table": "gamedata/emblems/emblemicons.csv",
+   "type_column": 0,
+   "type": "decal",
+   "id_column": 1,
+   "id": "80",
+   "cells": {
+    "3": "trapshack_item_shape_leaf_white_main",
+    "4": "TRAPSHACK_ICON_LEAF_WHITE",
+    "8": "icon"
+   }
+  }
+ ],
+ "texts": {
+  "TRAPSHACK_CAMO_MATTER": "Red Matter",
+  "TRAPSHACK_CAMO_NEBULA": "Red Nebula",
+  "TRAPSHACK_CAMO_KUSH": "Red Kush",
+  "TRAPSHACK_CAMO_GLOW": "Kush Matter",
+  "TRAPSHACK_CAMO_APE": "Red Ape",
+  "TRAPSHACK_CAMO_CROSS_BLACK": "Black Cross",
+  "TRAPSHACK_CAMO_CROSS_WHITE": "White Cross",
+  "TRAPSHACK_CAMO_TTU": "TTU",
+  "TRAPSHACK_CAMO_TRAPSHACK": "TrapShack",
+  "TRAPSHACK_CAMO_HELL": "Hellfire",
+  "TRAPSHACK_CARD_TRAPSHACK": "JS TrapShack",
+  "TRAPSHACK_CARD_TTU": "TTU",
+  "TRAPSHACK_CARD_SESSION": "Smoke Session",
+  "TRAPSHACK_CARD_T7": "T7",
+  "TRAPSHACK_CARD_LEAVES": "Red Kush",
+  "TRAPSHACK_CARD_CROSS_BLACK": "Black Cross",
+  "TRAPSHACK_CARD_CROSS_WHITE": "White Cross",
+  "TRAPSHACK_CARD_NEBULA": "Red Nebula",
+  "TRAPSHACK_CARD_HORDE": "Black Ops III",
+  "TRAPSHACK_ICON_LEAF": "Kush Leaf",
+  "TRAPSHACK_ICON_T7": "T7",
+  "TRAPSHACK_ICON_TTU": "TTU",
+  "TRAPSHACK_ICON_TRAPSHACK": "JS TrapShack",
+  "TRAPSHACK_ICON_CROSS_RED": "Cross",
+  "TRAPSHACK_ICON_CROSS_WHITE": "Bold Cross",
+  "TRAPSHACK_ICON_BONG": "Bong",
+  "TRAPSHACK_ICON_APE": "Ape",
+  "TRAPSHACK_ICON_SKULL": "Kush Skull",
+  "TRAPSHACK_ICON_LEAF_WHITE": "Leaf Badge",
+  "EM_TS_LEAF": "Red Leaf",
+  "EM_TS_T7": "T7",
+  "EM_TS_TTU": "TTU",
+  "EM_TS_TRAPSHACK": "JS TrapShack",
+  "EM_TS_CROSS_RED": "Red Cross",
+  "EM_TS_CROSS_WHITE": "White Cross",
+  "EM_TS_BONG": "Bong",
+  "EM_TS_APE": "Red Ape",
+  "EM_TS_SKULL": "Kush Skull",
+  "EM_TS_LEAF_WHITE": "White Leaf"
+ },
+ "shapes": [
+  {
+   "id": 345,
+   "image": "trapshack_item_shape_leaf_base"
+  },
+  {
+   "id": 346,
+   "image": "trapshack_item_shape_t7_base"
+  },
+  {
+   "id": 347,
+   "image": "trapshack_item_shape_t7_bright"
+  },
+  {
+   "id": 348,
+   "image": "trapshack_item_shape_ttu_base"
+  },
+  {
+   "id": 349,
+   "image": "trapshack_item_shape_trapshack_base"
+  },
+  {
+   "id": 350,
+   "image": "trapshack_item_shape_trapshack_bright"
+  },
+  {
+   "id": 351,
+   "image": "trapshack_item_shape_trapshack_white"
+  },
+  {
+   "id": 352,
+   "image": "trapshack_item_shape_cross_red_base"
+  },
+  {
+   "id": 353,
+   "image": "trapshack_item_shape_cross_white_base"
+  },
+  {
+   "id": 354,
+   "image": "trapshack_item_shape_bong_base"
+  },
+  {
+   "id": 355,
+   "image": "trapshack_item_shape_bong_white"
+  },
+  {
+   "id": 356,
+   "image": "trapshack_item_shape_ape_base"
+  },
+  {
+   "id": 357,
+   "image": "trapshack_item_shape_skull_base"
+  },
+  {
+   "id": 358,
+   "image": "trapshack_item_shape_skull_white"
+  },
+  {
+   "id": 359,
+   "image": "trapshack_item_shape_leaf_white_base"
+  },
+  {
+   "id": 360,
+   "image": "trapshack_item_shape_leaf_white_white"
+  }
+ ],
+ "emblems": [
+  {
+   "name": "TS_LEAF",
+   "layers": [
+    {
+     "icon": 345,
+     "from": [
+      8,
+      7,
+      8
+     ],
+     "to": [
+      8,
+      7,
+      8
+     ]
+    },
+    {
+     "icon": 32,
+     "from": [
+      255,
+      30,
+      36
+     ],
+     "to": [
+      150,
+      4,
+      12
+     ]
+    }
+   ]
+  },
+  {
+   "name": "TS_T7",
+   "layers": [
+    {
+     "icon": 346,
+     "from": [
+      8,
+      7,
+      8
+     ],
+     "to": [
+      8,
+      7,
+      8
+     ]
+    },
+    {
+     "icon": 33,
+     "from": [
+      176,
+      6,
+      14
+     ],
+     "to": [
+      110,
+      2,
+      8
+     ]
+    },
+    {
+     "icon": 347,
+     "from": [
+      255,
+      44,
+      44
+     ],
+     "to": [
+      224,
+      14,
+      22
+     ]
+    }
+   ]
+  },
+  {
+   "name": "TS_TTU",
+   "layers": [
+    {
+     "icon": 348,
+     "from": [
+      8,
+      7,
+      8
+     ],
+     "to": [
+      8,
+      7,
+      8
+     ]
+    },
+    {
+     "icon": 34,
+     "from": [
+      255,
+      30,
+      36
+     ],
+     "to": [
+      150,
+      4,
+      12
+     ]
+    }
+   ]
+  },
+  {
+   "name": "TS_TRAPSHACK",
+   "layers": [
+    {
+     "icon": 349,
+     "from": [
+      8,
+      7,
+      8
+     ],
+     "to": [
+      8,
+      7,
+      8
+     ]
+    },
+    {
+     "icon": 45,
+     "from": [
+      176,
+      6,
+      14
+     ],
+     "to": [
+      110,
+      2,
+      8
+     ]
+    },
+    {
+     "icon": 350,
+     "from": [
+      255,
+      40,
+      40
+     ],
+     "to": [
+      240,
+      16,
+      22
+     ]
+    },
+    {
+     "icon": 351,
+     "from": [
+      236,
+      230,
+      230
+     ],
+     "to": [
+      190,
+      184,
+      184
+     ]
+    }
+   ]
+  },
+  {
+   "name": "TS_CROSS_RED",
+   "layers": [
+    {
+     "icon": 352,
+     "from": [
+      8,
+      7,
+      8
+     ],
+     "to": [
+      8,
+      7,
+      8
+     ]
+    },
+    {
+     "icon": 57,
+     "from": [
+      255,
+      30,
+      36
+     ],
+     "to": [
+      150,
+      4,
+      12
+     ]
+    }
+   ]
+  },
+  {
+   "name": "TS_CROSS_WHITE",
+   "layers": [
+    {
+     "icon": 353,
+     "from": [
+      8,
+      7,
+      8
+     ],
+     "to": [
+      8,
+      7,
+      8
+     ]
+    },
+    {
+     "icon": 60,
+     "from": [
+      255,
+      255,
+      255
+     ],
+     "to": [
+      186,
+      184,
+      188
+     ]
+    }
+   ]
+  },
+  {
+   "name": "TS_BONG",
+   "layers": [
+    {
+     "icon": 354,
+     "from": [
+      8,
+      7,
+      8
+     ],
+     "to": [
+      8,
+      7,
+      8
+     ]
+    },
+    {
+     "icon": 64,
+     "from": [
+      255,
+      30,
+      36
+     ],
+     "to": [
+      150,
+      4,
+      12
+     ]
+    },
+    {
+     "icon": 355,
+     "from": [
+      255,
+      255,
+      255
+     ],
+     "to": [
+      186,
+      184,
+      188
+     ]
+    }
+   ]
+  },
+  {
+   "name": "TS_APE",
+   "layers": [
+    {
+     "icon": 356,
+     "from": [
+      8,
+      7,
+      8
+     ],
+     "to": [
+      8,
+      7,
+      8
+     ]
+    },
+    {
+     "icon": 68,
+     "from": [
+      255,
+      30,
+      36
+     ],
+     "to": [
+      150,
+      4,
+      12
+     ]
+    }
+   ]
+  },
+  {
+   "name": "TS_SKULL",
+   "layers": [
+    {
+     "icon": 357,
+     "from": [
+      8,
+      7,
+      8
+     ],
+     "to": [
+      8,
+      7,
+      8
+     ]
+    },
+    {
+     "icon": 77,
+     "from": [
+      255,
+      30,
+      36
+     ],
+     "to": [
+      150,
+      4,
+      12
+     ]
+    },
+    {
+     "icon": 358,
+     "from": [
+      255,
+      255,
+      255
+     ],
+     "to": [
+      186,
+      184,
+      188
+     ]
+    }
+   ]
+  },
+  {
+   "name": "TS_LEAF_WHITE",
+   "layers": [
+    {
+     "icon": 359,
+     "from": [
+      8,
+      7,
+      8
+     ],
+     "to": [
+      8,
+      7,
+      8
+     ]
+    },
+    {
+     "icon": 80,
+     "from": [
+      236,
+      14,
+      22
+     ],
+     "to": [
+      196,
+      6,
+      14
+     ]
+    },
+    {
+     "icon": 360,
+     "from": [
+      255,
+      255,
+      255
+     ],
+     "to": [
+      186,
+      184,
+      188
+     ]
+    }
+   ]
+  }
+ ]
+}

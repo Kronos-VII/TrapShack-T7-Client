@@ -4,6 +4,7 @@
 
 #include <utils/hook.hpp>
 
+#include "armory.hpp"
 #include "command.hpp"
 #include "currency.hpp"
 #include "loot.hpp"
@@ -131,7 +132,8 @@ bool bg_unlockablesisattachmentslotlocked_stub(
 bool bg_unlockablesitemoptionlocked_stub(
     game::eModes mode, const game::ControllerIndex_t controllerIndex,
     int itemIndex, int optionIndex) {
-  if (dvar_cg_unlockall_camos_and_reticles.get_bool()) {
+  if (dvar_cg_unlockall_camos_and_reticles.get_bool() ||
+      armory::is_camo(optionIndex)) {
     return false;
   }
 
@@ -175,11 +177,13 @@ bool bg_unlockablescharactercustomizationitemlocked_stub(
 bool bg_emblemisentitlementbackgroundgranted_stub(
     const game::ControllerIndex_t controllerIndex,
     game::BGEmblemBackgroundID backgroundId) {
-  // backgroundId's for blank CWL calling cards
+  // Our own cards are for everybody. They fill the game's blank CWL ones, which
+  // stay hidden when ours could not be loaded.
+  if (armory::is_card(backgroundId)) {
+    return true;
+  }
   if (dvar_cg_unlockall_calling_cards.get_bool() &&
-      (backgroundId != 684 && backgroundId != 685 && backgroundId != 687 &&
-       backgroundId != 693 && backgroundId != 695 && backgroundId != 701 &&
-       backgroundId != 703 && backgroundId != 707 && backgroundId != 708)) {
+      !armory::is_blank_card(backgroundId)) {
     return true;
   }
 

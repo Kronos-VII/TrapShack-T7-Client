@@ -19,6 +19,7 @@ namespace {
 using clock = std::chrono::steady_clock;
 
 constexpr std::string_view PREFIX = "trapshack_ui_";
+constexpr std::string_view ITEM_PREFIX = "trapshack_item_";
 constexpr std::string_view SCENE = "trapshack_scene";
 constexpr float FADE_SECONDS = 0.35f;
 // Smoother than any eye can tell, however fast the menu itself runs.
@@ -454,6 +455,41 @@ game::gfx::GfxImage *make_image(const std::string &name,
   return image;
 }
 
+game::gfx::GfxImage *load_still(const std::string &name,
+                                const std::filesystem::path &path) {
+  const auto device = game_device();
+  if (!device)
+    return nullptr;
+  return add_picture(name,
+                     read_picture(device, path, DXGI_FORMAT_R8G8B8A8_UNORM));
+}
+
+game::gfx::GfxImage *make_scene_image() {
+  if (!scene.source) {
+    const auto device = game_device();
+    if (!device || !make_target(device, 16, 9, scene))
+      return nullptr;
+  }
+  return make_image(
+      std::string(SCENE),
+      {.basemap = reinterpret_cast<game::gfx::ID3D11ShaderResourceView *>(
+           scene.source.p)});
+}
+
+void let_go() {
+  gpu.from = {};
+  gpu.to = {};
+  gpu.smoke_map = {};
+  loaded.reset();
+  scene_name.clear();
+  if (scene.width > 16 && gpu.device) {
+    target tiny;
+    if (make_target(gpu.device, 16, 9, tiny))
+      use_scene(std::move(tiny));
+  }
+}
+} // namespace
+
 CComPtr<ID3D11Device> game_device() {
   const game::gfx::GfxImage *base =
       game::db::xasset::DB_FindXAssetHeader(
@@ -466,18 +502,17 @@ CComPtr<ID3D11Device> game_device() {
   return device;
 }
 
-// A still picture with its smaller versions, so that icons stay smooth.
-game::gfx::GfxImage *load_still(const std::string &name,
-                                const std::filesystem::path &path) {
-  const auto device = game_device();
+// With its smaller versions, so that it stays smooth when it is drawn small.
+texture_picture read_picture(ID3D11Device *device, const std::filesystem::path &path,
+                     const DXGI_FORMAT format) {
   std::string data;
-  if (!device || !utils::io::read_file(path, &data))
-    return nullptr;
+  if (!utils::io::read_file(path, &data))
+    return {};
   utils::image::image image;
   try {
     image = utils::image::load_image(data);
   } catch (const std::exception &) {
-    return nullptr;
+    return {};
   }
 
   size_t width = image.width, height = image.height;
@@ -517,7 +552,7 @@ game::gfx::GfxImage *load_still(const std::string &name,
       .Height = static_cast<UINT>(image.height),
       .MipLevels = static_cast<UINT>(levels.size()),
       .ArraySize = 1,
-      .Format = DXGI_FORMAT_R8G8B8A8_UNORM,
+      .Format = format,
       .SampleDesc = {.Count = 1},
       .Usage = D3D11_USAGE_IMMUTABLE,
       .BindFlags = D3D11_BIND_SHADER_RESOURCE};
@@ -525,49 +560,30 @@ game::gfx::GfxImage *load_still(const std::string &name,
   CComPtr<ID3D11ShaderResourceView> view;
   if (FAILED(device->CreateTexture2D(&desc, sources.data(), &texture)) ||
       FAILED(device->CreateShaderResourceView(texture, nullptr, &view)))
-    return nullptr;
+    return {};
+  return {.view = view,
+          .width = static_cast<uint16_t>(image.width),
+          .height = static_cast<uint16_t>(image.height)};
+}
+
+game::gfx::GfxImage *add_picture(const std::string &name, texture_picture from) {
   auto *made = make_image(
       name,
       {.basemap = reinterpret_cast<game::gfx::ID3D11ShaderResourceView *>(
-           view.p)});
+           from.view.p)});
   if (made) {
-    made->width = static_cast<uint16_t>(image.width);
-    made->height = static_cast<uint16_t>(image.height);
+    made->width = from.width;
+    made->height = from.height;
     // Kept by the image from here on.
-    view.Detach();
+    from.view.Detach();
   }
   return made;
 }
 
-game::gfx::GfxImage *make_scene_image() {
-  if (!scene.source) {
-    const auto device = game_device();
-    if (!device || !make_target(device, 16, 9, scene))
-      return nullptr;
-  }
-  return make_image(
-      std::string(SCENE),
-      {.basemap = reinterpret_cast<game::gfx::ID3D11ShaderResourceView *>(
-           scene.source.p)});
-}
-
-void let_go() {
-  gpu.from = {};
-  gpu.to = {};
-  gpu.smoke_map = {};
-  loaded.reset();
-  scene_name.clear();
-  if (scene.width > 16 && gpu.device) {
-    target tiny;
-    if (make_target(gpu.device, 16, 9, tiny))
-      use_scene(std::move(tiny));
-  }
-}
-} // namespace
-
 game::gfx::GfxImage *find_image(const char *name) {
   const std::string_view asked = name ? name : "";
-  if (asked != SCENE && !asked.starts_with(PREFIX))
+  if (asked != SCENE && !asked.starts_with(PREFIX) &&
+      !asked.starts_with(ITEM_PREFIX))
     return nullptr;
   std::scoped_lock lock(mutex);
   const std::string key(asked);
@@ -576,6 +592,9 @@ game::gfx::GfxImage *find_image(const char *name) {
   game::gfx::GfxImage *image = nullptr;
   if (asked == SCENE) {
     image = scene_image = make_scene_image();
+  } else if (asked.starts_with(ITEM_PREFIX)) {
+    image = load_still(key, game::get_appdata_path() / "data" / "armory" /
+                                (key.substr(ITEM_PREFIX.size()) + ".png"));
   } else {
     image = load_still(key, file(key.substr(PREFIX.size()) + ".png"));
   }

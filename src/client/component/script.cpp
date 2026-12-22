@@ -2,6 +2,8 @@
 
 #include "script.hpp"
 
+#include "armory.hpp"
+
 #include <component/dump.hpp>
 #include <component/game_event.hpp>
 #include <component/gsc/compiler/compiler.hpp>
@@ -1255,6 +1257,9 @@ XAssetHeader DB_FindXAssetHeader_TryOverride(const XAssetType type,
     result = db_find_x_asset_header_hook.invoke<XAssetHeader>(
         type, name, error_if_missing, wait_time);
   }
+
+  if (type == XAssetType::STRINGTABLE && nonnull(result.stringTable))
+    armory::add_rows(*result.stringTable);
 
   if (nonnull(result.rawfile)) {
     dump::dump_requested_assets(type, name, result);
