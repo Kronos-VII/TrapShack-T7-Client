@@ -7,6 +7,7 @@ namespace ui_scripting {
 using namespace game::lua::hks;
 namespace {
 script_value get_field(void *ptr, HksObjectType type, const script_value &key) {
+  const lua_lock lock;
   lua_State *state = *primary_luaVM;
   const detail::api_stack_guard stack_guard{state};
 
@@ -23,6 +24,7 @@ script_value get_field(void *ptr, HksObjectType type, const script_value &key) {
 
 void set_field(void *ptr, HksObjectType type, const script_value &key,
                const script_value &value) {
+  const lua_lock lock;
   lua_State *state = *primary_luaVM;
 
   HksObject obj{};
@@ -88,8 +90,7 @@ bool notify(const std::string &name, const event_arguments &arguments) {
     return false;
   }
 
-  // const auto _0 = gsl::finally(game::LUI_LeaveCriticalSection);
-  // game::LUI_EnterCriticalSection();
+  const lua_lock lock;
 
   try {
     const auto globals = table((*primary_luaVM)->globals.v.table);
@@ -116,6 +117,7 @@ bool notify(const std::string &name, const event_arguments &arguments) {
 
 arguments call_script_function(const function &function,
                                const arguments &arguments) {
+  const lua_lock lock;
   lua_State *state = *primary_luaVM;
   const detail::api_stack_guard stack_guard{state};
 

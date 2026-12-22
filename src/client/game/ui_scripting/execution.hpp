@@ -4,6 +4,15 @@
 #include <game/game.hpp>
 
 namespace ui_scripting {
+// The game cleans up the menus' Lua memory on another thread between frames,
+// and takes this lock while it does. Whoever runs Lua outside of the game's own
+// calls has to hold it too, or both change the same memory and the game crashes.
+class lua_lock {
+  game::sys::ScopedCriticalSection lock_{
+      game::sys::CriticalSection::UI,
+      game::sys::ScopedCriticalSection::ScopedCriticalSectionType::NORMAL};
+};
+
 using namespace game::lua::hks;
 void push_value(const script_value &value);
 void push_value(const HksObject &value);

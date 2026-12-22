@@ -50,6 +50,7 @@ bool on_main_menu() {
     return false;
   }
 
+  const ui_scripting::lua_lock lock;
   try {
     const ui_scripting::table globals{state->globals.v.table};
     const ui_scripting::arguments screen =

@@ -153,6 +153,7 @@ std::atomic<bool> hot_reload_in_game = false;
 
 bool execute_raw_lua(const std::string &code,
                      const char *chunk_name = "hot_reload") {
+  const lua_lock lock;
   lua_State *state = *primary_luaVM;
   if (!state)
     return false;

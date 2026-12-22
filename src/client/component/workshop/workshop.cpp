@@ -1668,6 +1668,7 @@ public:
             }
           }
 
+          const ui_scripting::lua_lock lock;
           const ui_scripting::table info{};
           info.set("ugcName", mod);
           info.set("ugcType", "mods");
