@@ -13,6 +13,8 @@ namespace menu_tint {
 namespace {
 constexpr const char SHADER[] = R"(
 Texture2D<float4> picture : register(t0);
+Texture2D<float4> scene : register(t1);
+SamplerState between : register(s0);
 
 float4 corner(uint id : SV_VertexID) : SV_Position {
   // Clockwise, or it is culled as a back face.
@@ -27,6 +29,15 @@ float4 tint(float4 position : SV_Position) : SV_Target {
   // Orange: red leads, green follows, blue is last.
   if (range < 0.02 || color.r < high || color.b > color.g)
     return color;
+  float2 size;
+  scene.GetDimensions(size.x, size.y);
+  if (size.x > 0) {
+    float2 full;
+    picture.GetDimensions(full.x, full.y);
+    float3 behind = scene.SampleLevel(between, position.xy / full, 0).rgb;
+    if (all(abs(behind - color.rgb) < 0.05))
+      return color;
+  }
   float hue = 60 * (color.g - color.b) / range;
   float amount = smoothstep(3, 10, hue) * (1 - smoothstep(44, 57, hue)) *
                  smoothstep(0.3, 0.65, range / high);
@@ -111,7 +122,7 @@ bool prepare_copy(ID3D11Texture2D *picture) {
 }
 } // namespace
 
-void draw(IDXGISwapChain *swap_chain) {
+void draw(IDXGISwapChain *swap_chain, ID3D11ShaderResourceView *scene) {
   if (failed || !game::com::Com_IsRunningUILevel())
     return;
 
@@ -143,13 +154,13 @@ void draw(IDXGISwapChain *swap_chain) {
       .Height = static_cast<float>(gpu.copy_desc.Height),
       .MaxDepth = 1.0f};
   ID3D11RenderTargetView *targets[]{target};
-  ID3D11ShaderResourceView *sources[]{gpu.copy_view};
+  ID3D11ShaderResourceView *sources[]{gpu.copy_view, scene};
   gpu.context->OMSetRenderTargets(1, targets, nullptr);
   gpu.context->RSSetViewports(1, &viewport);
   gpu.context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
   gpu.context->VSSetShader(gpu.vertex_shader, nullptr, 0);
   gpu.context->PSSetShader(gpu.pixel_shader, nullptr, 0);
-  gpu.context->PSSetShaderResources(0, 1, sources);
+  gpu.context->PSSetShaderResources(0, 2, sources);
   gpu.context->Draw(3, 0);
   gpu.context->ClearState();
   gpu.context->SwapDeviceContextState(game_state, nullptr);

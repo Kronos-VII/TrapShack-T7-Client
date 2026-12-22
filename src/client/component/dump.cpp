@@ -93,6 +93,10 @@ std::recursive_mutex dump_lock;
 
 void dump_requested_assets(const XAssetType type, const char *name,
                            XAssetHeader header) {
+  // Other types have no name to read here.
+  if (type != XAssetType::RAWFILE && type != XAssetType::SCRIPTPARSETREE &&
+      type != XAssetType::LOCALIZE_ENTRY && type != XAssetType::STRINGTABLE)
+    return;
 
   exception::known_blocking_call.fetch_add(1, std::memory_order_acquire);
   if (extract_assets() && game::readable_ptr(name) && name[0] != NULL &&

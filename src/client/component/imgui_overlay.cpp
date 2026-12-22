@@ -6,6 +6,7 @@
 #include "gamepad.hpp"
 #include "gpu.hpp"
 #include "imgui_overlay.hpp"
+#include "menu_scene.hpp"
 #include "menu_tint.hpp"
 #include "workshop/workshop.hpp"
 
@@ -436,7 +437,8 @@ HRESULT __stdcall present_stub(IDXGISwapChain *swap_chain, UINT sync_interval,
   }
 
   if (imgui_initialized) {
-    menu_tint::draw(swap_chain);
+    menu_tint::draw(swap_chain, menu_scene::current());
+    menu_scene::draw(swap_chain);
 
     // Ensure DisplaySize is always correct by reading from the swap chain
     DXGI_SWAP_CHAIN_DESC sc_desc{};
@@ -577,6 +579,7 @@ struct component final : client_component {
       imgui_initialized = false;
       present_hook.disable();
       menu_tint::release();
+      menu_scene::release();
 
       ImGui_ImplDX11_Shutdown();
       ImGui_ImplWin32_Shutdown();

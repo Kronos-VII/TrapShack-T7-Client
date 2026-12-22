@@ -6,6 +6,7 @@
 #include <component/game_event.hpp>
 #include <component/gsc/compiler/compiler.hpp>
 #include <component/gsc/func/replacefunc.hpp>
+#include <component/menu_scene.hpp>
 #include <component/mod_previews.hpp>
 #include <component/scheduler.hpp>
 #include <loader/component_loader.hpp>
@@ -1241,6 +1242,8 @@ XAssetHeader DB_FindXAssetHeader_TryOverride(const XAssetType type,
     }
     case XAssetType::IMAGE: {
       result.image = mod_previews::find_image(name);
+      if (!result.image)
+        result.image = menu_scene::find_image(name);
       break;
     }
     default:

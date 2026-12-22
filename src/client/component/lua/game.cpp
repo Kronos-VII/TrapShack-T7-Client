@@ -10,6 +10,7 @@
 #include <component/gpu.hpp>
 #include <component/imgui_overlay.hpp>
 #include <component/lua/lua_state.hpp>
+#include <component/menu_scene.hpp>
 #include <component/name.hpp>
 #include <component/network.hpp>
 #include <component/ready_check.hpp>
@@ -215,6 +216,10 @@ luaReturnCount_e toggleready(lua_State *luaVM) {
 
 luaReturnCount_e fixready(lua_State *luaVM) {
   return call(luaVM, [] { ready_check::fix(); });
+}
+
+luaReturnCount_e showmenuscene(lua_State *luaVM) {
+  return call(luaVM, [](const std::string &name) { menu_scene::show(name); });
 }
 
 luaReturnCount_e stopreadydownload(lua_State *luaVM) {
@@ -663,6 +668,7 @@ public:
         lua_state::luaL_LoggedReg<"game", "getreadycheck", getreadycheck>(),
         lua_state::luaL_LoggedReg<"game", "toggleready", toggleready>(),
         lua_state::luaL_LoggedReg<"game", "fixready", fixready>(),
+        lua_state::luaL_LoggedReg<"game", "showmenuscene", showmenuscene>(),
         lua_state::luaL_LoggedReg<"game", "stopreadydownload",
                                   stopreadydownload>(),
         lua_state::luaL_LoggedReg<"game", "getsocialplayer", getsocialplayer>(),
