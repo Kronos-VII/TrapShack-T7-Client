@@ -802,6 +802,14 @@ if LUI.createMenu.Loading and CoD.Loading and not __trapshackLoadingWrapped then
   __trapshackLoadingWrapped = true
   local createLoading = LUI.createMenu.Loading
   local fadeInTime = CoD.Loading.FadeInTime
+  -- Maps and mods with a loading screen of their own keep it.
+  local function dress(menu, controller)
+    local own = game and game.ismodrawfile and game.ismodrawfile("ui_mp/T6/HUD/Loading.lua")
+    if menu and TrapShackLoadingLook and not own and Engine.DvarBool(nil, "trapshack_menuLook") then
+      TrapShackLoadingLook(menu, controller)
+    end
+    return menu
+  end
   LUI.createMenu.Loading = function(controller)
     local mode = Engine.DvarInt(nil, "trapshack_loadingScreen")
     if mode == 0 and Engine.DvarBool(nil, "cl_connected_to_dedi") then
@@ -809,7 +817,7 @@ if LUI.createMenu.Loading and CoD.Loading and not __trapshackLoadingWrapped then
     end
     CoD.Loading.FadeInTime = mode == 1 and 1 or fadeInTime
     if mode ~= 1 and mode ~= 2 or mode == 2 and not CoD.GetMapValue(Engine.GetCurrentMap(), "introMovie") then
-      return createLoading(controller)
+      return dress(createLoading(controller), controller)
     end
     local getClientCount = Engine.GetLobbyClientCount
     Engine.GetLobbyClientCount = function()
@@ -821,7 +829,7 @@ if LUI.createMenu.Loading and CoD.Loading and not __trapshackLoadingWrapped then
     if not ok then
       error(menu)
     end
-    return menu
+    return dress(menu, controller)
   end
 end
 )";
@@ -841,6 +849,10 @@ void *hks_package_require_stub(lua_State *state) {
 
   void *result = hks_package_require_hook.invoke<void *>(state);
   if (is_loading) {
+    std::string look;
+    if (utils::io::read_file(
+            game::get_data_path() / "lua" / "loading_look.lua", &look))
+      execute_raw_lua(look, "loading_look");
     execute_raw_lua(std::string(LOADING_SCREEN_OVERRIDE), "loading_screen");
   }
   return result;

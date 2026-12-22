@@ -24,6 +24,44 @@ local function toggle(controller, dvar, name, description)
   }, nil, updateDvar)
 end
 
+local function toggleOn(controller, dvar, name, description)
+  return CoD.OptionsUtility.CreateDvarSettings(controller, name, description, "QuickSettings_" .. dvar, dvar, {
+    { option = "MENU_DISABLED", value = 0 },
+    { option = "MENU_ENABLED", value = 1, default = true },
+  }, nil, updateDvar)
+end
+
+DataSources.TrapShackQuickSettingsMenus = DataSourceHelpers.ListSetup("TrapShackQuickSettingsMenus", function(controller)
+  return {
+    CoD.OptionsUtility.CreateDvarSettings(
+      controller,
+      "Menu Effects",
+      "Moving smoke, embers and light in the menus. Static shows a still picture, Low is for slower graphics cards.",
+      "QuickSettings_trapshack_menuEffects",
+      "trapshack_menuEffects",
+      {
+        { option = "Static", value = 0 },
+        { option = "Low", value = 1 },
+        { option = "High", value = 2, default = true },
+      },
+      nil,
+      updateDvar
+    ),
+    toggleOn(
+      controller,
+      "trapshack_menuLook",
+      "TrapShack Menus",
+      "Use the TrapShack menus and loading screens instead of the original ones. Restart the game to see the change."
+    ),
+    toggleOn(
+      controller,
+      "trapshack_matchIntro",
+      "Match Intro",
+      "Show the map and mode for a moment when a match starts."
+    ),
+  }
+end)
+
 DataSources.TrapShackQuickSettingsCinematics = DataSourceHelpers.ListSetup(
   "TrapShackQuickSettingsCinematics",
   function(controller)
@@ -484,6 +522,7 @@ DataSources.TrapShackQuickSettingsTabs = DataSourceHelpers.ListSetup("TrapShackQ
     tab("STATS", "MPStatsSettings", "Stats"),
     tab("VIDEO", "TrapShackQuickSettingsVideo", "Video"),
     tab("GAME", "TrapShackQuickSettingsGame", "Game"),
+    tab("MENUS", "TrapShackQuickSettingsMenus", "Menus"),
     tab("CINEMATICS", "TrapShackQuickSettingsCinematics", "Cinematics"),
     tab("XP", "TrapShackQuickSettingsXpBar", "XP"),
     tab("CONSOLE", "TrapShackQuickSettingsConsole", "Console"),

@@ -308,7 +308,32 @@ def key():
     save_rgba(np.dstack([np.full((h, w, 3), 255.0), a]), "key")
 
 
+def loading_shade():
+    """Darkens the map picture where the loading screen writes on it."""
+    w, h = 960, 540
+    y, x = np.mgrid[0:1:h * 1j, 0:1:w * 1j].astype(np.float32)
+    ease = lambda v: v * v * (3 - 2 * v)
+    low = ease(np.clip((y - 0.42) / 0.58, 0, 1))
+    a = 1 - (1 - low * 0.93) * (1 - ease(np.clip(1 - y / 0.3, 0, 1)) * 0.45) * (1 - ease(np.clip(1 - x / 0.5, 0, 1)) * 0.35)
+    # The logo is in the top right corner.
+    corner = np.clip(1 - np.hypot((x - 0.88) / 0.26, (y - 0.1) / 0.3), 0, 1)
+    a = 1 - (1 - a) * (1 - ease(corner) * 0.72) * 0.88
+    glow = low * np.exp(-((x - 0.12) / 0.42) ** 2) * 34
+    save_rgba(np.dstack([6 + glow, 4 + glow * 0.05, 6 + glow * 0.08, np.clip(a * 255 + rng.normal(0, 0.7, (h, w)), 0, 255)]), "loading_shade")
+
+
+
+def soft_shade():
+    """Behind the card at the start of a match, strongest where the text is."""
+    w, h = 420, 96
+    y, x = np.mgrid[-1:1:h * 1j, 0:1:w * 1j].astype(np.float32)
+    a = np.clip(1 - y * y, 0, 1) ** 1.5 * np.clip(1 - np.abs(x - 0.32) / 0.68, 0, 1) ** 0.8 * np.clip(x / 0.24, 0, 1)
+    save_rgba(np.dstack([np.zeros((h, w, 3)) + np.array([8, 3, 4]), a * 175]), "soft_shade")
+
+
 line()
 key()
 prompt()
+loading_shade()
+soft_shade()
 print(sum(f.stat().st_size for f in OUT.iterdir()) // 1024, "KB")

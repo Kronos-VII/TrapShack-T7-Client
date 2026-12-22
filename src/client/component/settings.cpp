@@ -76,6 +76,12 @@ public:
         "trapshack_loadingScreen", 0, 0, 2, game::dvarFlags_e::ARCHIVE,
         "Loading screen: 0 = default, 1 = map image, 2 = cinematic");
     game::register_dvar_bool(
+        "trapshack_menuLook", true, game::dvarFlags_e::ARCHIVE,
+        "Use the TrapShack menus and loading screens");
+    game::register_dvar_bool(
+        "trapshack_matchIntro", true, game::dvarFlags_e::ARCHIVE,
+        "Show the map and mode for a moment when a match starts");
+    game::register_dvar_bool(
         "trapshack_advancedBots", false, game::dvarFlags_e::ARCHIVE,
         "Multiplayer bots use the advanced AI from custom_bots.gsc");
 

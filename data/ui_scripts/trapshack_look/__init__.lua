@@ -3,6 +3,9 @@
 if not CoD.isFrontend or not CoD.LobbyButtons or not game or not game.showmenuscene then
   return
 end
+if not Engine.DvarBool(nil, "trapshack_menuLook") then
+  return
+end
 
 local FONT = "fonts/RefrigeratorDeluxe-Regular.ttf"
 local RED = { 0.898, 0.035, 0.078 }
@@ -512,6 +515,14 @@ local function styleListHeader(header)
   end
 end
 
+-- Above the border of the artwork instead of on it.
+local function raise(element)
+  if element then
+    local fromTop, fromBottom, top, bottom = element:getLocalTopBottom()
+    element:setTopBottom(fromTop, fromBottom, top - 26, bottom - 26)
+  end
+end
+
 -- Hints sit on the picture without a bar, all of them on the left.
 local function styleFooter(menu)
   local footer = childNamed(menu, "fe_FooterContainer")
@@ -544,6 +555,8 @@ local function styleFooter(menu)
     left:setLeftRight(true, false, 30, 360)
   end
   menu.tsNat = childNamed(footer, "fe_NAT")
+  raise(menu.tsNat)
+  raise(childNamed(menu, "ChatClientContainer"))
   hideForGood(childNamed(footer, "fe_InspectionViewButton"))
 end
 
