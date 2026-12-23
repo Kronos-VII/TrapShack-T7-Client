@@ -92,6 +92,7 @@ local function fill(controller)
           red1 = layer[5], green1 = layer[6], blue1 = layer[7], alpha1 = 255,
           gradientFill = 50, gradientAngle = 90, -- from the top to the bottom
           posx = 512, posy = 512, scalex = 510, scaley = 510,
+          materialId = layer[8] and layer[8] + 1 or 0, -- 0 is none
           materialScaleX = 128, materialScaleY = 128,
         })
       end

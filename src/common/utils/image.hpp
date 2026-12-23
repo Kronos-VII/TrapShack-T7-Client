@@ -58,5 +58,4 @@ private:
 };
 
 image load_image(const std::string &data);
-object create_bitmap(const image &img);
 } // namespace utils::image

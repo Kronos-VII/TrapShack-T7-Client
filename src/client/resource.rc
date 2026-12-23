@@ -65,7 +65,9 @@ END
 
 // Binary data
 ID_ICON               ICON   "resources/icon.ico"
-IMAGE_SPLASH          RCDATA "resources/splash.jpg"
+SPLASH_BACKGROUND     RCDATA "resources/splash_background.png"
+SPLASH_WORDMARK       RCDATA "resources/splash_wordmark.png"
+SPLASH_FONT           RCDATA "resources/inter.ttf"
 
 DW_MOTD               RCDATA "resources/dw/experiments_tu32.gz"
 DW_CARDS              RCDATA "resources/dw/featured_cards-english_tu32.gz"

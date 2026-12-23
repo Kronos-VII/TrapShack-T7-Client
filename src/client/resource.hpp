@@ -1,7 +1,7 @@
 #pragma once
 
 #define ID_ICON 102
-#define IMAGE_SPLASH 300
+#define SPLASH_BACKGROUND 300
 
 #define DW_MOTD 301
 #define DW_CARDS 302
@@ -12,3 +12,5 @@
 
 #define TLS_DLL 307
 #define CLIENT_DATA 308
+#define SPLASH_WORDMARK 309
+#define SPLASH_FONT 310

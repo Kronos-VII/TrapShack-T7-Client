@@ -1295,6 +1295,7 @@ local function styleHeader(parent, depth, inTitle)
     elseif inTitle then
       if id == "LUIText" then
         child:setTTF(BOLD)
+        child:setLetterSpacing(0) -- some are squeezed for the game's wide letters
       end
       if id == "FE_3dTitleInternal" or string.find(id, "^TextBox") then
         styleHeader(child, depth + 1, true)

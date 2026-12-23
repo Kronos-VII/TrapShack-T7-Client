@@ -122,6 +122,22 @@ struct emblem_picture {
 };
 static_assert(sizeof(emblem_picture) == 48);
 
+// A picture that can fill a layer of an emblem instead of a colour. This list
+// is just as old.
+struct emblem_material {
+  static constexpr size_t FIRST = 0x159B99A30;
+  GfxImage *swatch; // In the editor.
+  void *on_guns;
+  GfxImage *image;
+  const char *name;
+  const char *description;
+  uint8_t unknown[16];
+  int32_t id;
+  uint32_t unknown_again;
+  uint64_t page;
+};
+static_assert(sizeof(emblem_material) == 0x48);
+
 struct table_row {
   std::string table;
   size_t type_column = 0;
@@ -142,11 +158,12 @@ std::list<camo> camos;
 std::list<table_row> rows;
 
 // A part of our ready-made emblems that the editor does not offer on its own.
-struct hidden_shape {
+struct numbered_picture {
   int id;
   std::string image;
 };
-std::vector<hidden_shape> shapes;
+std::vector<numbered_picture> shapes;
+std::vector<numbered_picture> materials;
 std::list<loading_picture> pictures;
 std::unordered_set<int> cards;
 std::unordered_map<std::string, GfxImage *> ready;
@@ -183,9 +200,11 @@ void read_camos(const rapidjson::Document &list) {
   }
 }
 
-void read_shapes(const rapidjson::Document &list) {
-  for (const auto &entry : list["shapes"].GetArray())
-    shapes.push_back({entry["id"].GetInt(), entry["image"].GetString()});
+std::vector<numbered_picture> read_numbered(const rapidjson::Value &list) {
+  std::vector<numbered_picture> result;
+  for (const auto &entry : list.GetArray())
+    result.push_back({entry["id"].GetInt(), entry["image"].GetString()});
+  return result;
 }
 
 void read_rows(const rapidjson::Document &list) {
@@ -198,7 +217,7 @@ void read_rows(const rapidjson::Document &list) {
     made.id = entry["id"].GetString();
     for (const auto &cell : entry["cells"].GetObj())
       made.cells[std::stoul(cell.name.GetString())] = cell.value.GetString();
-    if (made.type == "background")
+    if (made.type == "background" && !entry.HasMember("hidden"))
       cards.insert(std::stoi(made.id));
   }
   for (const auto &text : list["texts"].GetObj())
@@ -210,7 +229,8 @@ bool read_list(rapidjson::Document &list) {
   return utils::io::read_file(folder() / "armory.json", &data) &&
          !list.Parse(data.data(), data.size()).HasParseError() &&
          list.IsObject() && list.HasMember("camos") && list.HasMember("rows") &&
-         list.HasMember("shapes") && list.HasMember("texts");
+         list.HasMember("shapes") && list.HasMember("materials") &&
+         list.HasMember("texts");
 }
 
 // Colours look right only when the game knows they are colours. Shine and
@@ -457,14 +477,29 @@ void fill_emblem_pictures() {
              emblem_picture::ICONS))
       return;
   }
-  // These come after the game's own, each once the one before it is in.
+  // Most come after the game's own, each once the one before it is in.
+  static constexpr auto NAMELESS = "";
   for (const auto &shape : shapes) {
-    if (shape.id != count)
+    if (shape.id > count || shape.id >= emblem_picture::ROOM)
+      return;
+    if (fill(shape.id, shape.image, NAMELESS, emblem_picture::HIDDEN)) {
+      if (shape.id == count)
+        *reinterpret_cast<int32_t *>(list + emblem_picture::COUNT) = count + 1;
+      return;
+    }
+  }
+}
+
+void fill_emblem_materials() {
+  auto *entries = reinterpret_cast<emblem_material *>(
+      game::relocate(emblem_material::FIRST));
+  for (const auto &material : materials) {
+    auto &entry = entries[material.id];
+    // Its number shows that this is the list we know, and that it is ready.
+    if (entry.id != material.id || !entry.name)
       continue;
-    if (shape.id < emblem_picture::ROOM &&
-        fill(shape.id, shape.image, "", emblem_picture::HIDDEN))
-      *reinterpret_cast<int32_t *>(list + emblem_picture::COUNT) = count + 1;
-    return;
+    if (auto *image = menu_scene::find_image(material.image.c_str()))
+      entry.image = image;
   }
 }
 
@@ -474,6 +509,7 @@ void update() {
   fill_tables();
   name_camos();
   fill_emblem_pictures();
+  fill_emblem_materials();
   if (ready.empty() && pictures.empty())
     start_pictures();
   finish_pictures();
@@ -572,7 +608,8 @@ struct component final : client_component {
     if (rapidjson::Document list; read_list(list)) {
       read_camos(list);
       read_rows(list);
-      read_shapes(list);
+      shapes = read_numbered(list["shapes"]);
+      materials = read_numbered(list["materials"]);
     }
     scheduler::loop(update, scheduler::pipeline::main,
                     std::chrono::milliseconds(200));

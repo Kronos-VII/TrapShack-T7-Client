@@ -4,7 +4,8 @@
 
 - New look for the whole game: Press Start, the mode cards, Zombies, Multiplayer and Campaign have new black and red artwork with a clean frame, new lettering and one smooth change between all pages. Loading screens and the start of a match match it.
 - Low smoke drifts behind the menus. It is worked out live by the graphics card, so it curls and never repeats. TrapShack Settings, Menus has Static, Low and High, or go back to the original menus.
-- New TrapShack camos, emblems and calling cards. Friends see them when they have this version too.
+- New startup window that matches the menus, sharp at every Windows scaling.
+- New TrapShack camos, two TTU calling cards and four emblems: TrapShack Mascot, TTU Black, TTU Transparent and JS TrapShack. Friends need this version too to see them.
 - Arena, Theater and the world leaderboards are gone from the menus. They only worked on the official servers.
 - Fixed two rare crashes while the game starts or opens a lobby.
 - Fixed the original menus showing up now and then when the game started a little slower.

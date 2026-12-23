@@ -40,17 +40,4 @@ image load_image(const std::string &data) {
 
   return res;
 }
-
-object create_bitmap(const image &img) {
-  auto copy = img.data;
-
-  for (size_t i = 0; i < (img.width * img.height); ++i) {
-    auto &r = copy[i * 4 + 0];
-    auto &b = copy[i * 4 + 2];
-    std::swap(r, b);
-  }
-
-  return CreateBitmap(static_cast<int>(img.width), static_cast<int>(img.height),
-                      4, 8, copy.data());
-}
 } // namespace utils::image

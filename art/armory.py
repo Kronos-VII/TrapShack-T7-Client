@@ -1,4 +1,5 @@
-# Draws the camos, calling cards and emblems in data/armory.
+# Draws the camos in data/armory and gets the calling cards and emblems ready for the game.
+# Those come from art/ttu, exactly as they were handed over, and from art/approved.
 # Run from the project folder: .tools/venv/Scripts/python.exe art/armory.py
 import json
 import math
@@ -10,6 +11,7 @@ from scipy import ndimage
 
 OUT = Path('data/armory')
 ART = Path('art/approved')
+TTU = Path('art/ttu')
 RED, DEEP, BLACK = (229, 9, 20), (104, 4, 10), (9, 7, 8)
 ASH, WHITE, STEEL = (44, 40, 42), (236, 234, 232), (168, 168, 172)
 S = 4  # shapes are drawn larger and made small, so that edges are smooth
@@ -103,19 +105,14 @@ def cross(size, long=False):
     return mask
 
 
-# Cut like the blades of the T7 logo.
-def blade_t(x, w, lean=0.10):
-    return [[(x - 0.03 + lean, 0.13), (x + w + 0.05 + lean, 0.08), (x + w - 0.035 + lean, 0.255), (x + 0.045 + lean, 0.275)],
-            [(x + w * 0.42 + lean, 0.20), (x + w * 0.80 + lean, 0.19), (x + w * 0.52, 0.70), (x + w * 0.02, 0.95), (x + w * 0.22, 0.66)]]
-
-
-def blade_u(x, w, lean=0.10):
-    return [[(x + lean + 0.01, 0.16), (x + w * 0.40 + lean, 0.12), (x + w * 0.33 + 0.02, 0.66), (x + w * 0.42, 0.735), (x + w * 0.56, 0.68),
-             (x + w * 0.68 + lean, 0.13), (x + w * 1.12 + lean, 0.05), (x + w * 0.96 + 0.01, 0.74), (x + w * 0.56, 0.90), (x + w * 0.12, 0.88), (x - 0.02, 0.72)]]
-
-
 def ttu(size):
-    return polygon(size, blade_t(0.0, 0.26) + blade_t(0.29, 0.26) + blade_u(0.62, 0.27)).resize((size, size), Image.LANCZOS)
+    # The lettering of the Tweak Utility, in a square.
+    logo = Image.open(TTU / 'TTU-Emblem-Transparent-2048x2048.png').getchannel('A')
+    logo = logo.crop(logo.getbbox())
+    side = int(logo.width * 1.04)
+    out = Image.new('L', (side, side))
+    out.paste(logo, ((side - logo.width) // 2, (side - logo.height) // 2))
+    return out.resize((size, size), Image.LANCZOS)
 
 
 def ape(size):
@@ -134,52 +131,6 @@ def ape(size):
     d.arc([0.24 * k, 0.50 * k, 0.76 * k, 0.80 * k], 20, 160, fill=0, width=int(k * 0.026))
     d.arc([0.20 * k, 0.51 * k, 0.80 * k, 0.99 * k], 195, 250, fill=0, width=int(k * 0.018))
     d.arc([0.20 * k, 0.51 * k, 0.80 * k, 0.99 * k], 290, 345, fill=0, width=int(k * 0.018))
-    return im.resize((size, size), Image.LANCZOS)
-
-
-def smooth(points, n=14):
-    out = []
-    for i in range(len(points)):
-        a, b, c, d = (np.array(points[(i + j) % len(points)], float) for j in (-1, 0, 1, 2))
-        for t in np.linspace(0, 1, n, endpoint=False):
-            out.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3)))
-    return out
-
-
-def bong(size):
-    # Colour on nothing: dark glass, red water, a leaf on the front.
-    k = size * S
-    im = Image.new('RGBA', (k, k))
-    P = lambda ps: [(x * k, y * k) for x, y in ps]
-    body = [(0.435, 0.10), (0.435, 0.50), (0.27, 0.80), (0.255, 0.90), (0.29, 0.94), (0.71, 0.94), (0.745, 0.90), (0.73, 0.80), (0.565, 0.50), (0.565, 0.10)]
-    stem = [(0.665, 0.66), (0.705, 0.70), (0.845, 0.555), (0.805, 0.515)]
-    bowl = [(0.765, 0.475), (0.90, 0.445), (0.885, 0.56), (0.825, 0.575)]
-    lip = [(0.405, 0.065), (0.595, 0.065), (0.595, 0.115), (0.405, 0.115)]
-    shape = Image.new('L', (k, k))
-    d = ImageDraw.Draw(shape)
-    for p in (body, stem, bowl, lip):
-        d.polygon(P(p), fill=255)
-    shape = shape.filter(ImageFilter.GaussianBlur(k * 0.006)).point(lambda v: 255 if v > 127 else 0)
-    outer = shape.filter(ImageFilter.GaussianBlur(k * 0.012)).point(lambda v: 255 if v > 30 else 0).filter(ImageFilter.GaussianBlur(S * 0.6))
-    inner = shape.filter(ImageFilter.GaussianBlur(k * 0.010)).point(lambda v: 255 if v > 222 else 0)
-    y, x = np.mgrid[0:k, 0:k] / k
-    glass = np.zeros((k, k, 3)) + np.array(BLACK) + (np.clip(1 - np.abs(x - 0.42) * 6, 0, 1) ** 2)[..., None] * 60
-    water = (y > 0.665 + 0.006 * np.sin(x * 60))[..., None]
-    red = np.array(DEEP) + (np.array(RED) - np.array(DEEP)) * np.clip((0.96 - y) * 3.4, 0, 1)[..., None] + (np.clip(1 - np.abs(x - 0.36) * 9, 0, 1) ** 2)[..., None] * 40
-    glass = np.where(water, red, glass)
-    im.paste(Image.new('RGBA', (k, k), RED + (255,)), (0, 0), outer)
-    im.paste(Image.fromarray(np.clip(glass, 0, 255).astype('uint8')).convert('RGBA'), (0, 0), inner)
-    d = ImageDraw.Draw(im)
-    for yy in (0.165, 0.50):  # rings on the neck
-        d.rounded_rectangle([0.405 * k, yy * k, 0.595 * k, (yy + 0.032) * k], radius=k * 0.012, fill=RED)
-    d.rounded_rectangle([0.462 * k, 0.225 * k, 0.480 * k, 0.465 * k], radius=k * 0.008, fill=(255, 150, 150, 255))
-    for bx, by, r in ((0.40, 0.80, 0.013), (0.61, 0.76, 0.016), (0.64, 0.85, 0.010), (0.36, 0.87, 0.009), (0.56, 0.71, 0.008)):
-        d.ellipse([(bx - r) * k, (by - r) * k, (bx + r) * k, (by + r) * k], outline=(255, 190, 190, 255), width=int(k * 0.004))
-    l = leaf(int(k * 0.25 / S), False).resize((int(k * 0.25),) * 2, Image.LANCZOS)
-    im.paste(Image.new('RGBA', l.size, WHITE + (255,)), (int(k * 0.375), int(k * 0.685)), l)
-    ember = Image.new('RGBA', (k, k))
-    ImageDraw.Draw(ember).ellipse([0.775 * k, 0.42 * k, 0.895 * k, 0.49 * k], fill=(255, 120, 60, 255))
-    im.alpha_composite(ember.filter(ImageFilter.GaussianBlur(k * 0.006)))
     return im.resize((size, size), Image.LANCZOS)
 
 
@@ -393,7 +344,7 @@ def camos(n=1024):
     # TTU, letters in rows
     word = ttu(400)
     # Every other row is turned round: guns lay the pattern on either way up.
-    rows = [(x * n / 4 + (n / 8 if y % 2 else 0), y * n / 6 + n / 12, 205, 180 * (y % 2)) for y in range(6) for x in range(4)]
+    rows = [(x * n / 3 + (n / 6 if y % 2 else 0), y * n / 8 + n / 16, 300, 180 * (y % 2)) for y in range(8) for x in range(3)]
     a = scatter(n, word, [p for i, p in enumerate(rows) if i % 3])
     b = scatter(n, word, [p for i, p in enumerate(rows) if not i % 3])
     ground = np.array(BLACK) + stretch(swirl(n, 83, 0.6), 30, 99)[..., None] ** 2 * np.array([92, 4, 10])
@@ -434,17 +385,16 @@ def camos(n=1024):
     return made
 
 
-T7_EDGE = [(0, 0), (1, 0), (1, 0.55), (0.53, 0.97), (0.36, 0.90), (0.19, 1), (0, 1)]
+# Around the red T7 in its part of the wordmark, without the lettering below.
+T7_BOX = (680, 40, 1440, 430)
+T7_EDGE = [(0, 0), (1, 0), (1, .22), (.665, .72), (.526, .878), (.408, .977), (.395, .897), (.197, .84), (.155, .833),
+           (.115, .885), (.085, .885), (0, .615)]
 
 
 def t7_mark(size):
-    logo = Image.open('data/menus/logo.png').convert('RGBA')
-    a = np.asarray(logo).copy()
-    w, h = logo.size
-    # Only the red T7 above the lettering.
-    part = a[: int(h * 0.375), int(w * 0.30): int(w * 0.66)].astype(float)
+    part = np.asarray(Image.open('art/menu/wordmark.webp').convert('RGBA').crop(T7_BOX)).astype(float)
     alpha = part[..., 3:4] / 255
-    colour = np.where(alpha > 0.02, part[..., :3] / np.maximum(alpha, 0.02), 0).clip(0, 255)
+    colour = part[..., :3]
     red = np.clip((colour[..., 0] - colour[..., 1:3].max(-1) - 26) / 40, 0, 1)
     part = np.dstack([colour, alpha[..., 0] * red * 255])
     im = Image.fromarray(part.astype('uint8'))
@@ -459,27 +409,21 @@ def t7_mark(size):
     return out.resize((size, size), Image.LANCZOS)
 
 
-# ---- emblem pictures ----
-def coloured(mask, top, low):
-    n = mask.width
-    t = np.linspace(0, 1, n)[:, None, None]
-    c = np.array(top) * (1 - t) + np.array(low) * t
-    im = picture(np.broadcast_to(c, (n, n, 3))).convert('RGBA')
-    im.putalpha(mask)
-    return im
-
-
-def outlined(im, *rings):
-    # Rings around the shape, the inner one first.
-    n = im.width
-    total = Image.new('RGBA', (n, n))
-    for width, colour in reversed(rings):
-        a = im.getchannel('A').filter(ImageFilter.GaussianBlur(width * 0.55)).point(lambda v: min(255, v * 9))
-        ring = Image.new('RGBA', (n, n), colour + (255,))
-        ring.putalpha(a)
-        total.alpha_composite(ring)
-    total.alpha_composite(im)
-    return total
+# ---- emblems ----
+# The game draws an emblem as layers: a shape each, filled with one colour that may run into a second,
+# or with one of its materials, which are pictures. These are the shapes, from the back to the front.
+BLACK_FILL = ((8, 7, 8), (8, 7, 8))
+RED_FILL, CUT_FILL = (RED, RED), ((139, 8, 17), (139, 8, 17))
+NO_FILL = ((255, 255, 255), (255, 255, 255))
+TTU_LAYERS = [('ttu_cut', CUT_FILL), ('ttu_main', RED_FILL)]
+EMBLEMS = [
+    ('mascot', 'TrapShack Mascot', [('mascot', NO_FILL, 'mascot')]),
+    ('ttu_black', 'TTU Black', [('square', ((0, 0, 0), (0, 0, 0)))] + TTU_LAYERS),
+    ('ttu_clear', 'TTU Transparent', TTU_LAYERS),
+    ('trapshack', 'JS TrapShack', [
+        ('trapshack_base', BLACK_FILL), ('trapshack_main', ((176, 6, 14), (110, 2, 8))),
+        ('trapshack_bright', ((255, 40, 40), (240, 16, 22))), ('trapshack_white', ((236, 230, 230), (190, 184, 184)))]),
+]
 
 
 def fit(im, size, part=0.90):
@@ -492,85 +436,29 @@ def fit(im, size, part=0.90):
     return out
 
 
-def filled(mask):
-    # The shape without its engraved lines.
-    return mask.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.MinFilter(9)).point(lambda v: 255 if v > 100 else v)
-
-
-def emblems(n=512):
-    k = n * 2
-    made = {}
-    red_leaf = coloured(leaf(k), (255, 36, 40), (168, 5, 14))
-    dark = Image.new('RGBA', (k, k), BLACK + (255,)); dark.putalpha(leaf(k, False))
-    dark.alpha_composite(red_leaf)
-    made['leaf'] = outlined(dark, (14, BLACK), (30, RED))
-    made['t7'] = outlined(fit(t7_mark(k), k, 0.8), (14, BLACK), (26, (120, 6, 12)))
-    word = coloured(ttu(k), (255, 40, 42), (150, 4, 12))
-    made['ttu'] = outlined(fit(word, k, 0.80), (16, BLACK), (30, RED))
-    made['trapshack'] = Image.open(ART / 'js-trapshack-badge.webp').convert('RGBA')
-    for name, metal, line, ring in (('cross_red', ((255, 40, 42), (120, 4, 10)), BLACK, RED), ('cross_white', ((255, 255, 255), (176, 176, 182)), (22, 20, 21), WHITE)):
-        c = cross(int(k * 0.84), True)
-        c = fit(coloured(c, *metal), k, 0.82)
-        under = Image.new('RGBA', (k, k), line + (255,)); under.putalpha(filled(c.getchannel('A')))
-        under.alpha_composite(c)
-        made[name] = outlined(under, (16, line), (30, ring))
-    b = fit(bong(k), k, 0.86)
-    made['bong'] = outlined(b, (14, BLACK))
-    face = coloured(ape(k), (240, 20, 28), (150, 4, 12))
-    solid = Image.new('RGBA', (k, k), BLACK + (255,)); solid.putalpha(filled(ape(k)).filter(ImageFilter.MaxFilter(41)))
-    solid.alpha_composite(face)
-    made['ape'] = outlined(solid, (8, BLACK), (24, RED))
-    # A skull with a leaf behind it
-    skull = Image.open('data/menus/icon_skull.png').convert('RGBA')
-    skull = fit(skull, int(k * 0.50), 1.0)
-    a = skull.getchannel('A')
-    white = coloured(a, (250, 246, 244), (178, 170, 170))
-    back = Image.new('RGBA', (k, k))
-    back.alpha_composite(made['leaf'])
-    room = Image.new('RGBA', (k, k))
-    plate = Image.new('RGBA', white.size, BLACK + (255,)); plate.putalpha(filled(a.filter(ImageFilter.MaxFilter(21)).filter(ImageFilter.MinFilter(5))))
-    plate.alpha_composite(white)
-    room.alpha_composite(plate, (int(k * 0.25), int(k * 0.46)))
-    back.alpha_composite(outlined(room, (14, BLACK)))
-    made['skull'] = back
-    # White leaf on a red disc
-    disc = Image.new('RGBA', (k, k)); d = ImageDraw.Draw(disc)
-    d.ellipse([k * .04, k * .04, k * .96, k * .96], fill=WHITE + (255,)); d.ellipse([k * .065, k * .065, k * .935, k * .935], fill=BLACK + (255,)); d.ellipse([k * .10, k * .10, k * .90, k * .90], fill=RED + (255,))
-    disc.alpha_composite(outlined(fit(coloured(leaf(k), WHITE, (214, 210, 208)), k, 0.62), (12, BLACK)))
-    made['leaf_white'] = disc
-    return {name: fit(im, k, 0.96) for name, im in made.items()}
-
-
-# The game draws an emblem as layers: a shape each, filled with one colour that may run into a second.
-# These cut each picture above into such shapes, from the back to the front.
-RED_FILL, DEEP_FILL = ((255, 30, 36), (150, 4, 12)), ((176, 6, 14), (110, 2, 8))
-BLACK_FILL = ((8, 7, 8), (8, 7, 8))
-WHITE_FILL = ((255, 255, 255), (186, 184, 188))
-LAYERS = {
-    'leaf': [('main', RED_FILL)],
-    't7': [('main', DEEP_FILL), ('bright', ((255, 44, 44), (224, 14, 22)))],
-    'ttu': [('main', RED_FILL)],
-    'trapshack': [('main', DEEP_FILL), ('bright', ((255, 40, 40), (240, 16, 22))), ('white', ((236, 230, 230), (190, 184, 184)))],
-    'cross_red': [('main', RED_FILL)],
-    'cross_white': [('main', WHITE_FILL)],
-    'bong': [('main', RED_FILL), ('white', WHITE_FILL)],
-    'ape': [('main', RED_FILL)],
-    'skull': [('main', RED_FILL), ('white', WHITE_FILL)],
-    'leaf_white': [('main', ((236, 14, 22), (196, 6, 14))), ('white', WHITE_FILL)],
-}
-
-
-def shapes(im, n=512):
+def channels(im):
     a = np.asarray(im.convert('RGBA'), float)
-    r, g, b, alpha = (a[..., i] for i in range(4))
+    return [a[..., i] for i in range(4)]
+
+
+def shapes():
+    r, g, b, alpha = channels(fit(Image.open(ART / 'js-trapshack-badge.webp').convert('RGBA'), 1024, 0.96))
     solid = alpha / 255
     # How far a pixel is from black, from red and from dark red, as edges that can be cut at a half.
-    cuts = {'base': solid, 'main': solid * np.clip(r / 150, 0, 1), 'bright': solid * np.clip(r / 390, 0, 1),
-            'white': solid * np.clip(np.minimum(g, b) / 220, 0, 1)}
-    return {name: distance(cut, n) for name, cut in cuts.items()}
+    made = {'trapshack_base': distance(solid), 'trapshack_main': distance(solid * np.clip(r / 150, 0, 1)),
+            'trapshack_bright': distance(solid * np.clip(r / 390, 0, 1)),
+            'trapshack_white': distance(solid * np.clip(np.minimum(g, b) / 220, 0, 1))}
+    # The two reds of the lettering never touch, so each part belongs to one of them.
+    r, g, b, alpha = channels(Image.open(TTU / 'TTU-Emblem-Transparent-2048x2048.png'))
+    for name, one in (('ttu_main', r > 184), ('ttu_cut', r <= 184)):
+        made[name] = distance(alpha / 255 * one, 1024, 40)
+    made['mascot'] = distance(channels(Image.open(TTU / 'TTU-Leaf-Mascot-Transparent.png'))[3] / 255, 1024)
+    made['square'] = Image.new('RGBA', (16, 16), (255, 255, 255, 255))
+    made['none'] = Image.new('RGBA', (16, 16), (0, 0, 0, 255))
+    return made
 
 
-def distance(cut, n, reach=20):
+def distance(cut, n=512, reach=20):
     # The game cuts a picture at half of its brightness, so brightness has to say how far the edge is.
     # That keeps the edge sharp at any size.
     cut = ndimage.gaussian_filter(cut, 0.8)
@@ -586,84 +474,19 @@ def distance(cut, n, reach=20):
     return Image.merge('RGBA', (grey, grey, grey, Image.new('L', (n, n), 255)))
 
 
-# ---- calling cards ----
-def cards(camo, icon, size=(960, 240)):
-    w, h = size
-    made = {}
+def under_the_shape(picture):
+    """The game draws a layer's picture a touch larger than its shape, and lower and further right (measured in it)."""
+    room = 32
+    grown = Image.fromarray(np.pad(np.asarray(picture), ((room, room), (room, room), (0, 0)), mode='edge'))
+    return grown.transform(picture.size, Image.AFFINE, (1.0121, 0, room + 2.71, 0, 1.0121, room + 3.43), Image.BICUBIC)
 
-    def smoke_strip(seed, colour, dark=BLACK):
-        f = stretch(swirl(w, seed, 0.6), 22, 99.6)[(w - h) // 2:(w + h) // 2]
-        return picture(np.array(dark) + f[..., None] ** 1.7 * (np.array(colour) - np.array(dark))).convert('RGBA')
 
-    def finish(im, colour=RED):
-        shade = np.ones((h, w))
-        x = np.abs(np.linspace(-1, 1, w))[None, :] ** 6; y = np.abs(np.linspace(-1, 1, h))[:, None] ** 4
-        shade = 1 - 0.55 * np.clip(x + y, 0, 1)
-        im = picture(np.asarray(im.convert('RGB'), float) * shade[..., None])
-        d = ImageDraw.Draw(im)
-        d.rectangle([0, 0, w - 1, h - 1], outline=colour, width=4)
-        return im
-
-    def put(im, name, height, at, glow=RED, angle=0):
-        i = icon[name].resize((height, height), Image.LANCZOS).rotate(angle, Image.BICUBIC, expand=True)
-        full = Image.new('RGBA', im.size)
-        full.alpha_composite(i, (int(at - i.width / 2), int((h - i.height) / 2))) if i.height <= h and at - i.width / 2 >= 0 else full.paste(i, (int(at - i.width / 2), int((h - i.height) / 2)))
-        light = Image.new('RGBA', im.size, glow + (255,)); light.putalpha(full.getchannel('A').filter(ImageFilter.GaussianBlur(16)).point(lambda v: int(v * 0.6)))
-        im.alpha_composite(light)
-        im.alpha_composite(full)
-
-    # The lettering of the banner, without the sign next to it.
-    banner = Image.open(ART / 'js-trapshack-banner.webp').convert('RGB')
-    part = banner.crop((342, 6, 342 + 1294, 337))
-    made['trapshack'] = finish(part.resize((int(1294 * h / 331), h), Image.LANCZOS).crop((18, 0, 18 + 920, h)).resize(size, Image.LANCZOS))
-
-    im = smoke_strip(211, (190, 6, 16))
-    word = coloured(ttu(800), (255, 48, 48), (170, 4, 14))
-    word = word.crop(word.getchannel('A').getbbox())
-    word = word.resize((430, 176), Image.LANCZOS)
-    full = Image.new('RGBA', size); full.alpha_composite(word, (265, 30))
-    im.alpha_composite(Image.composite(Image.new('RGBA', size, (0, 0, 0, 255)), Image.new('RGBA', size), full.getchannel('A').filter(ImageFilter.GaussianBlur(9)).point(lambda v: min(255, v * 3))))
-    edge = full.getchannel('A').filter(ImageFilter.MaxFilter(7)); im.paste(Image.new('RGBA', size, WHITE + (255,)), (0, 0), edge)
-    im.alpha_composite(full)
-    put(im, 'cross_red', 190, 130, angle=0); put(im, 'cross_red', 190, w - 130)
-    made['ttu'] = finish(im)
-
-    # Leaf, bong, leaf, with real room for smoke
-    im = smoke_strip(233, (150, 5, 13))
-    rise = stretch(swirl(w, 241, 0.75), 45, 99.7)[(w - h) // 2:(w + h) // 2] ** 1.6
-    for at, s, a in ((90, 210, 24), (260, 150, -14), (w - 260, 150, 14), (w - 90, 210, -24)):
-        put(im, 'leaf', s, at, angle=a)
-    veil = Image.new('RGBA', size, (232, 214, 214, 255)); veil.putalpha(picture(rise * 120).convert('L'))
-    im.alpha_composite(veil)
-    put(im, 'bong', 226, w // 2)
-    made['session'] = finish(im)
-
-    im = smoke_strip(251, (205, 7, 16))
-    put(im, 't7', 214, w // 2)
-    d = ImageDraw.Draw(im)
-    for m in (0, 1):
-        for i in range(5):
-            x = 60 + i * 52
-            p = [(x + 26, 78), (x + 48, 78), (x + 18, 162), (x - 4, 162)]
-            d.polygon([(w - a - 10 if m else a, b) for a, b in p], fill=RED + (int(90 + 33 * i),))
-    made['t7'] = finish(im)
-
-    tile = camo['weed_c.png'].resize((620, 620), Image.LANCZOS)
-    strip = Image.new('RGB', size); strip.paste(tile, (0, -160)); strip.paste(tile, (620, -160))
-    made['leaves'] = finish(strip)
-    for name, source in (('cross_black', 'cross_black_c.png'), ('cross_white', 'cross_white_c.png')):
-        tile = camo[source].resize((640, 640), Image.LANCZOS)
-        strip = Image.new('RGB', size); strip.paste(tile, (0, -80)); strip.paste(tile, (640, -80))
-        strip = strip.convert('RGBA')
-        band = Image.new('RGBA', size); ImageDraw.Draw(band).ellipse([w / 2 - 230, -120, w / 2 + 230, h + 120], fill=(BLACK if name == 'cross_black' else WHITE) + (235,))
-        strip.alpha_composite(band.filter(ImageFilter.GaussianBlur(44)))
-        put(strip, 'cross_red' if name == 'cross_black' else 'cross_white', 224, w // 2, RED if name == 'cross_black' else (90, 88, 90))
-        made[name] = finish(strip, RED if name == 'cross_black' else WHITE)
-    neb = camo['nebula_flat'].resize((960, 960), Image.LANCZOS).crop((0, 330, 960, 570)).convert('RGBA')
-    made['nebula'] = finish(neb)
-    main = Image.open(ART / 'main.webp').convert('RGB')
-    made['horde'] = main
-    return made, finish
+def without_edge(path):
+    # The colours of a picture carried on past its outline, which the shape cuts out. Nothing shines through there.
+    a = np.asarray(Image.open(path).convert('RGBA'))
+    solid = a[..., 3] > 250
+    nearest = ndimage.distance_transform_edt(~solid, return_distances=False, return_indices=True)
+    return Image.fromarray(a[..., :3][tuple(nearest)])
 
 
 # ---- the list the game reads ----
@@ -691,20 +514,19 @@ LIFTED = ('weed_c.png', 'ape_c.png', 'ttu_c.png', 'trapshack_c.png')
 CAMO_PICTURES = {'matter': 'matter_e.png', 'nebula': 'nebula_flat', 'kush': 'weed_c.png', 'glow': 'weed_e.png', 'hell': 'hell_e.png'}
 # Numbers the game has but shows nobody: copies of one tournament camo and blank cards.
 CAMO_SLOTS = [91, 92, 94, 100, 101, 102, 108, 110, 114, 115]
-CARD_SLOTS = [684, 685, 687, 693, 695, 701, 703, 707, 708]
-# Pictures left over from Black Ops II medals and signs.
-ICON_SLOTS = [32, 33, 34, 45, 57, 60, 64, 68, 77, 80]
-# The first number after the game's own pictures.
-FIRST_SHAPE = 345
-# What the pictures are called in the editor, where they have no colour of their own.
-SHAPES = {'leaf': 'Kush Leaf', 'cross_red': 'Cross', 'cross_white': 'Bold Cross', 'ape': 'Ape', 'leaf_white': 'Leaf Badge'}
+CARDS = [(685, 'ttu_black', 'TTU Black & Red', 'TTU-Calling-Card-Black-2048x512.png'),
+         (687, 'ttu_smoke', 'TTU Crimson Smoke', 'TTU-Mascot-Smoky-Calling-Card-2048x512.png')]
+# Whoever still wears a card that is gone gets the first of these.
+OLD_CARDS = [684, 693, 695, 701, 703, 707, 708]
+# Saved emblems hold these numbers, so none is ever used for something else. "none" is what is left of old ones.
+SHAPES = {'none': [32, 33, 34, 57, 60, 64, 68, 77, 80, 345, 346, 347, 348, *range(352, 361)],
+          'trapshack_main': [45], 'trapshack_base': [349], 'trapshack_bright': [350], 'trapshack_white': [351],
+          'mascot': [361], 'square': [362], 'ttu_cut': [363], 'ttu_main': [364]}
+OFFERED = {'trapshack_main': 'JS TrapShack'}  # in the emblem editor, too
+# A material the game has but shows nobody.
+MATERIALS = {'mascot': 33}
 HOSTS = ['pistol_kard_camo1', 'pistol_kard_camo2', 'pistol_kard_camo3', 'shotty_870mcs_camo1', 'shotty_870mcs_camo2',
          'shotty_870mcs_camo3', 'shield_camo1', 'shield_camo2', 'shield_camo3', 'knife_base_camo2']
-CARDS = [('trapshack', 'JS TrapShack'), ('ttu', 'TTU'), ('session', 'Smoke Session'), ('t7', 'T7'), ('leaves', 'Red Kush'),
-         ('cross_black', 'Black Cross'), ('cross_white', 'White Cross'), ('nebula', 'Red Nebula'), ('horde', 'Black Ops III')]
-ICONS = [('leaf', 'Red Leaf'), ('t7', 'T7'), ('ttu', 'TTU'), ('trapshack', 'JS TrapShack'), ('cross_red', 'Red Cross'),
-         ('cross_white', 'White Cross'), ('bong', 'Bong'), ('ape', 'Red Ape'), ('skull', 'Kush Skull'), ('leaf_white', 'White Leaf')]
-
 
 def listing():
     out = {'camos': [], 'rows': [], 'texts': {}}
@@ -724,56 +546,52 @@ def listing():
                              'textures': {str(k): v for k, v in textures.items()}, 'values': {str(k): v for k, v in values.items()}})
         row('weapons/common/weaponoptions', 'camo', 0, slot, {4: str(slot + 1)})
         row('weapons/common/attachmenttable', 'camo', 0, slot, {3: key, 6: f'trapshack_item_camo_{name}', 7: key, 8: key, 21: ''})
-    for slot, (name, words) in zip(CARD_SLOTS, CARDS):
+    for slot, name, words, _ in CARDS:
         row('emblems/backgrounds', 'background', 1, slot, {3: f'trapshack_item_card_{name}', 4: text('card', name, words), 10: '', 11: ''})
-    for slot, (name, words) in zip(ICON_SLOTS, ICONS):
-        row('emblems/emblemicons', 'decal', 1, slot, {3: f'trapshack_item_shape_{name}_main',
-                                                      4: text('icon', name, SHAPES.get(name, words)), 8: 'icon'})
-    # The other shapes of our emblems, which the editor does not offer on their own.
-    number = FIRST_SHAPE
-    out['shapes'], out['emblems'] = [], []
-    for slot, (name, words) in zip(ICON_SLOTS, ICONS):
-        layers = []
-        for part, fill in [('base', BLACK_FILL)] + LAYERS[name]:
-            icon = slot
-            if part != 'main':
-                icon, number = number, number + 1
-                out['shapes'].append({'id': icon, 'image': f'trapshack_item_shape_{name}_{part}'})
-            layers.append({'icon': icon, 'from': list(fill[0]), 'to': list(fill[1])})
-        # The game puts EM_ in front, and has room for 15 letters.
-        short = f'TS_{name}'.upper()[:15]
-        out['texts']['EM_' + short] = words
-        out['emblems'].append({'name': short, 'layers': layers})
+    for slot in OLD_CARDS:
+        row('emblems/backgrounds', 'background', 1, slot, {3: f'trapshack_item_card_{CARDS[0][1]}'})
+        out['rows'][-1]['hidden'] = True
+    out['shapes'] = []
+    for number, name in sorted((n, name) for name, numbers in SHAPES.items() for n in numbers):
+        if name in OFFERED:
+            row('emblems/emblemicons', 'decal', 1, number,
+                {3: f'trapshack_item_shape_{name}', 4: text('icon', name, OFFERED[name]), 8: 'icon'})
+        else:
+            out['shapes'].append({'id': number, 'image': f'trapshack_item_shape_{name}'})
+    out['materials'] = [{'id': number, 'image': f'trapshack_item_material_{name}'} for name, number in MATERIALS.items()]
+    for name, words, _ in EMBLEMS:
+        out['texts'][f'EM_TS_{name.upper()}'] = words
     return out
 
 
-def emblem_script(emblems):
-    lines = ['-- Written by art/armory.py: our ready-made emblems, layers from the back to the front.', 'return {']
-    for e in emblems:
-        lines.append(f"  {{ name = \"{e['name']}\", layers = {{")
-        for one in e['layers']:
-            colours = ', '.join(str(v) for v in one['from'] + one['to'])
-            lines.append(f"    {{ {one['icon']}, {colours} }},")
+def emblem_script():
+    lines = ['-- Written by art/armory.py: our ready-made emblems, layers from the back to the front.',
+             '-- A layer is its shape, the colour at the top, the one at the bottom, and a material if it has one.', 'return {']
+    for name, _, layers in EMBLEMS:
+        short = f'TS_{name.upper()}'
+        assert len(short) <= 15  # the game's room for it, after the EM_ it puts in front
+        lines.append(f'  {{ name = "{short}", layers = {{')
+        for shape, (top, low), *material in layers:
+            numbers = [SHAPES[shape][0], *top, *low] + [MATERIALS[m] for m in material]
+            lines.append(f"    {{ {', '.join(map(str, numbers))} }},")
         lines.append('  } },')
     return '\n'.join(lines + ['}', ''])
 
 
 def main():
     c = camos()
-    e = emblems()
-    k, finish = cards(c, e)
-    k['horde'] = finish(crop_horde(k['horde']).convert('RGBA'))
     for name, im in c.items():
         if '_' in name and name.endswith('.png'):
             if name.endswith('_g.png'):
                 save(name, im.convert('RGB'))
             else:
                 save(name.replace('.png', '.jpg'), lift(im) if name in LIFTED else im)
-    for name, im in e.items():
-        for part, shape in shapes(im).items():
-            if part == 'base' or part in dict(LAYERS[name]):
-                save(f'shape_{name}_{part}.png', shape)
-    for name, im in k.items():
+    for name, im in shapes().items():
+        save(f'shape_{name}.png', im)
+    save('material_mascot.png', under_the_shape(without_edge(TTU / 'TTU-Leaf-Mascot-Transparent.png')))
+    for _, name, _, source in CARDS:
+        im = Image.open(TTU / source)
+        assert im.getchannel('A').getextrema() == (255, 255)
         save(f'card_{name}.png', im.convert('RGB'))
     for name, *_ in CAMOS:
         im = c[CAMO_PICTURES.get(name, name + '_c.png')].convert('RGB')
@@ -783,26 +601,9 @@ def main():
             grey = np.asarray(im, float)[..., :1] / 225
             im = picture(ramp(grey[..., 0] ** 0.8, [(0, (8, 1, 2)), (0.35, (120, 3, 10)), (0.75, (236, 20, 28)), (1, (255, 170, 160))]))
         save(f'camo_{name}.png', im)
-    made = listing()
-    (OUT / 'armory.json').write_text(json.dumps(made, indent=1) + '\n', encoding='utf-8')
-    Path('data/ui_scripts/armory/emblems.lua').write_text(emblem_script(made['emblems']), encoding='utf-8')
-    return c, e, k
-
-
-def crop_horde(art):
-    w, h = art.size
-    left, wide = int(w * 0.165), int(w * 0.71)
-    return art.crop((left, int(h * 0.018), left + wide, int(h * 0.018) + wide // 4)).resize((960, 240), Image.LANCZOS)
+    (OUT / 'armory.json').write_text(json.dumps(listing(), indent=1) + '\n', encoding='utf-8')
+    Path('data/ui_scripts/armory/emblems.lua').write_text(emblem_script(), encoding='utf-8')
 
 
 if __name__ == '__main__':
-    c, e, k = main()
-    if Path('.tools').exists():  # one sheet to look at
-        W = Image.new('RGB', (1800, 1900), (62, 62, 74))
-        for i, (n, im) in enumerate(x for x in c.items()):
-            W.paste(im.convert('RGB').resize((250, 250), Image.LANCZOS), (i % 7 * 256, i // 7 * 256))
-        for i, (n, im) in enumerate(e.items()):
-            j = im.resize((175, 175), Image.LANCZOS); W.paste(j, (i * 180, 780), j)
-        for i, (n, im) in enumerate(k.items()):
-            W.paste(im.convert('RGB').resize((590, 148), Image.LANCZOS), (i % 3 * 600, 970 + i // 3 * 160))
-        W.save('.tools/x.png')
+    main()

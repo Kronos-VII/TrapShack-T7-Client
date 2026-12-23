@@ -232,6 +232,9 @@ def small():
     for name, w in (("logo", 990), ("brand", 231)):
         h = round(w * mark.height / mark.width)
         save(np.asarray(mark.resize((w * K, h * K), Image.LANCZOS).convert("RGBA")).astype(np.float32), name)
+    # The same one for the start-up window, sharp up to three times its size there.
+    size = 1095, round(1095 * mark.height / mark.width)
+    mark.resize(size, Image.LANCZOS).convert("RGBA").save("src/client/resources/splash_wordmark.png", optimize=True)
     for f in sorted((SRC / "icons").glob("*.png")):
         a = np.asarray(Image.open(f).convert("RGBA").resize((64, 64), Image.LANCZOS))[..., 3].astype(np.float32)
         save(np.dstack([np.full((64, 64, 3), 255.), a]), f"icon_{f.stem}")
