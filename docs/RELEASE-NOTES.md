@@ -2,11 +2,12 @@
 
 **New in this version**
 
-- New look for the whole game: Press Start, the main menu, Zombies, Multiplayer and Campaign have the TrapShack artwork in up to 4K, with real moving smoke, embers and light. Loading screens and the start of a match look the part too.
-- The smoke is worked out live by the graphics card, so it curls and never repeats. TrapShack Settings, Menus has Static, Low and High, or go back to the original menus.
+- New look for the whole game: Press Start, the mode cards, Zombies, Multiplayer and Campaign have new black and red artwork with a clean frame, new lettering and one smooth change between all pages. Loading screens and the start of a match match it.
+- Low smoke drifts behind the menus. It is worked out live by the graphics card, so it curls and never repeats. TrapShack Settings, Menus has Static, Low and High, or go back to the original menus.
 - New TrapShack camos, emblems and calling cards. Friends see them when they have this version too.
 - Arena, Theater and the world leaderboards are gone from the menus. They only worked on the official servers.
 - Fixed two rare crashes while the game starts or opens a lobby.
+- Fixed the original menus showing up now and then when the game started a little slower.
 - New ready check in the lobby: see who has the picked map or mod, who is still downloading and who is ready. Guests press Ready up, and the host is asked first when starting without somebody.
 - When the host picks a map or mod you don't have, TrapShack offers to download it. It shows the size and your free space first, and never starts a download that does not fit. Under Settings, Workshop Downloads you can let smaller ones start by themselves, or turn the offers off.
 - New Records page: your best Zombies round on every map, your latest matches and who you played with. It stays on your PC.

@@ -709,6 +709,20 @@ void ui_cod_init_stub(const bool frontend) {
   ui_initialized.store(true, std::memory_order_release);
 }
 
+bool frontend_ready() {
+  try {
+    const lua_lock lock;
+    const script_value cod = get_globals().get("CoD");
+    if (!cod.is<table>()) {
+      return false;
+    }
+    const script_value ready = cod.as<table>().get("isFrontend");
+    return ready.is<bool>() && ready.as<bool>();
+  } catch (const std::exception &) {
+    return false;
+  }
+}
+
 void ui_cod_lobbyui_init_stub() {
   ui_cod_lobbyui_init_hook.invoke();
 
@@ -719,18 +733,32 @@ void ui_cod_lobbyui_init_stub() {
 
   const uint32_t generation =
       frontend_scripts_generation.fetch_add(1, std::memory_order_acq_rel) + 1;
-  scheduler::once(
-      [generation] {
-        if (frontend_scripts_generation.load(std::memory_order_acquire) ==
-                generation &&
-            game::com::Com_IsRunningUILevel()) {
-          try_start();
-          if (refresh_after_frontend_load.exchange(false)) {
-            fire_debug_reload("UIRootFull");
-          }
+  // The game sets up its own menus in between, most often within the first half
+  // second. Scripts that ran before would take this for a match.
+  const auto since = std::chrono::steady_clock::now();
+  scheduler::schedule(
+      [generation, since] {
+        if (frontend_scripts_generation.load(std::memory_order_acquire) !=
+            generation) {
+          return scheduler::COND_END;
         }
+        const auto waited = std::chrono::steady_clock::now() - since;
+        if (waited < 500ms) {
+          return scheduler::COND_CONTINUE;
+        }
+        if (!game::com::Com_IsRunningUILevel()) {
+          return scheduler::COND_END;
+        }
+        if (!frontend_ready() && waited < 15s) {
+          return scheduler::COND_CONTINUE;
+        }
+        try_start();
+        if (refresh_after_frontend_load.exchange(false)) {
+          fire_debug_reload("UIRootFull");
+        }
+        return scheduler::COND_END;
       },
-      scheduler::pipeline::main, 500ms);
+      scheduler::pipeline::main, 50ms);
 }
 
 void inject_discord_score_subscriptions() {

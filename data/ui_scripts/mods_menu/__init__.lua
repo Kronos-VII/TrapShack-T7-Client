@@ -374,7 +374,7 @@ LUI.createMenu.MenuModsLoad = function(controller)
   end
 
   self:registerEventHandler("poll_mod_previews", function(element, event)
-    for tile in pairs(element.previewTiles) do
+    for tile in next, element.previewTiles do
       if tile:tryLoadPreview() and tile == element.focusedTile then
         element:updateModDetails(tile)
       end

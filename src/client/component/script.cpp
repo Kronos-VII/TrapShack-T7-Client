@@ -1248,6 +1248,10 @@ XAssetHeader DB_FindXAssetHeader_TryOverride(const XAssetType type,
         result.image = menu_scene::find_image(name);
       break;
     }
+    case XAssetType::TTF: {
+      result.ttfDef = menu_scene::find_font(name);
+      break;
+    }
     default:
       break;
     }

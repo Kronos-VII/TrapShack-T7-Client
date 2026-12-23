@@ -22,7 +22,15 @@ using clock = std::chrono::steady_clock;
 constexpr std::string_view PREFIX = "trapshack_ui_";
 constexpr std::string_view ITEM_PREFIX = "trapshack_item_";
 constexpr std::string_view SCENE = "trapshack_scene";
-constexpr float FADE_SECONDS = 0.35f;
+constexpr std::string_view FONT_PREFIX = "trapshack_font_";
+constexpr float FADE_SECONDS = 0.22f;
+// Where the game stood still the fade goes on instead of jumping to its end.
+constexpr float FADE_STEP = 1 / 30.0f;
+// Every scene, in the order they are likely to be opened.
+constexpr std::array SCENES = {"main",     "zombies",       "multiplayer",
+                               "campaign", "zombies_lobby", "backdrop"};
+// Smaller graphics cards keep only the pictures in use.
+constexpr SIZE_T ROOMY = 5ull << 30;
 // Smoother than any eye can tell, however fast the menu itself runs.
 constexpr auto FRAME = std::chrono::microseconds(8000);
 constexpr auto KEEP_HIDDEN = std::chrono::seconds(4);
@@ -39,14 +47,16 @@ static_assert(sizeof(constants) % 16 == 0);
 
 mood mood_of(const std::string &name) {
   if (name == "zombies")
-    return {.smoke = 1.25f, .red = 1.0f, .embers = 0.8f, .light = 1.0f};
+    return {.smoke = 0.62f, .red = 0.38f, .embers = 0.35f, .light = 0.8f};
+  if (name == "zombies_lobby")
+    return {.smoke = 0.60f, .red = 0.40f, .embers = 0.35f, .light = 0.8f};
   if (name == "multiplayer")
-    return {.smoke = 0.8f, .red = 0.85f, .embers = 0.6f, .light = 0.7f};
+    return {.smoke = 0.52f, .red = 0.30f, .embers = 0.25f, .light = 0.6f};
   if (name == "campaign")
-    return {.smoke = 1.1f, .red = 0.7f, .embers = 0.45f, .light = 0.7f};
-  if (name == "backdrop")
-    return {.smoke = 0.9f, .red = 0.7f, .embers = 0.35f, .light = 0.0f};
-  return {.smoke = 1.0f, .red = 1.0f, .embers = 0.8f, .light = 0.9f};
+    return {.smoke = 0.60f, .red = 0.38f, .embers = 0.40f, .light = 0.5f};
+  if (name == "press")
+    return {.smoke = 0.70f, .red = 0.35f, .embers = 0.25f, .light = 0.7f};
+  return {.smoke = 0.42f, .red = 0.42f, .embers = 0.0f, .light = 0.0f};
 }
 
 struct picture {
@@ -74,18 +84,19 @@ struct resources {
   picture from, to;
 };
 
-struct decoded {
-  std::string name;
-  utils::image::image plate, mask;
-};
-
 // Drawing happens on one thread, scripts and lookups on others.
 std::mutex mutex;
 std::string wanted;
+std::atomic_bool page = false;
 std::string loading;
-std::optional<decoded> loaded;
+// Ready to be shown at once.
+std::vector<picture> ready;
+UINT ready_height = 0;
 std::unordered_set<std::string> broken;
 std::unordered_map<std::string, game::gfx::GfxImage *> images;
+std::unordered_map<std::string,
+                   std::unique_ptr<game::db::xasset::ttf::TTFDef>>
+    fonts;
 clock::time_point hidden_since{};
 
 resources gpu;
@@ -220,50 +231,69 @@ bool prepare(IDXGISwapChain *swap_chain) {
          make(code.smoke, gpu.smoke) && make(code.compose, gpu.compose);
 }
 
-CComPtr<ID3D11ShaderResourceView> upload(const utils::image::image &image) {
-  const D3D11_TEXTURE2D_DESC desc{
-      .Width = static_cast<UINT>(image.width),
-      .Height = static_cast<UINT>(image.height),
-      .ArraySize = 1,
-      .Format = DXGI_FORMAT_R8G8B8A8_UNORM,
-      .SampleDesc = {.Count = 1},
-      .Usage = D3D11_USAGE_DEFAULT,
-      .BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET,
-      .MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS};
-  CComPtr<ID3D11Texture2D> texture;
-  CComPtr<ID3D11ShaderResourceView> view;
-  if (FAILED(gpu.device->CreateTexture2D(&desc, nullptr, &texture)) ||
-      FAILED(gpu.device->CreateShaderResourceView(texture, nullptr, &view)))
-    return {};
-  gpu.context->UpdateSubresource(texture, 0, nullptr, image.data.data(),
-                                 static_cast<UINT>(image.width * 4), 0);
-  gpu.context->GenerateMips(view);
-  return view;
-}
-
-// Reading a picture takes a moment, so the old one stays up meanwhile.
-void load(const std::string &name) {
+// Reading a picture takes a moment, so it is done ahead and the old one stays up
+// meanwhile. Smaller screens get one of half the size.
+void load(const std::string &name, const bool half) {
   loading = name;
-  std::thread([name] {
-    std::optional<decoded> result;
-    try {
-      std::string plate, mask;
-      if (utils::io::read_file(file(name + ".jpg"), &plate) &&
-          utils::io::read_file(file(name + "_mask.png"), &mask))
-        result = decoded{.name = name,
-                         .plate = utils::image::load_image(plate),
-                         .mask = utils::image::load_image(mask)};
-    } catch (const std::exception &) {
-      result.reset();
-    }
+  std::thread([name, half, height = ready_height, device = gpu.device] {
+    picture made{.name = name,
+                 .plate = read_picture(device, file(name + ".jpg"),
+                                       DXGI_FORMAT_R8G8B8A8_UNORM, half)
+                              .view,
+                 .mask = read_picture(device, file(name + "_mask.png"),
+                                      DXGI_FORMAT_R8G8B8A8_UNORM)
+                             .view};
     std::scoped_lock lock(mutex);
-    if (!result) {
+    loading.clear();
+    if (!made.plate || !made.mask) {
       printf("[Menu scene] No picture for %s\n", name.c_str());
       broken.insert(name);
+    } else if (height == ready_height) {
+      ready.push_back(std::move(made));
     }
-    loaded = std::move(result);
-    loading.clear();
   }).detach();
+}
+
+picture *find_ready(const std::string &name) {
+  const auto found = std::ranges::find(ready, name, &picture::name);
+  return found == ready.end() ? nullptr : &*found;
+}
+
+bool roomy() {
+  static const bool result = [] {
+    CComPtr<IDXGIDevice> device;
+    CComPtr<IDXGIAdapter> adapter;
+    DXGI_ADAPTER_DESC desc{};
+    return SUCCEEDED(gpu.device.QueryInterface(&device)) &&
+           SUCCEEDED(device->GetAdapter(&adapter)) &&
+           SUCCEEDED(adapter->GetDesc(&desc)) &&
+           desc.DedicatedVideoMemory > ROOMY;
+  }();
+  return result;
+}
+
+// The scene asked for comes first, the others follow one by one.
+void load_next(const UINT height) {
+  if (!loading.empty())
+    return;
+  const bool half = height <= 1080;
+  const auto missing = [](const std::string &name) {
+    return !find_ready(name) && !broken.contains(name);
+  };
+  if (missing(wanted)) {
+    // The two on the screen stay, for the fade between them.
+    if (!half && !roomy())
+      std::erase_if(ready, [](const picture &p) { return p.name != scene_name; });
+    load(wanted, half);
+    return;
+  }
+  if (!half && !roomy())
+    return;
+  for (const std::string name : SCENES)
+    if (missing(name)) {
+      load(name, half);
+      return;
+    }
 }
 
 void pass(ID3D11PixelShader *shader, const target &into,
@@ -383,7 +413,7 @@ void let_go() {
   gpu.from = {};
   gpu.to = {};
   forget_smoke();
-  loaded.reset();
+  ready.clear();
   scene_name.clear();
   if (scene.width > 16 && gpu.device) {
     target tiny;
@@ -407,7 +437,7 @@ CComPtr<ID3D11Device> game_device() {
 
 // With its smaller versions, so that it stays smooth when it is drawn small.
 texture_picture read_picture(ID3D11Device *device, const std::filesystem::path &path,
-                     const DXGI_FORMAT format) {
+                     const DXGI_FORMAT format, const bool half) {
   std::string data;
   if (!utils::io::read_file(path, &data))
     return {};
@@ -425,6 +455,10 @@ texture_picture read_picture(ID3D11Device *device, const std::filesystem::path &
   levels.reserve(16);
   levels.push_back(std::move(image.data));
   sources.push_back({levels[0].data(), static_cast<UINT>(width * 4), 0});
+  if (half) {
+    image.width = width / 2;
+    image.height = height / 2;
+  }
   while ((width > 1 || height > 1) && levels.size() < 16) {
     const auto &from = levels.back();
     const size_t next_width = std::max<size_t>(1, width / 2);
@@ -450,10 +484,13 @@ texture_picture read_picture(ID3D11Device *device, const std::filesystem::path &
         {levels.back().data(), static_cast<UINT>(width * 4), 0});
   }
 
+  if (half)
+    sources.erase(sources.begin());
+
   const D3D11_TEXTURE2D_DESC desc{
       .Width = static_cast<UINT>(image.width),
       .Height = static_cast<UINT>(image.height),
-      .MipLevels = static_cast<UINT>(levels.size()),
+      .MipLevels = static_cast<UINT>(sources.size()),
       .ArraySize = 1,
       .Format = format,
       .SampleDesc = {.Count = 1},
@@ -483,6 +520,30 @@ game::gfx::GfxImage *add_picture(const std::string &name, texture_picture from) 
   return made;
 }
 
+game::db::xasset::ttf::TTFDef *find_font(const char *name) {
+  const std::string_view asked = name ? name : "";
+  if (!asked.starts_with(FONT_PREFIX) || asked.find("..") != asked.npos)
+    return nullptr;
+  std::scoped_lock lock(mutex);
+  const std::string key(asked);
+  if (const auto found = fonts.find(key); found != fonts.end())
+    return found->second.get();
+  std::string data;
+  if (!utils::io::read_file(game::get_appdata_path() / "data" / "fonts" /
+                                (key.substr(FONT_PREFIX.size()) + ".ttf"),
+                            &data))
+    return nullptr;
+  // The game opens the file when it first draws with it, and never frees one it
+  // did not load itself.
+  auto font = std::make_unique<game::db::xasset::ttf::TTFDef>();
+  font->name = _strdup(key.c_str());
+  font->fileLen = static_cast<int32_t>(data.size());
+  auto *copy = new char[data.size()];
+  std::memcpy(copy, data.data(), data.size());
+  font->file = copy;
+  return fonts.emplace(key, std::move(font)).first->second.get();
+}
+
 game::gfx::GfxImage *find_image(const char *name) {
   const std::string_view asked = name ? name : "";
   if (asked != SCENE && !asked.starts_with(PREFIX) &&
@@ -506,12 +567,15 @@ game::gfx::GfxImage *find_image(const char *name) {
   return image;
 }
 
-void show(const std::string &name) {
+void show(const std::string &name, const bool on_page) {
   std::scoped_lock lock(mutex);
+  page = on_page;
   if (name.empty() && !wanted.empty())
     hidden_since = clock::now();
   wanted = name;
 }
+
+bool page_open() { return page; }
 
 ::ID3D11ShaderResourceView *current() {
   std::scoped_lock lock(mutex);
@@ -553,22 +617,23 @@ void draw(IDXGISwapChain *swap_chain) {
   }
 
   const int detail = std::clamp(quality.get_int(), 0, 2);
-  if (scene_name != wanted && loading.empty() && !broken.contains(wanted)) {
-    if (!loaded || loaded->name != wanted)
-      load(wanted);
+  if ((height <= 1080) != (ready_height <= 1080)) {
+    ready.clear();
+    scene_name.clear();
   }
-  if (loaded && loaded->name == wanted && scene_name != wanted) {
-    picture next{.name = loaded->name,
-                 .plate = upload(loaded->plate),
-                 .mask = upload(loaded->mask)};
-    loaded.reset();
-    if (!next.plate || !next.mask) {
-      broken.insert(wanted);
-      return;
+  ready_height = height;
+  load_next(height);
+  if (const picture *next = find_ready(wanted);
+      next && scene_name != wanted) {
+    // Going back halfway through a fade turns it around instead of jumping.
+    if (gpu.from.name == wanted && fade < 1) {
+      std::swap(gpu.from, gpu.to);
+      fade = 1 - fade;
+    } else {
+      gpu.from = std::move(gpu.to);
+      gpu.to = *next;
+      fade = gpu.from.plate ? 0.0f : 1.0f;
     }
-    gpu.from = std::move(gpu.to);
-    gpu.to = std::move(next);
-    fade = gpu.from.plate ? 0.0f : 1.0f;
     scene_name = wanted;
     painted = false;
   }
@@ -585,7 +650,7 @@ void draw(IDXGISwapChain *swap_chain) {
       std::min(std::chrono::duration<float>(passed).count(), 0.1f);
   seconds += step;
   if (fade < 1) {
-    fade = std::min(1.0f, fade + step / FADE_SECONDS);
+    fade = std::min(1.0f, fade + std::min(step, FADE_STEP) / FADE_SECONDS);
   } else if (gpu.from.plate) {
     gpu.from = {};
   }

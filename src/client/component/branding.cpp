@@ -38,24 +38,26 @@ void draw_branding() {
   float x = MARGIN;
   float y = static_cast<float>(font[2]) * SCALE;
   float scale = SCALE;
-  // The frame of our menu pictures runs along the top, so there the text goes
-  // below the frame, in the corner where no menu has anything.
+  // Our menu pictures have a frame and a line of hints at the bottom, where
+  // this is the last thing on the right.
   if (menu_scene::current()) {
     const auto width = static_cast<float>(game::r::vidConfig->displayWidth);
     const auto height = static_cast<float>(game::r::vidConfig->displayHeight);
-    scale = SCALE * height / 1080.0f;
+    const float unit = std::min(width / 1920.0f, height / 1080.0f);
+    scale = 0.40f * unit;
     if (game::ugc::UGC_ActiveMod_Loaded()) {
       const std::string mod(
           game::ugc::active_mod->title,
           strnlen(game::ugc::active_mod->title, sizeof(game::ugc::active_mod->title)));
       text = "Mod: " + mod.substr(0, 40) + "   " + text;
     }
-    x = width - height * 0.02f -
+    x = width / 2 + 900 * unit -
         static_cast<float>(game::render::R_TextWidth(
             game::LOCAL_CLIENT_0, text.c_str(), std::numeric_limits<int32_t>::max(),
             font)) *
             scale;
-    y = height * 0.988f;
+    // The game's own pages have their line of hints a little lower.
+    y = height / 2 + (menu_scene::page_open() ? 518 : 491) * unit;
   }
 
   game::render::R_AddCmdDrawText(text.c_str(), std::numeric_limits<int>::max(), font,

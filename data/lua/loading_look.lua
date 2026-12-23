@@ -5,7 +5,14 @@ if not CoD.Loading or TrapShackLoadingLook then
   return
 end
 
-local FONT = "fonts/RefrigeratorDeluxe-Regular.ttf"
+local FONT = "trapshack_font_bold"
+-- It has no Cyrillic, Arabic or Asian letters, the game's own does.
+local spoken = string.lower(tostring(Engine.GetLanguage and Engine.GetLanguage() or ""))
+for _, name in ipairs({ "russian", "arabic", "japanese", "chinese", "korean" }) do
+  if string.find(spoken, name, 1, true) then
+    FONT = "fonts/RefrigeratorDeluxe-Regular.ttf"
+  end
+end
 local SMALL = "fonts/default.ttf"
 local RED = { 0.898, 0.035, 0.078 }
 local WHITE = { 0.95, 0.95, 0.95 }
@@ -189,7 +196,7 @@ local function dress(menu, controller)
 
   local logo = picture(card, "logo")
   logo:setLeftRight(false, true, -LEFT - 190, -LEFT)
-  logo:setTopBottom(true, false, 34, 34 + 190 * 284 / 536)
+  logo:setTopBottom(true, false, 34, 34 + 190 * 391 / 990)
 
   text(card, FONT, RED, "//", -198, 30)
   text(card, FONT, GREY, modeTitle(), -198, 30, LEFT + 26)

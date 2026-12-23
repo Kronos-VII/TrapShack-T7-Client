@@ -14,7 +14,14 @@ local FADE = 350
 local GIVE_UP = 90000 -- somebody who never picks a class needs no card
 local STEP = 100
 
-local FONT = "fonts/RefrigeratorDeluxe-Regular.ttf"
+local FONT = "trapshack_font_bold"
+-- It has no Cyrillic, Arabic or Asian letters, the game's own does.
+local spoken = string.lower(tostring(Engine.GetLanguage and Engine.GetLanguage() or ""))
+for _, name in ipairs({ "russian", "arabic", "japanese", "chinese", "korean" }) do
+  if string.find(spoken, name, 1, true) then
+    FONT = "fonts/RefrigeratorDeluxe-Regular.ttf"
+  end
+end
 local LINEAR = CoD.TweenType.Linear
 
 local function open(root, name)

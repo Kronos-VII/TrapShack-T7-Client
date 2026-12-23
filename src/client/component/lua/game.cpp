@@ -219,7 +219,9 @@ luaReturnCount_e fixready(lua_State *luaVM) {
 }
 
 luaReturnCount_e showmenuscene(lua_State *luaVM) {
-  return call(luaVM, [](const std::string &name) { menu_scene::show(name); });
+  return call(luaVM, [](const std::string &name, const bool on_page) {
+    menu_scene::show(name, on_page);
+  });
 }
 
 luaReturnCount_e stopreadydownload(lua_State *luaVM) {

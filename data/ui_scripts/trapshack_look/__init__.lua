@@ -10,87 +10,91 @@ if not Engine.DvarBool(nil, "trapshack_menuLook") then
   return
 end
 
-local FONT = "fonts/RefrigeratorDeluxe-Regular.ttf"
-local RED = { 0.898, 0.035, 0.078 }
-local WHITE = { 0.95, 0.95, 0.95 }
-local GREY = { 0.75, 0.75, 0.76 }
-local FOCUS_TIME = 160
+-- Our font has no Cyrillic, Arabic or Asian letters, the game's own does.
+local PLAIN = { "russian", "arabic", "japanese", "chinese", "korean" }
+-- Note: "for x in pairs(t)" with one name does nothing in the game's Lua, "in next, t" works.
+local BOLD, REGULAR = "trapshack_font_bold", "trapshack_font_regular"
+local spoken = string.lower(tostring(Engine.GetLanguage and Engine.GetLanguage() or ""))
+for _, name in ipairs(PLAIN) do
+  if string.find(spoken, name, 1, true) then
+    BOLD, REGULAR = "fonts/RefrigeratorDeluxe-Regular.ttf", "fonts/default.ttf"
+  end
+end
+
+local WHITE = { 0.953, 0.953, 0.957 }
+local GREY = { 0.702, 0.702, 0.729 }
+local DIM = { 0.773, 0.749, 0.769 }
+local LINE = { 0.275, 0.125, 0.153 }
+local FOCUS_TIME = 150
+local ENTER_TIME = 220
 local LINEAR = CoD.TweenType.Linear
+local LEFT_ALIGN = Enum.LUIAlignment.LUI_ALIGNMENT_LEFT
+local CENTER_ALIGN = Enum.LUIAlignment.LUI_ALIGNMENT_CENTER
+local RIGHT_ALIGN = Enum.LUIAlignment.LUI_ALIGNMENT_RIGHT
+
+-- The design is drawn for 1920 x 1080, the game counts in 1280 x 720.
+local U = 1 / 1.5
 
 local function picture(name)
   return RegisterImage("trapshack_ui_" .. name)
 end
 
--- Where the approved artwork has its buttons, in units of 1280 x 720.
-local LAYOUTS = {
-  main = { left = 28, top = 252, width = 302, pitch = 48.6, text = 32, bottom = 640, taper = 7.5 },
-  zombies = { left = 47, top = 246, width = 288, pitch = 44.2, text = 28, bottom = 640 },
-  multiplayer = {
-    left = 40,
-    top = 311,
-    width = 330,
-    pitch = 45.6,
-    text = 28,
-    bottom = 640,
-    logo = { 96, 78, 632, 362 },
-  },
-  campaign = {
-    left = 73,
-    top = 378,
-    width = 314,
-    pitch = 39.6,
-    text = 26,
-    bottom = 640,
-    logo = { 92, 78, 628, 362 },
-  },
-  -- Private lobbies have more buttons and no big logo.
-  lobby = { left = 40, top = 196, width = 300, pitch = 40, text = 26, bottom = 436 },
+local GAP = 9
+local RAIL = { left = 60 * U, top = 276 * U, width = 460 * U, height = 67 * U, pitch = 76 * U, bottom = 884 * U }
+
+-- The three modes are cards, everything else on that page is a small button.
+local CARDS = {
+  btnMP = { x = 60, art = "multiplayer", caption = "Competitive matches" },
+  btnZM = { x = 672, art = "zombies", caption = "Solo and co-op survival" },
+  btnCP = { x = 1284, art = "campaign", caption = "Story missions" },
 }
+local CARD = { top = 218, width = 576, height = 600 }
+local TAB = { top = 856, width = 288, height = 59, pitch = 312 }
 
 local ICONS = {
-  { "start", "play" },
-  { "zombie", "skull" },
-  { "btnzm", "skull" },
-  { "btnmp", "three" },
-  { "multiplayer", "three" },
-  { "btncp", "soldier" },
-  { "campaign", "soldier" },
+  { "btnzm", "zombies" },
+  { "btnmp", "multiplayer" },
+  { "btncp", "campaign" },
   { "mods", "mods" },
   { "workshop", "workshop" },
-  { "quit", "power" },
-  { "option", "gear" },
-  { "setting", "gear" },
-  { "theater", "film" },
-  { "barracks", "ranks" },
-  { "leaderboard", "chart" },
+  { "quit", "quit" },
+  { "option", "settings" },
+  { "ranked", "leaderboard" },
+  { "setting", "settings" },
+  { "barracks", "leaderboard" },
   { "megachew", "flask" },
   { "factory", "flask" },
-  { "gobblegum", "gums" },
-  { "bubblegum", "gums" },
-  { "weaponbuild", "gun" },
-  { "cac", "gun" },
-  { "class", "gun" },
-  { "loadout", "gun" },
-  { "specialist", "soldier" },
-  { "character", "soldier" },
-  { "scorestreak", "aim" },
-  { "solo", "skull" },
-  { "custom", "lock" },
-  { "party", "people" },
-  { "ready", "people" },
-  { "public", "rifles" },
+  { "cookbook", "book" },
+  { "recipe", "book" },
+  { "gobblegum", "gum" },
+  { "bubblegum", "gum" },
+  { "weaponbuild", "weapon-kits" },
+  { "cac", "weapon-kits" },
+  { "class", "weapon-kits" },
+  { "loadout", "weapon-kits" },
+  { "scorestreak", "leaderboard" },
+  { "specialist", "multiplayer" },
+  { "character", "multiplayer" },
+  { "party", "lock" },
+  { "start", "play" },
+  { "solo", "play" },
+  { "ready", "play" },
   { "resume", "play" },
+  { "publicmatch", "play" },
+  { "findmatch", "play" },
+  { "training", "play" },
+  { "private", "lock" },
+  { "custom", "multiplayer" },
   { "play", "play" },
-  { "new", "aim" },
-  { "map", "list" },
-  { "mission", "list" },
-  { "difficulty", "ranks" },
-  { "intel", "chart" },
-  { "store", "ranks" },
-  { "blackmarket", "ranks" },
-  { "bonus", "aim" },
-  { "bot", "people" },
-  { "setup", "gear" },
+  { "map", "map" },
+  { "mission", "map" },
+  { "difficulty", "difficulty" },
+  { "intel", "book" },
+  { "store", "store" },
+  { "blackmarket", "store" },
+  { "bonus", "book" },
+  { "bot", "multiplayer" },
+  { "setup", "settings" },
 }
 
 local function iconFor(id)
@@ -100,23 +104,29 @@ local function iconFor(id)
       return entry[2]
     end
   end
-  return "aim"
+  return "settings"
 end
+
+-- These do something at once, all others open a page.
+local function opensPage(id)
+  local name = string.lower(tostring(id or ""))
+  return not (string.find(name, "start", 1, true) or string.find(name, "party", 1, true) or string.find(name, "ready", 1, true) or string.find(name, "quit", 1, true))
+end
+
+local current
 
 local MAIN_ORDER = { "btnZM", "btnMP", "btnCP", "btnMods", "btnWorkshop", "btnOptions", "btnQuit" }
 
-local current = { scene = "main", layout = LAYOUTS.main, rows = 7, name = "" }
+current = { scene = "main", page = "main", rows = 7, name = "" }
 local styled = setmetatable({}, { __mode = "k" })
 
--- Buttons -------------------------------------------------------------------
-
-local function pitchFor(layout, rows)
-  return math.min(layout.pitch, (layout.bottom - layout.top) / math.max(rows, 1))
-end
+-- Building blocks -------------------------------------------------------------
 
 local function newImage(parent, name, alpha)
   local element = LUI.UIImage.new()
-  element:setImage(picture(name))
+  if name then
+    element:setImage(picture(name))
+  end
   element:setMaterial(LUI.UIImage.GetCachedMaterial("ui_normal"))
   element:setAlpha(alpha or 1)
   parent:addElement(element)
@@ -127,43 +137,31 @@ local function newText(parent, font, color)
   local element = LUI.UIText.new()
   element:setTTF(font)
   element:setRGB(color[1], color[2], color[3])
-  element:setAlignment(Enum.LUIAlignment.LUI_ALIGNMENT_LEFT)
+  element:setAlignment(LEFT_ALIGN)
   element:setAlignment(Enum.LUIAlignment.LUI_ALIGNMENT_TOP)
   parent:addElement(element)
   return element
 end
 
--- The art has 20 pixels of glow around a body of 626 x 88.
-local function placePanel(element, width, height)
-  local x, y = width * 20 / 626, height * 20 / 88
-  element:setLeftRight(true, false, -x, width + x)
-  element:setTopBottom(true, false, -y, height + y)
+-- Everything below is in the units of the design.
+local function place(element, x, y, width, height)
+  element:setLeftRight(true, false, x * U, (x + width) * U)
+  element:setTopBottom(true, false, y * U, (y + height) * U)
 end
 
-local function placeButton(self)
-  local layout = current.layout
-  local pitch = pitchFor(layout, current.rows)
-  local height, width = pitch - 4, layout.width
-  -- On the main menu each button is a little shorter than the one above.
-  if layout.taper and self.tsOrder then
-    width = width - layout.taper * (self.tsOrder - 1)
+local function placeText(element, x, baseline, size, width, align)
+  if align == RIGHT_ALIGN then
+    x = x - width
+  elseif align == CENTER_ALIGN then
+    x = x - width / 2
   end
-  local size = math.min(layout.text, height * 0.78)
-  local icon = height * 0.7
-  self:setLeftRight(true, false, 0, width)
-  self:setTopBottom(true, false, 0, height)
-  placePanel(self.tsPanel, width, height)
-  placePanel(self.tsFocus, width, height)
-  self.tsIcon:setLeftRight(true, false, 37 - icon / 2, 37 + icon / 2)
-  self.tsIcon:setTopBottom(true, false, (height - icon) / 2, (height + icon) / 2)
-  -- Drawn twice a hair apart: the game has no bold cut of this font.
-  for index, label in ipairs(self.tsLabels) do
-    label:setLeftRight(true, false, 80 + index * 0.6, width - 10)
-    label:setTopBottom(true, false, (height - size) / 2, (height + size) / 2)
-  end
+  element:setAlignment(align or LEFT_ALIGN)
+  -- The game's idea of a font size is a little smaller than the design's.
+  local height = size * 1.087
+  place(element, x, baseline - height * 0.862, width, height)
 end
 
-local function fade(element, alpha, time)
+local function glide(element, alpha, time)
   element:completeAnimation()
   if time > 0 then
     element:beginAnimation("keyframe", time, false, false, LINEAR)
@@ -171,16 +169,133 @@ local function fade(element, alpha, time)
   element:setAlpha(alpha)
 end
 
+-- Only this script says how visible the element is, and changes are never sudden.
+local function takeAlpha(element)
+  if element and not element.tsAlpha then
+    local set = element.setAlpha
+    element.tsAlpha = -1
+    element.tsSetAlpha = function(self, alpha, time)
+      if self.tsHeld then
+        self.tsHeld = alpha
+        return
+      end
+      if self.tsAlpha == alpha then
+        return
+      end
+      self.tsAlpha = alpha
+      self:completeAnimation()
+      if time and time > 0 then
+        self:beginAnimation("keyframe", time, false, false, LINEAR)
+      end
+      set(self, alpha)
+    end
+    element.setAlpha = function() end
+  end
+  return element
+end
+
+-- Hidden now, and fading in once the game draws again: it often stands still
+-- for a moment at a change of page, which would swallow the fade.
+local function appear(element)
+  if element.tsSetAlpha and not element.tsHeld and element.tsAlpha > 0 then
+    local alpha = element.tsAlpha
+    element:tsSetAlpha(0, 0)
+    element.tsHeld = alpha
+  end
+end
+
+local function release(element)
+  local alpha = element.tsHeld
+  if alpha then
+    element.tsHeld = nil
+    element:tsSetAlpha(alpha, ENTER_TIME)
+  end
+end
+
+-- Buttons ---------------------------------------------------------------------
+
+local function railPitch()
+  return math.min(RAIL.pitch, (RAIL.bottom - RAIL.top) / math.max(current.rows, 1))
+end
+
+-- The pictures have 16 units of room around them for the glow.
+local function placeFrame(element, width, height)
+  place(element, -16, -16, width + 32, height + 32)
+end
+
+local function setShape(self, shape)
+  if self.tsShape == shape then
+    return
+  end
+  self.tsShape = shape
+  local names = { row = { "row", "row_focus" }, tab = { "tab", "tab_focus" }, card = { "card_edge", "card_focus" } }
+  self.tsPanel:setImage(picture(names[shape][1]))
+  self.tsFocus:setImage(picture(names[shape][2]))
+end
+
+-- Where the button is on the page of modes, or nothing.
+local function spotOf(self)
+  if current.page ~= "main" or not self.tsId then
+    return nil
+  end
+  for id, card in pairs(CARDS) do
+    if string.find(self.tsId, id, 1, true) == 1 then
+      return card
+    end
+  end
+  return nil
+end
+
+local function placeButton(self)
+  local card = spotOf(self)
+  self.tsArt:setAlpha(card and 1 or 0)
+  self.tsCaption:setAlpha(card and 1 or 0)
+  if card then
+    setShape(self, "card")
+    self:tsPlace(card.x, CARD.top, CARD.width, CARD.height)
+    place(self.tsArt, 0, 0, CARD.width, CARD.height)
+    self.tsArt:setImage(picture("card_" .. card.art))
+    placeFrame(self.tsPanel, CARD.width, CARD.height)
+    placeFrame(self.tsFocus, CARD.width, CARD.height)
+    place(self.tsIcon, 28, 476, 39, 39)
+    placeText(self.tsLabel, 81, 520, 51, 440)
+    placeText(self.tsCaption, 81, 558, 21, 440)
+    self.tsCaption:setText(card.caption)
+    place(self.tsArrow, 505, 505, 32, 32)
+  elseif current.page == "main" then
+    setShape(self, "tab")
+    self:tsPlace(960 + ((self.tsColumn or 1) - ((current.tabs or 4) + 1) / 2) * TAB.pitch - TAB.width / 2, TAB.top, TAB.width, TAB.height)
+    placeFrame(self.tsPanel, TAB.width, TAB.height)
+    placeFrame(self.tsFocus, TAB.width, TAB.height)
+    place(self.tsIcon, 31, 16, 27, 27)
+    placeText(self.tsLabel, 77, 38, 27, TAB.width - 90)
+  else
+    setShape(self, "row")
+    local width, height = 460, math.min(67, railPitch() / U - GAP)
+    self:tsPlace(0, 0, width, height)
+    placeFrame(self.tsPanel, width, height)
+    placeFrame(self.tsFocus, width, height)
+    local size = math.min(28, height * 0.44)
+    place(self.tsIcon, 22, height / 2 - 15.5, 31, 31)
+    placeText(self.tsLabel, 72, height / 2 + size * 0.34, size, 350)
+    place(self.tsArrow, 402, height / 2 - 12, 24, 24)
+  end
+  self.tsArrow:setAlpha((card or current.page ~= "main") and opensPage(self.tsId) and 0.65 or 0)
+end
+
 local function showFocus(self, focused, time)
   local alpha = self.tsDisabled and 0.4 or 1
-  fade(self.tsFocus, focused and alpha or 0, time)
-  fade(self.tsPanel, focused and 0 or 1, time)
-  for _, label in ipairs(self.tsLabels) do
-    label:setAlpha(alpha)
-  end
+  glide(self.tsFocus, focused and alpha or 0, time)
+  glide(self.tsPanel, focused and 0 or 1, time)
+  self.tsLabel:setAlpha(alpha)
   self.tsIcon:setAlpha(alpha)
-  local color = self.tsRed and not focused and RED or WHITE
-  self.tsIcon:setRGB(color[1], color[2], color[3])
+  -- The other two cards step back a little.
+  local shade = (focused and 1 or 0.80) * alpha
+  self.tsArt:completeAnimation()
+  if time > 0 then
+    self.tsArt:beginAnimation("keyframe", time, false, false, LINEAR)
+  end
+  self.tsArt:setRGB(shade, shade, shade)
 end
 
 -- The same look in every state, whatever the game calls it.
@@ -214,33 +329,46 @@ local function styleButton(self)
     end
     child = child:getNextSibling()
   end
-  self.tsPanel = newImage(self, "button")
-  self.tsFocus = newImage(self, "button_focus", 0)
-  self.tsIcon = newImage(self, "icon_aim")
-  self.tsLabels = { newText(self, FONT, WHITE), newText(self, FONT, WHITE) }
+  -- The game puts its buttons below each other. On the page of modes each has a
+  -- place of its own.
+  local across, down = self.setLeftRight, self.setTopBottom
+  self.tsPlace = function(element, x, y, width, height)
+    across(element, true, false, x * U, (x + width) * U)
+    down(element, true, false, y * U, (y + height) * U)
+  end
+  self.setLeftRight = function(element, ...)
+    if current.page ~= "main" then
+      across(element, ...)
+    end
+  end
+  self.setTopBottom = function(element, ...)
+    if current.page ~= "main" then
+      down(element, ...)
+    end
+  end
+  self.tsArt = newImage(self, "card_zombies", 0)
+  self.tsPanel = newImage(self, "row")
+  self.tsFocus = newImage(self, "row_focus", 0)
+  self.tsShape = "row"
+  self.tsIcon = newImage(self, "icon_play")
+  self.tsArrow = newImage(self, "icon_arrow", 0)
+  self.tsLabel = newText(self, BOLD, WHITE)
+  self.tsCaption = newText(self, REGULAR, DIM)
   self.clipsPerState = clipsFor(self)
   placeButton(self)
 
   self:linkToElementModel(self, "displayText", true, function(model)
     local value = Engine.GetModelValue(model)
     if value then
-      for _, label in ipairs(self.tsLabels) do
-        label:setText(Engine.Localize(value))
-      end
+      self.tsLabel:setText(Engine.Localize(value))
     end
   end)
   self:linkToElementModel(self, "customId", true, function(model)
-    local id = Engine.GetModelValue(model)
-    self.tsOrder = nil
-    for index, name in ipairs(MAIN_ORDER) do
-      if string.find(tostring(id), name, 1, true) == 1 then
-        self.tsOrder = index
-      end
-    end
+    local id = tostring(Engine.GetModelValue(model))
+    self.tsId = id
+    self.tsColumn = current.columns and current.columns[id] or 1
+    self.tsIcon:setImage(picture("icon_" .. iconFor(id)))
     placeButton(self)
-    local icon = iconFor(id)
-    self.tsIcon:setImage(picture("icon_" .. icon))
-    self.tsRed = icon == "three"
     showFocus(self, self:isInFocus(), 0)
   end)
   self:linkToElementModel(self, "disabled", true, function(model)
@@ -314,8 +442,16 @@ local function orderMain(buttons)
     end
     return a.index < b.index
   end)
+  -- The small buttons stand side by side, in this order.
+  current.columns, current.tabs = {}, 0
   for index, entry in ipairs(ranked) do
-    buttons[index] = entry.button
+    local button = entry.button
+    buttons[index] = button
+    -- The first three are the modes.
+    if entry.rank > 3 then
+      current.tabs = current.tabs + 1
+      current.columns[tostring(button.customId)] = current.tabs
+    end
   end
 end
 
@@ -339,13 +475,18 @@ local function readTarget()
   local name = target and target.name or ""
   local scene = sceneFor(name)
   current.name = name
-  current.scene = scene
   current.rows = rowsOf[id] or 7
-  if string.find(name, "Game") or string.find(name, "Theater") or current.rows > 11 then
-    current.layout = LAYOUTS.lobby
+  if string.find(name, "Game") or string.find(name, "Theater") then
+    current.page = "lobby"
+    current.label = scene == "multiplayer" and "MATCH MENU" or "PRIVATE LOBBY"
+  elseif scene == "main" then
+    current.page = "main"
   else
-    current.layout = LAYOUTS[scene]
+    current.page = "entry"
+    current.label = scene == "campaign" and "GAME LOBBY" or "MODE MENU"
   end
+  current.mode = scene
+  current.scene = current.page == "lobby" and scene == "zombies" and "zombies_lobby" or scene
 end
 
 local refresh = nil
@@ -408,42 +549,55 @@ local function newBackground()
   return scene
 end
 
-local UNIT = 1280 / 1672 -- a pixel of the approved artwork
-
-local HEADINGS = {
-  zombies = { image = "heading_zombies", box = { 44, 200, 446, 300 } },
-  campaign = { image = "heading_campaign", box = { 98, 384, 512, 484 } },
+local TITLES = {
+  main = { "SELECT GAME MODE", 52 },
+  zombies = { "ZOMBIES", 86 },
+  multiplayer = { "MULTIPLAYER", 76 },
+  campaign = { "CAMPAIGN", 83 },
 }
-local TITLES = { zombies = "ZOMBIES", multiplayer = "MULTIPLAYER", campaign = "CAMPAIGN", main = "PRIVATE LOBBY" }
 
-local function placePixels(element, box)
-  element:setLeftRight(true, false, box[1] * UNIT, box[3] * UNIT)
-  element:setTopBottom(true, false, box[2] * UNIT, box[4] * UNIT)
+-- The logo, the name of the page and the lines around it.
+local function newHeading(menu)
+  local heading = LUI.UIElement.new()
+  heading:setLeftRight(true, true, 0, 0)
+  heading:setTopBottom(true, true, 0, 0)
+  menu:addElement(heading)
+  place(newImage(heading, "brand"), 60, 33, 231, 91)
+
+  local function bar(x, y, width, height, color)
+    local element = newImage(heading)
+    element:setRGB(color[1], color[2], color[3])
+    place(element, x, y, width, height)
+    return element
+  end
+  heading.divider = bar(315, 57, 1.5, 44, { 0.34, 0.2, 0.22 })
+  heading.label = newText(heading, BOLD, GREY)
+  heading.label:setLetterSpacing(2)
+  placeText(heading.label, 339, 87, 21, 500)
+  heading.sides = { bar(60, 176, 422, 1.5, LINE), bar(1438, 176, 422, 1.5, LINE) }
+  heading.title = newText(heading, BOLD, WHITE)
+  heading.title:setLetterSpacing(0.7)
+  heading.rule = newImage(heading, "rule")
+  place(heading.rule, 61, 252, 460, 2)
+  menu.tsHeading = takeAlpha(heading)
+  heading:tsSetAlpha(1)
 end
 
 local function placeHeading(menu)
-  local layout, parts = current.layout, menu.tsHeading
-  local lobby = layout == LAYOUTS.lobby
-  local drawn = not lobby and HEADINGS[current.scene] or nil
-  parts:setAlpha(lobby and 1 or 0)
-  menu.tsDrawn:setAlpha(drawn and 1 or 0)
-  menu.tsLogo:setAlpha(layout.logo and 1 or 0)
-  if drawn then
-    menu.tsDrawn:setImage(picture(drawn.image))
-    placePixels(menu.tsDrawn, drawn.box)
+  local heading, main = menu.tsHeading, current.page == "main"
+  local title = TITLES[current.mode]
+  heading.title:setText(title[1])
+  if main then
+    placeText(heading.title, 960, 191, title[2], 900, CENTER_ALIGN)
+  else
+    placeText(heading.title, 60, 223, title[2], 900)
+    heading.label:setText(current.label)
   end
-  if layout.logo then
-    placePixels(menu.tsLogo, layout.logo)
+  for _, side in ipairs(heading.sides) do
+    side:setAlpha(main and 1 or 0)
   end
-  if lobby then
-    local left, top = layout.left + 4, 136
-    parts.title:setText(TITLES[current.scene])
-    parts.icon:setLeftRight(true, false, left, left + 42)
-    parts.icon:setTopBottom(true, false, top, top + 42)
-    parts.title:setLeftRight(true, false, left + 58, left + 500)
-    parts.title:setTopBottom(true, false, top - 6, top + 46)
-    parts.line:setLeftRight(true, false, left - 6, left + 300)
-    parts.line:setTopBottom(true, false, top + 48, top + 60)
+  for _, element in ipairs({ heading.divider, heading.label, heading.rule }) do
+    element:setAlpha(main and 0 or 1)
   end
 end
 
@@ -457,7 +611,8 @@ local function onlyMe()
 end
 
 local function hideForGood(element)
-  if element then
+  if element and not element.tsHidden then
+    element.tsHidden = true
     element:setAlpha(0)
     element.setAlpha = function() end
   end
@@ -471,6 +626,13 @@ local function flatten(element)
     element.setYRot = function() end
     element.setZoom = element.setYRot
   end
+end
+
+-- The game slides its parts out of the picture when a match starts. Ours fade.
+local function holdStill(element)
+  element.tsLeftRight, element.tsTopBottom = element.setLeftRight, element.setTopBottom
+  element.setLeftRight = function() end
+  element.setTopBottom = element.setLeftRight
 end
 
 local function isBacking(id)
@@ -492,37 +654,129 @@ local function hideImages(parent)
   end
 end
 
--- The pale bar above the player list becomes a dark one with a red line.
-local function styleListHeader(header)
-  if not header or header.tsStyled then
-    return
-  end
-  header.tsStyled = true
-  local child = header:getFirstChild()
-  local text = nil
-  while child do
-    if child.id == "LUIText" then
-      text = child
-    else
-      hideForGood(child)
-    end
-    child = child:getNextSibling()
-  end
-  local bar = newImage(header, "button")
-  bar:setLeftRight(true, false, 50, 420)
-  bar:setTopBottom(true, false, -4, 30)
-  if text then
-    text:setRGB(WHITE[1], WHITE[2], WHITE[3])
-    text.setRGB = function() end
-    text:setPriority(10)
+-- Moves something the game has already placed.
+local function shift(element, right, down)
+  if element then
+    local fromLeft, fromRight, x1, x2 = element:getLocalLeftRight()
+    local fromTop, fromBottom, y1, y2 = element:getLocalTopBottom()
+    element:setLeftRight(fromLeft, fromRight, x1 + right, x2 + right)
+    element:setTopBottom(fromTop, fromBottom, y1 + down, y2 + down)
   end
 end
 
--- Above the border of the artwork instead of on it.
-local function raise(element)
-  if element then
-    local fromTop, fromBottom, top, bottom = element:getLocalTopBottom()
-    element:setTopBottom(fromTop, fromBottom, top - 26, bottom - 26)
+-- The panels behind the players and the map ------------------------------------
+
+local PANEL = { left = 1404, width = 456, top = 154, inner = 15 }
+local ROWS = { left = 60, width = 348 } -- of the game's own player list
+
+local function newPanel(menu, title, before)
+  local panel = LUI.UIElement.new()
+  panel:setLeftRight(true, true, 0, 0)
+  panel:setTopBottom(true, true, 0, 0)
+  panel.back = newImage(panel, "panel")
+  -- Lines of their own, so that they stay thin at any height.
+  local function line(color)
+    local element = newImage(panel)
+    element:setRGB(color[1], color[2], color[3])
+    return element
+  end
+  local edge = { 0.259, 0.153, 0.173 }
+  panel.edges = { line(edge), line(edge), line(edge), line(edge), line({ 0.224, 0.149, 0.169 }) }
+  panel.mark = line({ 0.898, 0.035, 0.078 })
+  panel.title = newText(panel, BOLD, WHITE)
+  panel.title:setLetterSpacing(0.7)
+  panel.title:setText(title)
+  panel.info = newText(panel, BOLD, GREY)
+  panel.info:setLetterSpacing(0.6)
+  panel:addElementBefore(before)
+  takeAlpha(panel)
+  panel:tsSetAlpha(0)
+  return panel
+end
+
+local function placePanel(panel, top, height, header, size)
+  local x, width, thin = PANEL.left, PANEL.width, 1.5
+  place(panel.back, x, top, width, height)
+  place(panel.edges[1], x, top, width, thin)
+  place(panel.edges[2], x, top + height - thin, width, thin)
+  place(panel.edges[3], x, top, thin, height)
+  place(panel.edges[4], x + width - thin, top, thin, height)
+  place(panel.edges[5], x, top + header, width, thin)
+  place(panel.mark, x, top, 82, 2.2)
+  placeText(panel.title, x + 17, top + header - 17 + size * 0.04, size, 300)
+end
+
+local function lobbyValue(name)
+  local ok, value = pcall(function()
+    return Engine.GetModelValue(Engine.GetModel(Engine.GetGlobalModel(), "lobbyRoot.lobbyList." .. name))
+  end)
+  return ok and tonumber(value) or nil
+end
+
+local function countPlayers()
+  local now, most = lobbyValue("playerCount"), lobbyValue("maxPlayers")
+  if not now or not most then
+    return ""
+  end
+  return string.format("%d / %d PLAYERS", now, most)
+end
+
+local function bottomOf(element)
+  return select(4, element:getLocalTopBottom())
+end
+
+-- The list grows with every player. The panel grows with it, and once there is
+-- no more room the list becomes smaller instead.
+local function placePanels(menu)
+  local clients, party, map = menu.tsClients, menu.tsParty, menu.tsMapPanel
+  if not clients then
+    return
+  end
+  local header, bottom = nil, 0
+  local child = clients:getFirstChild()
+  while child do
+    if child.id == "FE_ListSubHeader" and not header then
+      header = child
+    elseif child.id == "lobbyList" or child.id == "FE_ListAdditonal" then
+      bottom = math.max(bottom, bottomOf(child))
+    end
+    child = child:getNextSibling()
+  end
+  if not header or bottom <= 0 then
+    return
+  end
+  hideForGood(header)
+  local count = countPlayers()
+  if menu.tsCounted == count and menu.tsBottom == bottom and menu.tsPanelPage == current.name then
+    return
+  end
+  menu.tsCounted, menu.tsBottom, menu.tsPanelPage = count, bottom, current.name
+
+  local lobby = current.page == "lobby"
+  local first = 27 -- the header above the first player
+  local room = (lobby and 924 - 26 - 262 - 18 or 880) - (PANEL.top + 64)
+  local scale = math.min((PANEL.width - 2 * PANEL.inner) * U / ROWS.width, room * U / (bottom - first))
+  local width, height = 479, 648
+  local x = (PANEL.left + PANEL.width - PANEL.inner) * U - (ROWS.left + ROWS.width - width / 2) * scale
+  local y = (PANEL.top + 64) * U - (first - height / 2) * scale
+  clients:setScale(scale)
+  clients:tsLeftRight(true, false, x - width / 2, x + width / 2)
+  clients:tsTopBottom(true, false, y - height / 2, y + height / 2)
+
+  local tall = 64 + (bottom - first) * scale / U + 12
+  placePanel(party, PANEL.top, tall, 55, 29)
+  placeText(party.info, PANEL.left + 438, PANEL.top + 36, 19, 300, RIGHT_ALIGN)
+  party.info:setText(count)
+
+  -- The picture of the map is 355 x 178 inside an element of its own size.
+  local top = math.max(PANEL.top + tall + 18, 611)
+  placePanel(map, top, 278, 46, 25)
+  if menu.tsMap then
+    local size = 0.944
+    local cx, cy = (PANEL.left + 18 + 214) * U + 27 * size * 0.85, (top + 51 + 107) * U - 8 * size * 0.85
+    menu.tsMap:setScale(size)
+    menu.tsMap:tsLeftRight(true, false, cx - 177.5, cx + 177.5)
+    menu.tsMap:tsTopBottom(true, false, cy - 90, cy + 90)
   end
 end
 
@@ -549,21 +803,29 @@ local function styleFooter(menu)
         end
         child = child:getNextSibling()
       end
+    elseif prompt.id == "FooterButtonDoublePrompts" or prompt.id == "FooterButtonPrompt" then
+      shift(prompt, 0, -1.3)
     end
     prompt = prompt:getNextSibling()
   end
   menu.tsHints = right
-  local left = childNamed(footer, "fe_LeftContainer")
-  if left then
-    left:setLeftRight(true, false, 30, 360)
+  menu.tsBack = childNamed(footer, "fe_LeftContainer")
+  if menu.tsBack then
+    menu.tsBack:setLeftRight(true, false, 25, 355)
+    shift(menu.tsBack, 0, -18)
   end
-  menu.tsNat = childNamed(footer, "fe_NAT")
-  raise(menu.tsNat)
+  shift(right, 0, -17)
+  menu.tsNat = takeAlpha(childNamed(footer, "fe_NAT"))
+  if menu.tsNat then
+    menu.tsNat:setLeftRight(true, false, 764, 1112)
+    menu.tsNat:setTopBottom(false, true, -51, -25)
+  end
   if footer then
     menu.tsFooter = footer
     menu.tsFooterTop = select(3, footer:getLocalTopBottom())
   end
-  raise(childNamed(menu, "ChatClientContainer"))
+  menu.tsChat = takeAlpha(childNamed(menu, "ChatClientContainer"))
+  shift(menu.tsChat, 0, -30)
   hideForGood(childNamed(footer, "fe_InspectionViewButton"))
 end
 
@@ -571,35 +833,98 @@ local lobbyMenu = nil
 
 -- The player list, chat and network type matter once there is a party.
 local function showPeople(menu)
-  local clients = childNamed(menu, "ClientList")
-  local child = clients and clients:getFirstChild()
-  while child do
-    if child.id == "FE_ListSubHeader" or child.id == "FE_ListHeaderFull" then
-      pcall(styleListHeader, child)
+  pcall(placePanels, menu)
+  local lobby = current.page == "lobby"
+  -- The line of hints goes down when a match starts.
+  local leaving = false
+  if menu.tsFooter then
+    leaving = math.abs(select(3, menu.tsFooter:getLocalTopBottom()) - menu.tsFooterTop) > 4
+  end
+  if leaving then
+    lobby = false
+  end
+  local alpha = 0
+  if lobby then
+    alpha = 1
+  elseif current.page ~= "main" and not leaving and not onlyMe() then
+    alpha = 1
+  end
+  if menu.tsLeaving ~= leaving then
+    menu.tsLeaving = leaving
+    menu.tsList:tsSetAlpha(leaving and 0 or 1, ENTER_TIME)
+  end
+  for _, element in ipairs({ menu.tsClients or false, menu.tsParty or false, menu.tsChat or false, menu.tsStatus or false }) do
+    if element then
+      element:tsSetAlpha(alpha, ENTER_TIME)
     end
-    child = child:getNextSibling()
   end
-  local alpha = current.layout ~= LAYOUTS.lobby and onlyMe() and 0 or 1
-  for _, element in ipairs({
-    clients,
-    childNamed(menu, "ChatClientContainer"),
-    childNamed(menu.tsList, "FE_LobbyStatus"),
-    menu.tsNat,
-  }) do
-    element:setAlpha(alpha)
+  local choosing = false
+  if alpha == 1 and menu.tsPlayer and menu.tsClients then
+    choosing = menu.tsClients:doesElementOrChildHaveFocus()
   end
-  -- When a match starts the footer slides out below the screen. The network
-  -- type sits higher than the rest of it and would not quite get there.
-  if menu.tsFooter and menu.tsNat and select(3, menu.tsFooter:getLocalTopBottom()) > menu.tsFooterTop + 4 then
-    menu.tsNat:setAlpha(0)
+  -- The game takes the map away while a player is chosen.
+  local map = lobby and not choosing
+  for _, element in ipairs({ menu.tsMapPanel or false, menu.tsMap or false }) do
+    if element then
+      element:tsSetAlpha(map and 1 or 0, ENTER_TIME)
+    end
+  end
+  if menu.tsPlayer then
+    menu.tsPlayer:tsSetAlpha(choosing and 1 or 0, FOCUS_TIME)
+  end
+  if menu.tsNat then
+    menu.tsNat:tsSetAlpha(alpha, ENTER_TIME)
+  end
+  -- The hints on the left are as wide as their words, the others follow.
+  if menu.tsHints and menu.tsBack then
+    local width = 0
+    local child = menu.tsBack:getFirstChild()
+    while child do
+      width = math.max(width, select(4, child:getLocalLeftRight()))
+      child = child:getNextSibling()
+    end
+    -- These grow to the left, some pages have more of them than others.
+    local hints = 0
+    child = menu.tsHints:getFirstChild()
+    while child do
+      if child.id ~= "LUIImage" then
+        local _, _, x1, x2 = child:getLocalLeftRight()
+        if x2 - x1 > 10 then
+          hints = math.max(hints, -x1)
+        end
+      end
+      child = child:getNextSibling()
+    end
+    if width + hints * 10000 ~= menu.tsFooterWidth then
+      menu.tsFooterWidth = width + hints * 10000
+      local right = 25 + width + hints + (width > 0 and 9 or -7)
+      menu.tsHints:setLeftRight(true, false, right - 882, right)
+    end
   end
 end
 
 -- The menus on top of the lobby that show the plain dark background.
 local covers = setmetatable({}, { __mode = "k" })
 
+-- All pages of the game with a title and hints of their own.
+local pages = setmetatable({}, { __mode = "k" })
+
+local function pageOpen()
+  for menu in next, pages do
+    local ok, parent = pcall(menu.getParent, menu)
+    if ok and parent then
+      return true
+    end
+  end
+  return false
+end
+
+local function showScene(name, onPage)
+  game.showmenuscene(name, onPage or pageOpen())
+end
+
 local function sceneNow()
-  for menu in pairs(covers) do
+  for menu in next, covers do
     local ok, open = pcall(menu.getParent, menu)
     if ok and open then
       return "backdrop"
@@ -609,41 +934,128 @@ local function sceneNow()
   return current.scene
 end
 
+-- What belongs to the page and fades in with it. The buttons work meanwhile.
+local function appearAll(menu)
+  local parts = {}
+  for _, name in ipairs({ "tsList", "tsHeading", "tsClients", "tsParty", "tsMapPanel", "tsMap" }) do
+    if menu[name] then
+      parts[#parts + 1] = menu[name]
+    end
+  end
+  for _, element in ipairs(parts) do
+    appear(element)
+  end
+  menu:addElement(LUI.UITimer.newElementTimer(20, true, function()
+    for _, element in ipairs(parts) do
+      release(element)
+    end
+  end))
+end
+
 refresh = function()
   local menu = lobbyMenu
   if not menu or not menu.tsScene then
     return
   end
   menu.tsShown = sceneNow()
-  game.showmenuscene(menu.tsShown)
-  local layout = current.layout
-  menu.tsList:tsLeftRight(true, false, layout.left, layout.left + 610)
-  menu.tsList:tsTopBottom(true, false, layout.top - 4, layout.top + 460)
-  if menu.tsHints then
-    -- Private lobbies have one hint more.
-    local right = layout == LAYOUTS.lobby and 592 or 402
-    menu.tsHints:setLeftRight(true, false, right - 882, right)
+  showScene(menu.tsShown)
+  local main = current.page == "main"
+  if main then
+    menu.tsList:tsLeftRight(true, false, 0, 1280)
+    -- With less room than its buttons would need below each other it moves up.
+    menu.tsList:tsTopBottom(true, false, -4, 4000)
+  else
+    menu.tsList:tsLeftRight(true, false, RAIL.left, RAIL.left + 610)
+    menu.tsList:tsTopBottom(true, false, RAIL.top - 4, RAIL.top + 460)
   end
-  local list = childNamed(menu.tsList, "selectionList")
+  local list = menu.tsButtons
   if list then
-    list:setSpacing(4)
-    for button in pairs(styled) do
+    for button in next, styled do
       pcall(placeButton, button)
     end
     pcall(list.updateLayout, list)
   end
-  if menu.tsMap then
-    menu.tsMap:setScale(0.8)
-    menu.tsMap:setLeftRight(true, false, 8, 363)
-    menu.tsMap:setTopBottom(true, false, 466, 646)
-  end
-  -- Keeps the line under the buttons clear of the countdown above the map.
   local help = childNamed(menu.tsList, "FE_ListHelp")
   if help then
-    help:setTopBottom(true, false, 0, layout == LAYOUTS.lobby and 20 or 32)
+    help:setTopBottom(true, false, 0, current.page == "lobby" and 20 or 32)
+    help:setAlpha(main and 0 or 1)
   end
   placeHeading(menu)
   showPeople(menu)
+  if menu.tsPage ~= current.name then
+    menu.tsPage = current.name
+    appearAll(menu)
+  end
+end
+
+-- Left, right, up and down between the cards and the buttons below them.
+local function steer(list)
+  local function centerOf(button)
+    local x1, x2 = select(3, button:getLocalLeftRight())
+    return (x1 + x2) / 2
+  end
+  local function neighbour(way)
+    local here, others = nil, {}
+    for button in next, styled do
+      local ok, parent = pcall(button.getParent, button)
+      if ok and parent and button.tsId then
+        if button:isInFocus() then
+          here = button
+        else
+          others[#others + 1] = button
+        end
+      end
+    end
+    if not here then
+      return nil
+    end
+    local x, card = centerOf(here), spotOf(here)
+    local best, nearest = nil, 1e9
+    for _, button in ipairs(others) do
+      local away, otherCard = centerOf(button) - x, spotOf(button)
+      local fits = false
+      if way == "Left" or way == "Right" then
+        if card and otherCard then
+          fits = true
+        elseif not card and not otherCard then
+          fits = true
+        end
+        if way == "Left" and away >= 0 then
+          fits = false
+        elseif way == "Right" and away <= 0 then
+          fits = false
+        end
+      elseif way == "Down" then
+        if card and not otherCard then
+          fits = true
+        end
+      elseif otherCard and not card then
+        fits = true
+      end
+      if fits and math.abs(away) < nearest then
+        best, nearest = button, math.abs(away)
+      end
+    end
+    return best
+  end
+  for _, way in ipairs({ "Left", "Right", "Up", "Down" }) do
+    local name = "navigateItem" .. way
+    local original = list[name]
+    list[name] = function(self, ...)
+      if current.page ~= "main" then
+        -- To the right are the players, when they are there to be seen.
+        if way == "Right" and lobbyMenu and lobbyMenu.tsParty and lobbyMenu.tsParty.tsAlpha == 0 then
+          return true
+        end
+        return original(self, ...)
+      end
+      local ok, there = pcall(neighbour, way)
+      if ok and there then
+        self:setActiveItem(there)
+      end
+      return true
+    end
+  end
 end
 
 local function styleLobby(menu)
@@ -652,10 +1064,11 @@ local function styleLobby(menu)
   if not left or not menu.tsList then
     return
   end
-  -- The game's own decoration makes way for the picture.
+  -- The game's own decoration makes way for the picture, and so does the black
+  -- it shows at each change of page until its 3D scene is there.
   local child = menu:getFirstChild()
   while child do
-    if child.id == "LUIImage" then
+    if child.id == "LUIImage" or child.id == "LobbyStreamerBlackFade" then
       hideForGood(child)
     end
     child = child:getNextSibling()
@@ -663,13 +1076,67 @@ local function styleLobby(menu)
   flatten(left)
   flatten(menu.tsList)
   -- Only this script places the buttons, not the game's own states.
-  menu.tsList.tsLeftRight, menu.tsList.tsTopBottom = menu.tsList.setLeftRight, menu.tsList.setTopBottom
-  menu.tsList.setLeftRight = function() end
-  menu.tsList.setTopBottom = menu.tsList.setLeftRight
-  flatten(childNamed(menu, "ClientList"))
+  holdStill(left)
+  holdStill(menu.tsList)
+  takeAlpha(menu.tsList)
+  menu.tsList:tsSetAlpha(1)
+  menu.tsButtons = childNamed(menu.tsList, "selectionList")
+  if menu.tsButtons then
+    -- Only once: later the game may be in the middle of filling the list.
+    menu.tsButtons:setSpacing(GAP * U)
+    steer(menu.tsButtons)
+  end
+  menu.tsStatus = takeAlpha(childNamed(menu.tsList, "FE_LobbyStatus"))
   styleFooter(menu)
   menu.tsMap = childNamed(menu, "MapVote")
   flatten(menu.tsMap)
+  takeAlpha(menu.tsMap)
+  child = menu.tsMap and menu.tsMap:getFirstChild()
+  while child do
+    if child.id == "FE_TitleLine" or child.id == "MapVoteHeader" then
+      hideForGood(child)
+    elseif child.id == "LUIText" then
+      local fromRight = child:getLocalLeftRight()
+      local _, _, y1 = child:getLocalTopBottom()
+      if y1 < 0 then
+        if fromRight then
+          -- "Game starting in 5", on the line of our title.
+          child:setTTF(BOLD)
+          child:setRGB(WHITE[1], WHITE[2], WHITE[3])
+          child:setTopBottom(true, false, -9, 9)
+          child.setRGB = function() end
+          child.setTopBottom = child.setRGB
+        else
+          hideForGood(child)
+        end
+      end
+    end
+    child = child:getNextSibling()
+  end
+  if menu.tsMap then
+    holdStill(menu.tsMap)
+  end
+  -- The emblem and card of a player open where the buttons were, which make room
+  -- for them, and not on top of the list the player is chosen from.
+  local player = childNamed(menu, "SelectedPlayerInfo")
+  if player then
+    flatten(player)
+    player:completeAnimation()
+    player:setLeftRight(true, false, RAIL.left, RAIL.left + 320)
+    player:setTopBottom(true, false, RAIL.top - 14, RAIL.top + 634)
+    player.setLeftRight = function() end
+    player.setTopBottom = player.setLeftRight
+    menu.tsPlayer = takeAlpha(player)
+    player:tsSetAlpha(0)
+  end
+  local clients = childNamed(menu, "ClientList")
+  if clients then
+    flatten(clients)
+    holdStill(clients)
+    menu.tsClients = takeAlpha(clients)
+    menu.tsParty = newPanel(menu, "PARTY", clients)
+    menu.tsMapPanel = newPanel(menu, "SELECTED MAP", clients)
+  end
   child = left:getFirstChild()
   while child do
     if child.id == "LUIImage" or child.id == "FE_3dTitleContainer" or child.id == "FE_FeaturedCardsContainer" then
@@ -685,17 +1152,7 @@ local function styleLobby(menu)
     child = child:getNextSibling()
   end
 
-  menu.tsLogo = newImage(menu, "logo", 0)
-  menu.tsDrawn = newImage(menu, "heading_zombies", 0)
-  local heading = LUI.UIElement.new()
-  heading:setLeftRight(true, true, 0, 0)
-  heading:setTopBottom(true, true, 0, 0)
-  menu:addElement(heading)
-  heading.icon = newImage(heading, "icon_three")
-  heading.icon:setRGB(RED[1], RED[2], RED[3])
-  heading.title = newText(heading, FONT, WHITE)
-  heading.line = newImage(heading, "line")
-  menu.tsHeading = heading
+  newHeading(menu)
 
   local scene = newBackground()
   scene:addElementBefore(menu:getFirstChild())
@@ -709,9 +1166,10 @@ local function styleLobby(menu)
       readTarget()
       refresh()
     end
-    if sceneNow() ~= menu.tsShown then
+    if sceneNow() ~= menu.tsShown or pageOpen() ~= menu.tsPaged then
       menu.tsShown = sceneNow()
-      game.showmenuscene(menu.tsShown)
+      menu.tsPaged = pageOpen()
+      showScene(menu.tsShown)
     end
     showPeople(menu)
   end)
@@ -719,7 +1177,7 @@ local function styleLobby(menu)
   LUI.OverrideFunction_CallOriginalSecond(menu, "close", function()
     if lobbyMenu == menu then
       lobbyMenu = nil
-      game.showmenuscene("")
+      showScene("")
     end
   end)
   refresh()
@@ -741,31 +1199,34 @@ local function styleTitle(menu)
   local scene = newBackground()
   scene:addElementBefore(menu:getFirstChild())
 
-  local width, height = 414, 71
-  local box = newImage(menu, "prompt")
-  local glow = newImage(menu, "prompt_glow")
-  for _, element in ipairs({ box, glow }) do
-    element:setLeftRight(false, false, -width / 2, width / 2)
-    element:setTopBottom(true, false, 626 - height / 2, 626 + height / 2)
-  end
-  local words = newImage(menu, "press_start")
-  words:setLeftRight(true, false, 655 * UNIT, 1055 * UNIT)
-  words:setTopBottom(true, false, 796 * UNIT, 842 * UNIT)
+  place(newImage(menu, "logo"), 465, 257, 990, 391)
+  local line = newImage(menu)
+  line:setRGB(LINE[1], LINE[2], LINE[3])
+  place(line, 660, 699, 600, 1.5)
+  local button = LUI.UIElement.new()
+  place(button, 750, 735, 420, 78)
+  menu:addElement(button)
+  placeFrame(newImage(button, "start"), 420, 78)
+  local light = newImage(button, "start", 0)
+  placeFrame(light, 420, 78)
+  place(newImage(button, "icon_play"), 34, 23, 32, 32)
+  local words = newText(button, BOLD, WHITE)
+  words:setLetterSpacing(1.3)
+  placeText(words, 222, 50, 38, 360, CENTER_ALIGN)
+  words:setText("PRESS START")
 
   -- Slow and gentle, never a blink.
-  local bright = true
+  local bright = false
   local function breathe()
     bright = not bright
-    glow:completeAnimation()
-    glow:beginAnimation("keyframe", 1900, false, false, LINEAR)
-    glow:setAlpha(bright and 1 or 0.55)
+    glide(light, bright and 0.35 or 0, 1900)
   end
   breathe()
   menu:addElement(LUI.UITimer.newElementTimer(1900, false, breathe))
-  game.showmenuscene("press")
+  showScene("press")
   LUI.OverrideFunction_CallOriginalSecond(menu, "close", function()
     if not lobbyMenu then
-      game.showmenuscene("")
+      showScene("")
     end
   end)
 end
@@ -796,6 +1257,7 @@ local WITH_BACKDROP = {
   StartMenu_Main = true,
   Social_Main = true,
   ChangeMap = true,
+  ZMMapSelection = true,
   ChangeGameMode = true,
   EditCodCasterSettings = true,
   Leaderboard_GameMode = true,
@@ -814,15 +1276,73 @@ local function placeFlyout(menu)
     return
   end
   flatten(options)
-  local layout = current.layout
-  local left, top = layout.left + layout.width + 22, layout.top + pitchFor(layout, current.rows)
+  local left, top = RAIL.left + RAIL.width + 22, RAIL.top + railPitch()
   local _, _, y1, y2 = options:getLocalTopBottom()
   options:setLeftRight(true, false, left, left + 280)
   options:setTopBottom(true, false, top, top + (y2 - y1))
 end
 
+-- The title of every page: our letters, straight, without the blue machinery
+-- and the flicker around them.
+local function styleHeader(parent, depth, inTitle)
+  local child = parent:getFirstChild()
+  local found = inTitle
+  while child do
+    local id = tostring(child.id)
+    if string.find(id, "^cac_3dTitle") then
+      flatten(child)
+      found = styleHeader(child, depth + 1, true)
+    elseif inTitle then
+      if id == "LUIText" then
+        child:setTTF(BOLD)
+      end
+      if id == "FE_3dTitleInternal" or string.find(id, "^TextBox") then
+        styleHeader(child, depth + 1, true)
+      elseif id == "LUIText" then
+        styleHeader(child, depth + 1, true)
+      elseif id == "FE_3dTitleFeatureIcon" then
+        -- The picture of the mode and its name, on some pages.
+        flatten(child)
+      elseif id == "LUIImage" or string.find(id, "^FE_Title") or string.find(id, "^fxGlitch") then
+        hideForGood(child)
+      end
+    elseif depth < 3 then
+      if string.find(id, "Frame") or string.find(id, "Background") then
+        if styleHeader(child, depth + 1, false) then
+          found = true
+        end
+      end
+    end
+    child = child:getNextSibling()
+  end
+  return found
+end
+
+-- Seven digits run into the picture next to them.
+local function spaceWallet(menu)
+  local wallet = childNamed(menu, "StartMenu_CurrencyCounts")
+  local points = childNamed(wallet, "StartMenu_CODpoints")
+  if points then
+    wallet:setLeftRight(false, true, -676, -472)
+    points:setLeftRight(true, false, -26, 50)
+    holdStill(wallet)
+    holdStill(points)
+  end
+end
+
 local function styleOther(menu)
   placeFlyout(menu)
+  spaceWallet(menu)
+  if menu.menuName ~= "Main" and menu.menuName ~= "Lobby" then
+    if styleHeader(menu, 0, false) then
+      pages[menu] = true
+      showScene(sceneNow(), true)
+      LUI.OverrideFunction_CallOriginalSecond(menu, "close", function()
+        pages[menu] = nil
+        showScene(sceneNow())
+      end)
+    end
+  end
   if not WITH_BACKDROP[menu.menuName] or menu.tsScene then
     return
   end
@@ -846,11 +1366,18 @@ local function styleOther(menu)
   menu.tsScene = newBackground()
   menu.tsScene:addElementBefore(menu:getFirstChild())
   covers[menu] = true
+  -- Both show the same moving picture, so only the words change over.
+  menu:setAlpha(0)
+  menu:beginAnimation("keyframe", ENTER_TIME, false, false, LINEAR)
+  menu:setAlpha(1)
   -- The lobby below stands still meanwhile, so this one changes the picture.
-  game.showmenuscene("backdrop")
+  showScene("backdrop", true)
   LUI.OverrideFunction_CallOriginalSecond(menu, "close", function()
     covers[menu] = nil
-    game.showmenuscene(sceneNow())
+    showScene(sceneNow())
+    if lobbyMenu and sceneNow() ~= "backdrop" then
+      pcall(appearAll, lobbyMenu)
+    end
   end)
 end
 
