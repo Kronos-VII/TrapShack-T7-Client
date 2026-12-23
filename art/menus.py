@@ -147,8 +147,9 @@ def plate(im, name):
         OUT / f"{name}.jpg", quality=92, subsampling=0, optimize=True)
 
 
-def mask(im, name, solid, glow, eyes, menu, floor):
-    """Red: how much smoke may show. Green: numeral glow. Blue: eyes and lamps."""
+def mask(im, name, solid, glow, eyes, menu, floor, wisps, leaves):
+    """Red: how much smoke may show. Green: numeral glow. Blue: eyes and lamps.
+    Alpha: painted smoke that drifts. Everything else in the picture stands still."""
     h, w = im.shape[:2]
     y = np.linspace(0, 1, h)[:, None]
     x = np.linspace(-1, 1, w)[None]
@@ -160,12 +161,22 @@ def mask(im, name, solid, glow, eyes, menu, floor):
     fine = np.abs(im - cv2.GaussianBlur(im, (0, 0), 7)).max(2)
     bright = ((fine > 38) & ((r > 120) | (g > 105))).astype(np.float32)
     bright = cv2.GaussianBlur(cv2.dilate(bright, np.ones((5, 5))), (0, 0), 3)
-    smoke *= 1 - 0.85 * np.clip(bright * 1.3, 0, 1)
+    # Bright strands of painted smoke are smoke, however fine they are.
+    smoke *= 1 - 0.85 * np.clip(bright * 1.3, 0, 1) * (1 - shape(wisps, 10))
+    # A leaf is one solid shape, its dark veins and shaded half included.
+    leaf = ((r > 62) & (r > 2.6 * np.maximum(g, b))).astype(np.uint8)
+    leaf = cv2.morphologyEx(leaf, cv2.MORPH_CLOSE, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (13, 13)))
+    leaf = cv2.morphologyEx(leaf, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)).astype(np.float32)
+    leaf = cv2.GaussianBlur(cv2.dilate(leaf, np.ones((3, 3))), (0, 0), 1.5) * shape(leaves, 2)
+    smoke *= 1 - 0.85 * leaf
+    drift = shape(wisps, 14) * (1 - shape(solid, 16)) * (1 - shape(leaves, 8))
     red = np.clip((r - 45 - 1.1 * np.maximum(g, b)) / 90, 0, 1)
     g1 = shape(glow, 14) * red
     e1 = shape(eyes, 6) * np.clip((r - 50) / 90, 0, 1)
-    out = np.dstack([smoke, g1, e1]).clip(0, 1) * 255
-    Image.fromarray(out.astype(np.uint8)).resize((836, 470), Image.LANCZOS).save(OUT / f"{name}_mask.png", optimize=True)
+    out = np.dstack([smoke, g1, e1, drift]).clip(0, 1) * 255
+    # Channel by channel: the alpha is a mask of its own, not transparency.
+    parts = [Image.fromarray(out[..., i].astype(np.uint8)).resize((836, 470), Image.LANCZOS) for i in range(4)]
+    Image.merge("RGBA", parts).save(OUT / f"{name}_mask.png", optimize=True)
 
 
 OUT.mkdir(exist_ok=True)
@@ -174,10 +185,20 @@ CENTER_LOGO = [(420, 440), (1250, 440), (1250, 660), (1010, 680), (1010, 800), (
 main = load("main")
 NUMERALS = [box(560, 0, 1110, 340)]
 main, FULL["main"] = redden(main, NUMERALS), redden(FULL["main"], NUMERALS)
+# The zombie sinks into the dark instead of ending where the menu began.
+for im in (main, FULL["main"]):
+    k = im.shape[1] / SIZE[0]
+    y, x = np.mgrid[:im.shape[0], :im.shape[1]].astype(np.float32) / k
+    line = 296 + 9 * np.sin(x / 31) + 5 * np.sin(x / 13 + 1)
+    down = np.clip((y - line + 44) / 66, 0, 1)
+    where = np.clip((x - 60) / 50, 0, 1) * np.clip((440 - x) / 70, 0, 1) * (y < 340)
+    im *= (1 - 0.94 * down * down * (3 - 2 * down) * where)[..., None]
 art = clean(main, [[(30, 315), (440, 315), (440, 350), (412, 398), (382, 700), (370, 785), (30, 785)], box(44, 876, 452, 922)])
 plate(art, "main")
 mask(art, "main", [CENTER_LOGO, box(320, 20, 560, 300), box(480, 90, 1200, 500), [(1090, 170), (1430, 20), (1500, 450), (1240, 480)]],
-     [box(590, 20, 1095, 330)], [box(330, 60, 445, 125)], [box(30, 320, 430, 790)], 0.42)
+     [box(590, 20, 1095, 330)], [box(330, 60, 445, 125)], [box(30, 320, 430, 790)], 0.42,
+     [box(385, 690, 625, 835), [(1045, 690), (1250, 690), (1265, 830), (1045, 835)]],
+     [box(0, 10, 270, 290), box(1260, 520, 1672, 885)])
 
 press = load("press")
 NUMERALS = [box(560, 0, 1110, 340)]
@@ -185,7 +206,9 @@ press, FULL["press"] = redden(press, NUMERALS), redden(FULL["press"], NUMERALS)
 art = clean(press, [[(562, 818), (598, 780), (1074, 780), (1110, 818), (1074, 856), (598, 856)]])
 plate(art, "press")
 mask(art, "press", [CENTER_LOGO, box(310, 10, 560, 300), box(480, 90, 1190, 500), [(1090, 170), (1430, 20), (1500, 450), (1240, 480)]],
-     [box(590, 20, 1085, 330)], [box(325, 60, 445, 125), box(150, 170, 270, 345)], [], 0.38)
+     [box(590, 20, 1085, 330)], [box(325, 60, 445, 125), box(150, 170, 270, 345)], [], 0.38,
+     [box(190, 570, 470, 850), [(1130, 600), (1290, 600), (1290, 860), (1130, 860)]],
+     [box(0, 0, 210, 210), box(0, 640, 190, 860), box(1310, 490, 1672, 890)])
 
 zombies = load("zombies")
 NUMERALS = [box(600, 0, 1070, 350), box(1400, 180, 1630, 400)]
@@ -194,7 +217,9 @@ art = clean(zombies, [[(44, 200), (350, 200), (352, 278), (446, 282), (450, 330)
 plate(art, "zombies")
 mask(art, "zombies", [CENTER_LOGO, box(390, 20, 620, 300), box(520, 120, 1140, 480), box(1060, 40, 1280, 420)],
      [box(620, 25, 1050, 340), box(1420, 200, 1610, 380)], [box(395, 65, 505, 135), box(1390, 440, 1470, 490)],
-     [box(44, 200, 420, 726)], 0.30)
+     [box(44, 200, 420, 726)], 0.30,
+     [box(20, 715, 620, 830), box(1050, 700, 1400, 830)],
+     [box(0, 0, 210, 210), box(1440, 630, 1672, 880)])
 
 mp = load("multiplayer")
 art = clean(mp, [[(284, 40), (575, 40), (575, 180), (634, 182), (634, 300), (560, 318), (500, 330), (500, 390), (150, 390), (150, 196), (284, 184)],
@@ -202,7 +227,9 @@ art = clean(mp, [[(284, 40), (575, 40), (575, 180), (634, 182), (634, 300), (560
 plate(art, "multiplayer")
 mask(art, "multiplayer", [[(840, 30), (1130, 30), (1160, 480), (1420, 760), (1100, 780), (620, 760), (560, 520), (680, 260)]],
      [box(1440, 320, 1530, 490)], [box(975, 140, 1110, 260), box(1140, 260, 1672, 400), box(1150, 580, 1320, 700)],
-     [box(44, 60, 470, 778)], 0.40)
+     [box(44, 60, 470, 778)], 0.40,
+     [box(350, 690, 640, 845)],
+     [box(0, 0, 220, 210), box(1410, 670, 1672, 900)])
 
 # Behind lists and settings: the haze of the artwork without its characters.
 w, h = SIZE
@@ -226,9 +253,33 @@ art = clean(cp, [CP_LOGO,
                  [(88, 488), (510, 488), (510, 524), (500, 552), (500, 756), (94, 756)], box(54, 874, 362, 922)])
 plate(art, "campaign")
 mask(art, "campaign", [[(740, 40), (1060, 40), (1070, 340), (1140, 640), (1250, 840), (820, 840), (560, 640), (520, 420), (640, 260)]],
-     [box(1380, 395, 1475, 515)], [box(1120, 280, 1672, 600)], [box(88, 78, 480, 756)], 0.40)
+     [box(1380, 395, 1475, 515)], [box(1120, 280, 1672, 600)], [box(88, 78, 480, 756)], 0.40,
+     [box(290, 720, 720, 840)],
+     [box(0, 0, 200, 190), box(1440, 630, 1672, 880)])
 
-cutout("campaign", 92, 78, 628, 362, "logo", CP_LOGO)
+
+
+def logo():
+    """The logo on its own, with the game's name under it as in the main picture."""
+    w, h = 1608, 852
+    mark = np.asarray(Image.open(HERE / "approved" / "wordmark.webp").convert("RGBA")).astype(np.float32)
+    mark[..., :3] *= mark[..., 3:] / 255
+    mark = cv2.resize(mark, (w, round(mark.shape[0] * w / mark.shape[1])), interpolation=cv2.INTER_AREA)
+    l, t, r, b = 652, 690, 1014, 808
+    width = 640
+    part = region("main", l, t, r, b, width, round((b - t) * width / (r - l)))
+    top = part.max(2)
+    a = np.clip((top - 40) / 70, 0, 1)
+    a = (a * a * (3 - 2 * a))[..., None]
+    out = np.zeros((h, w, 4), np.float32)
+    out[:mark.shape[0]] = mark
+    y, x = h - part.shape[0], (w - width) // 2
+    under = np.dstack([part * a, a * 255])
+    out[y:, x:x + width] = under + out[y:, x:x + width] * (1 - a)
+    Image.fromarray(out.clip(0, 255).astype(np.uint8), "RGBA").save(OUT / "logo.png", optimize=True)
+
+
+logo()
 cutout("zombies", 44, 200, 446, 300, "heading_zombies",
        [(44, 200), (352, 200), (352, 284), (446, 290), (446, 300), (44, 300)], low=34, high=95)
 cutout("campaign", 98, 384, 512, 484, "heading_campaign", box(98, 384, 512, 484), low=34, high=95)
@@ -245,9 +296,10 @@ for args in [("main", 64, 338, 105, 384, "skull"), ("main", 64, 408, 105, 446, "
 
 
 def panel(name, fill_left, fill_right, line, glow, w=666, h=128, pad=20):
-    """A slanted button, drawn at three times its size on screen."""
-    k = 3
+    """A slanted button, large enough to stay sharp on a 4K screen."""
+    k = 6
     W, H = w * k, h * k
+    w, h = w * 2, h * 2
     p, c = pad * k, 26 * k
     pts = [(p + c * .45, p), (W - p, p), (W - p - c * 1.6, H - p), (p + c * .45, H - p), (p, H - p - c * .45), (p, p + c * .45)]
     body = Image.new("L", (W, H))
@@ -273,14 +325,16 @@ panel("button_focus", (229, 9, 20, .97), (120, 4, 10, .92), (255, 74, 80, 1), 1.
 
 
 def prompt():
-    w, h, k = 1120, 192, 3
+    w, h, k = 1120, 192, 6
     pts = [(24, 96), (88, 28), (w - 88, 28), (w - 24, 96), (w - 88, h - 28), (88, h - 28)]
     pts = [(x * k, y * k) for x, y in pts]
     body, edge = Image.new("L", (w * k, h * k)), Image.new("L", (w * k, h * k))
     ImageDraw.Draw(body).polygon(pts, fill=255)
-    ImageDraw.Draw(edge).line(pts + pts[:2], fill=255, width=9, joint="curve")
+    ImageDraw.Draw(edge).line(pts + pts[:2], fill=255, width=18, joint="curve")
+    halo = edge.resize((w, h), Image.LANCZOS).filter(ImageFilter.GaussianBlur(8))
+    w, h = w * 2, h * 2
     small = lambda i: np.asarray(i.resize((w, h), Image.LANCZOS)).astype(np.float32) / 255
-    b, e, halo = small(body), small(edge), small(edge.filter(ImageFilter.GaussianBlur(24)))
+    b, e, halo = small(body), small(edge), small(halo)
     save_rgba(np.dstack([np.zeros((h, w, 3)) + np.array([10, 4, 5]), b * 190]), "prompt")
     a = np.clip(e + halo * 1.8, 0, 1)
     save_rgba(np.dstack([np.zeros((h, w, 3)) + np.array([255, 30, 38]), a * 255]), "prompt_glow")

@@ -6,6 +6,10 @@ namespace game {
 namespace ui {
 
 // UI
+WEAK symbol<void(LocalClientNum_t localClientNum, int32_t contextIndex)>
+    UI_DrawBuildNumber{0x142230050, 0x0};
+WEAK symbol<void(LocalClientNum_t localClientNum, int32_t contextIndex)>
+    UI_DrawLoadedMod{0x1422302C0, 0x0};
 WEAK symbol<void(LocalClientNum_t localClientNumber, errorCode errorcode,
                  const char *errorMessage)>
     UI_OpenErrorPopupWithMessage{0x1422313C0, 0x0};

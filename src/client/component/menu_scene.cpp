@@ -1,6 +1,7 @@
 #include <std_include.hpp>
 
 #include "menu_scene.hpp"
+#include "menu_scene_shader.hpp"
 #include "scheduler.hpp"
 
 #include <game/utils.hpp>
@@ -27,173 +28,12 @@ constexpr auto FRAME = std::chrono::microseconds(8000);
 constexpr auto KEEP_HIDDEN = std::chrono::seconds(4);
 constexpr UINT MAX_HEIGHT = 2160;
 
-constexpr const char SHADER[] = R"(
-cbuffer scene : register(b0) {
-  float4 mood_old;   // smoke, red, embers, light
-  float4 mood_new;
-  float2 size;
-  float time;
-  float fade;
-  float detail;      // 0 still, 1 low, 2 high
-  float3 unused;
-};
-Texture2D<float4> plate_old : register(t0);
-Texture2D<float4> mask_old : register(t1);
-Texture2D<float4> plate_new : register(t2);
-Texture2D<float4> mask_new : register(t3);
-Texture2D<float4> smoke_map : register(t4);
-SamplerState smooth_clamp : register(s0);
-
-float4 corner(uint id : SV_VertexID) : SV_Position {
-  return float4(id == 2 ? 3 : -1, id == 1 ? 3 : -1, 0, 1);
-}
-
-float hash(float3 p) {
-  p = frac(p * float3(0.1031, 0.1030, 0.0973));
-  p += dot(p, p.yxz + 33.33);
-  return frac((p.x + p.y) * p.z);
-}
-float2 hash2(float2 p) {
-  return float2(hash(float3(p, 7.3)), hash(float3(p, 19.7)));
-}
-float noise(float3 p) {
-  float3 i = floor(p), f = frac(p);
-  f = f * f * f * (f * (f * 6 - 15) + 10);
-  float2 e = float2(0, 1);
-  return lerp(
-      lerp(lerp(hash(i), hash(i + e.yxx), f.x),
-           lerp(hash(i + e.xyx), hash(i + e.yyx), f.x), f.y),
-      lerp(lerp(hash(i + e.xxy), hash(i + e.yxy), f.x),
-           lerp(hash(i + e.xyy), hash(i + e.yyy), f.x), f.y), f.z);
-}
-float cloud(float3 p, int octaves) {
-  float sum = 0, scale = 0.5, total = 0;
-  for (int i = 0; i < octaves; i++) {
-    sum += scale * noise(p);
-    total += scale;
-    // Turned each time, so that no grid shows.
-    p = float3(1.62 * p.x + 1.18 * p.y, 1.62 * p.y - 1.18 * p.x, p.z * 1.35) + 17.1;
-    scale *= 0.5;
-  }
-  return sum / total;
-}
-
-// Small on purpose: smoke has no sharp edges to lose.
-float4 smoke(float4 position : SV_Position) : SV_Target {
-  float2 p = position.xy / size * float2(size.x / size.y, 1);
-  int octaves = detail > 1.5 ? 5 : 3;
-  float t = time;
-  // The air itself, slowly turning. It bends everything that drifts in it.
-  float2 air = float2(cloud(float3(p * 1.5 + float2(t * 0.010, t * 0.022), t * 0.026), 3),
-                      cloud(float3(p * 1.5 + float2(5.2 - t * 0.012, t * 0.018 + 1.3), t * 0.022), 3)) - 0.5;
-  float2 bend = p + air * 0.95;
-  float2 curl = float2(cloud(float3(bend * 2.7 + float2(t * 0.012, t * 0.045), t * 0.040), 3),
-                       cloud(float3(bend * 2.7 + float2(9.1, t * 0.040 + 2.8), t * 0.036), 3)) - 0.5;
-  float2 near = p + air * 0.55 + curl * 0.62;
-
-  float fog = cloud(float3(bend * float2(1.1, 1.7) + float2(t * 0.014, t * 0.010), t * 0.018), 3);
-  float dark = cloud(float3(near * float2(2.0, 2.4) + float2(-t * 0.016, t * 0.042), t * 0.030), octaves);
-  float red = cloud(float3(near * float2(2.5, 2.9) + float2(t * 0.020 + 3.7, t * 0.055), t * 0.038 + 40), octaves);
-  // Thin wisps along the folds.
-  float wisp = 1 - abs(2 * cloud(float3(near * 3.4 + float2(t * 0.018, t * 0.060), t * 0.044 + 80), octaves) - 1);
-  return float4(smoothstep(0.34, 0.78, fog), smoothstep(0.44, 0.80, dark),
-                smoothstep(0.47, 0.82, red), pow(saturate(wisp), 7));
-}
-
-float embers(float2 pixel, float amount) {
-  float sum = 0, unit = size.y / 1080;
-  int layers = detail > 1.5 ? 3 : 1;
-  for (int i = 0; i < layers; i++) {
-    float cell = (190 + 70 * i) * unit;
-    float2 p = pixel / cell;
-    p.y += time * (0.075 + 0.028 * i);
-    p.x += sin(time * 0.11 + i * 2.1) * 0.22 + i * 0.37;
-    float2 id = floor(p);
-    float2 a = hash2(id + i * 57), b = hash2(id + 31.7 + i * 91);
-    if (a.x > 0.42 * amount)
-      continue;
-    float phase = b.x * 6.283;
-    float2 at = 0.3 + 0.4 * b +
-                0.13 * float2(sin(time * (0.35 + a.y * 0.3) + phase), cos(time * (0.27 + b.y * 0.25) + phase));
-    float2 away = (frac(p) - at) * cell / unit;
-    float grain = lerp(0.8, 1.9, a.y * a.y);
-    float r = length(away * float2(1.15, 0.85));
-    float life = 0.5 + 0.5 * sin(time * (0.22 + 0.22 * b.y) + phase * 3);
-    float spark = 1.4 * smoothstep(grain + 0.9, grain - 0.5, r) + 0.30 * exp(-r * r / (grain * grain * 16));
-    sum += spark * life * life * (0.45 + 0.55 * b.x);
-  }
-  return sum;
-}
-
-float3 paint(Texture2D<float4> plate, Texture2D<float4> guide, float4 mood, float2 uv, float2 pixel, float4 s) {
-  float2 inside = saturate(uv);
-  float outside = saturate(max(abs(uv.x - inside.x), abs(uv.y - inside.y)) * 90);
-  float2 full;
-  plate.GetDimensions(full.x, full.y);
-  // The version of the picture closest to the size of the screen, so that it
-  // neither shimmers nor blurs.
-  float sharp = max(0, log2(full.x / min(size.x, size.y * 16 / 9)));
-  float wide = log2(full.x / 2560);
-  float3 still = plate.SampleLevel(smooth_clamp, inside, sharp).rgb;
-  // Wider or taller screens carry on with the edge of the picture, out of focus.
-  still = lerp(still, plate.SampleLevel(smooth_clamp, inside, 6 + wide).rgb * 0.6, outside);
-  if (detail < 0.5)
-    return still;
-
-  float3 m = guide.SampleLevel(smooth_clamp, inside, 0).rgb;
-  m = lerp(m, float3(0.5 * inside.y, 0, 0), outside);
-  // The light around each spot, which is what makes smoke belong there.
-  float3 light = plate.SampleLevel(smooth_clamp, inside, 5.5 + wide).rgb * 0.65 +
-                 plate.SampleLevel(smooth_clamp, inside, 7.5 + wide).rgb * 0.55;
-  float level = dot(light, float3(0.35, 0.45, 0.2));
-  float dark_part = 1 - smoothstep(0.10, 0.55, max(still.r, max(still.g, still.b)));
-
-  float veil = m.r * mood.x;
-  // Smoke already in the picture thickens and thins instead of standing still.
-  float3 color = still * (1 + (s.y - 0.42) * 0.55 * m.r * (0.35 + 0.65 * dark_part));
-
-  float body = saturate(s.x * 0.34 + s.y * 0.72) * veil;
-  float3 charcoal = float3(0.105, 0.098, 0.104) * (0.55 + 2.6 * level) + light * 0.42;
-  color = lerp(color, color * 0.72 + charcoal, body * 0.72);
-  float low = smoothstep(0.35, 1.0, inside.y);
-  float glowing = (s.z * 0.75 + s.w * 0.42 * s.y) * veil * mood.y;
-  color += (float3(0.36, 0.017, 0.026) * (0.30 + 0.70 * low) + light * float3(0.75, 0.30, 0.32)) * glowing * 0.62;
-  color += float3(0.17, 0.155, 0.16) * s.w * s.x * veil * 0.30;
-
-  // Light breathes over many seconds, never in step.
-  float breath = noise(float3(time * 0.33, 3.1, 0)) - 0.5;
-  float flutter = noise(float3(time * 0.8, 9.4, 0)) - 0.5;
-  color += color * m.g * breath * 0.42 * mood.w;
-  color += color * m.b * (flutter * 0.38 + 0.05) * mood.w;
-  float halo = guide.SampleLevel(smooth_clamp, inside, 4).g;
-  color += float3(0.30, 0.014, 0.022) * halo * (0.30 + breath * 0.55) * (0.5 + 0.8 * s.x) * mood.w;
-
-  float spark = embers(pixel, mood.z) * saturate(0.25 + m.r * 1.6) * saturate(0.25 + 1.1 * inside.y);
-  color += spark * float3(1.0, 0.13, 0.07);
-  return color;
-}
-
-float4 compose(float4 position : SV_Position) : SV_Target {
-  float2 uv = position.xy / size;
-  float4 s = smoke_map.SampleLevel(smooth_clamp, uv, 0);
-  // The whole picture always fits, whatever the shape of the screen.
-  float shape = size.x / size.y / (16.0 / 9.0);
-  uv = (uv - 0.5) * float2(max(shape, 1), max(1 / shape, 1)) + 0.5;
-  float3 color = paint(plate_new, mask_new, mood_new, uv, position.xy, s);
-  if (fade < 1)
-    color = lerp(paint(plate_old, mask_old, mood_old, uv, position.xy, s), color, fade);
-  // Breaks up steps between nearly black tones.
-  color += (hash(float3(position.xy, frac(time) * 61)) - 0.5) / 255;
-  return float4(color, 1);
-}
-)";
-
 struct mood {
   float smoke, red, embers, light;
 };
 struct constants {
   mood old_mood, new_mood;
-  float width, height, time, fade, detail, unused[3];
+  float width, height, time, fade, detail, passed, shown, unused;
 };
 static_assert(sizeof(constants) % 16 == 0);
 
@@ -226,10 +66,11 @@ struct resources {
   CComPtr<ID3D11DeviceContext1> context;
   CComPtr<ID3DDeviceContextState> own_state;
   CComPtr<ID3D11VertexShader> corner;
-  CComPtr<ID3D11PixelShader> smoke, compose;
+  CComPtr<ID3D11PixelShader> flow, squeeze, pressure, settle, smoke, compose;
   CComPtr<ID3D11Buffer> constants;
   CComPtr<ID3D11SamplerState> sampler;
-  target smoke_map;
+  // Each step reads one and writes the other.
+  target smoke_map, next_smoke, air, next_air;
   picture from, to;
 };
 
@@ -259,6 +100,11 @@ float fade = 1;
 clock::time_point last_frame{};
 double seconds = 0;
 int painted_detail = -1;
+// The smoke: steps made ahead of time, time not yet used, and how visible.
+int warmed = 0;
+float owed = 0;
+float shown = 0;
+double smoke_time = 0;
 
 game::EngineDependentDvarMut quality;
 
@@ -277,26 +123,30 @@ CComPtr<ID3DBlob> compile(const char *entry, const char *profile) {
 }
 
 struct shader_code {
-  CComPtr<ID3DBlob> corner, smoke, compose;
+  CComPtr<ID3DBlob> corner, flow, squeeze, pressure, settle, smoke, compose;
 };
 std::shared_future<shader_code> shaders;
 
 bool make_target(ID3D11Device *device, const UINT width, const UINT height,
-                 target &result) {
+                 target &result,
+                 const DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM) {
   target made{.width = width, .height = height};
   const D3D11_TEXTURE2D_DESC desc{
       .Width = width,
       .Height = height,
       .MipLevels = 1,
       .ArraySize = 1,
-      .Format = DXGI_FORMAT_R8G8B8A8_UNORM,
+      .Format = format,
       .SampleDesc = {.Count = 1},
       .Usage = D3D11_USAGE_DEFAULT,
       .BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE};
-  const std::vector<uint32_t> black(static_cast<size_t>(width) * height,
-                                    0xFF000000);
+  // Still air and no smoke, or a black picture.
+  const bool numbers = format != DXGI_FORMAT_R8G8B8A8_UNORM;
+  const std::vector<uint32_t> black(
+      static_cast<size_t>(width) * height * (numbers ? 2 : 1),
+      numbers ? 0 : 0xFF000000);
   const D3D11_SUBRESOURCE_DATA data{.pSysMem = black.data(),
-                                    .SysMemPitch = width * 4};
+                                    .SysMemPitch = width * (numbers ? 8 : 4)};
   if (FAILED(device->CreateTexture2D(&desc, &data, &made.texture)) ||
       FAILED(device->CreateRenderTargetView(made.texture, nullptr,
                                             &made.view)) ||
@@ -328,7 +178,12 @@ bool prepare(IDXGISwapChain *swap_chain) {
   const auto &code = shaders.get();
   CComPtr<ID3D11Device1> device;
   CComPtr<ID3D11DeviceContext> context;
-  if (!code.corner || !code.smoke || !code.compose ||
+  const auto make = [](ID3DBlob *from, CComPtr<ID3D11PixelShader> &shader) {
+    return from && SUCCEEDED(gpu.device->CreatePixelShader(
+                       from->GetBufferPointer(), from->GetBufferSize(), nullptr,
+                       &shader));
+  };
+  if (!code.corner ||
       FAILED(swap_chain->GetDevice(IID_PPV_ARGS(&gpu.device))) ||
       FAILED(gpu.device.QueryInterface(&device)))
     return false;
@@ -360,12 +215,9 @@ bool prepare(IDXGISwapChain *swap_chain) {
          SUCCEEDED(gpu.device->CreateVertexShader(
              code.corner->GetBufferPointer(), code.corner->GetBufferSize(),
              nullptr, &gpu.corner)) &&
-         SUCCEEDED(gpu.device->CreatePixelShader(
-             code.smoke->GetBufferPointer(), code.smoke->GetBufferSize(),
-             nullptr, &gpu.smoke)) &&
-         SUCCEEDED(gpu.device->CreatePixelShader(
-             code.compose->GetBufferPointer(), code.compose->GetBufferSize(),
-             nullptr, &gpu.compose));
+         make(code.flow, gpu.flow) && make(code.squeeze, gpu.squeeze) &&
+         make(code.pressure, gpu.pressure) && make(code.settle, gpu.settle) &&
+         make(code.smoke, gpu.smoke) && make(code.compose, gpu.compose);
 }
 
 CComPtr<ID3D11ShaderResourceView> upload(const utils::image::image &image) {
@@ -415,7 +267,7 @@ void load(const std::string &name) {
 }
 
 void pass(ID3D11PixelShader *shader, const target &into,
-          const std::array<ID3D11ShaderResourceView *, 5> &sources,
+          const std::array<ID3D11ShaderResourceView *, 6> &sources,
           constants values) {
   values.width = static_cast<float>(into.width);
   values.height = static_cast<float>(into.height);
@@ -433,6 +285,51 @@ void pass(ID3D11PixelShader *shader, const target &into,
   gpu.context->PSSetShaderResources(0, static_cast<UINT>(sources.size()),
                                     sources.data());
   gpu.context->Draw(3, 0);
+}
+
+// Moves the air on by one moment, then the smoke with it.
+void step_smoke(constants values, const float passed, const float at,
+                const int rounds) {
+  values.passed = passed;
+  values.time = at;
+  const auto blow = [&](ID3D11PixelShader *shader) {
+    pass(shader, gpu.next_air,
+         {nullptr, nullptr, nullptr, nullptr, gpu.smoke_map.source,
+          gpu.air.source},
+         values);
+    std::swap(gpu.air, gpu.next_air);
+  };
+  blow(gpu.flow);
+  blow(gpu.squeeze);
+  for (int i = 0; i < rounds; ++i)
+    blow(gpu.pressure);
+  blow(gpu.settle);
+  pass(gpu.smoke, gpu.next_smoke,
+       {nullptr, nullptr, nullptr, nullptr, gpu.smoke_map.source,
+        gpu.air.source},
+       values);
+  std::swap(gpu.smoke_map, gpu.next_smoke);
+}
+
+// The same speed at any frame rate: always whole steps of equal length.
+void move_smoke(const constants &values, const float passed, const bool full) {
+  const float length = full ? 1 / 60.0f : 1 / 30.0f;
+  const int rounds = full ? 20 : 12;
+  // It starts out as clear air, so the first minute goes by before it is seen.
+  constexpr int QUICK = 10;
+  if (const int steps = full ? 300 : 150; warmed < steps) {
+    for (int i = 0; i < QUICK && warmed < steps; ++i, ++warmed) {
+      smoke_time += length * 4;
+      step_smoke(values, length * 4, static_cast<float>(smoke_time), rounds);
+    }
+    return;
+  }
+  shown = std::min(1.0f, shown + passed / 0.8f);
+  owed = std::min(owed + passed, 4 * length);
+  for (; owed >= length; owed -= length) {
+    smoke_time += length;
+    step_smoke(values, length, static_cast<float>(smoke_time), rounds);
+  }
 }
 
 game::gfx::GfxImage *make_image(const std::string &name,
@@ -476,10 +373,16 @@ game::gfx::GfxImage *make_scene_image() {
            scene.source.p)});
 }
 
+void forget_smoke() {
+  gpu.smoke_map = gpu.next_smoke = gpu.air = gpu.next_air = {};
+  warmed = 0;
+  owed = shown = 0;
+}
+
 void let_go() {
   gpu.from = {};
   gpu.to = {};
-  gpu.smoke_map = {};
+  forget_smoke();
   loaded.reset();
   scene_name.clear();
   if (scene.width > 16 && gpu.device) {
@@ -687,16 +590,27 @@ void draw(IDXGISwapChain *swap_chain) {
     gpu.from = {};
   }
 
-  const UINT smoke_height = detail > 1 ? 288 : 180;
-  if (detail > 0 && gpu.smoke_map.height != smoke_height) {
-    gpu.smoke_map = {};
+  const UINT smoke_height = detail > 1 ? 720 : 360;
+  if (detail > 0 && (gpu.smoke_map.height != smoke_height ||
+                     gpu.smoke_map.width != smoke_height * width / height)) {
+    constexpr auto NUMBERS = DXGI_FORMAT_R16G16B16A16_FLOAT;
+    const UINT air_height = smoke_height * 3 / 10;
+    forget_smoke();
     if (!make_target(gpu.device, smoke_height * width / height, smoke_height,
-                     gpu.smoke_map))
+                     gpu.smoke_map, NUMBERS) ||
+        !make_target(gpu.device, smoke_height * width / height, smoke_height,
+                     gpu.next_smoke, NUMBERS) ||
+        !make_target(gpu.device, air_height * width / height, air_height,
+                     gpu.air, NUMBERS) ||
+        !make_target(gpu.device, air_height * width / height, air_height,
+                     gpu.next_air, NUMBERS)) {
+      forget_smoke();
       return;
+    }
   }
 
   const float eased = fade * fade * (3 - 2 * fade);
-  const constants values{.old_mood = mood_of(gpu.from.name),
+  constants values{.old_mood = mood_of(gpu.from.name),
                          .new_mood = mood_of(gpu.to.name),
                          .time = static_cast<float>(seconds) + 100,
                          .fade = eased,
@@ -704,10 +618,11 @@ void draw(IDXGISwapChain *swap_chain) {
   CComPtr<ID3DDeviceContextState> game_state;
   gpu.context->SwapDeviceContextState(gpu.own_state, &game_state);
   if (detail > 0)
-    pass(gpu.smoke, gpu.smoke_map, {}, values);
+    move_smoke(values, step, detail > 1);
+  values.shown = shown;
   pass(gpu.compose, scene,
        {gpu.from.plate, gpu.from.mask, gpu.to.plate, gpu.to.mask,
-        gpu.smoke_map.source},
+        gpu.smoke_map.source, gpu.air.source},
        values);
   gpu.context->ClearState();
   gpu.context->SwapDeviceContextState(game_state, nullptr);
@@ -728,6 +643,10 @@ struct component final : client_component {
   void post_unpack() override {
     shaders = std::async(std::launch::async, [] {
                 return shader_code{.corner = compile("corner", "vs_5_0"),
+                                   .flow = compile("flow", "ps_5_0"),
+                                   .squeeze = compile("squeeze", "ps_5_0"),
+                                   .pressure = compile("pressure", "ps_5_0"),
+                                   .settle = compile("settle", "ps_5_0"),
                                    .smoke = compile("smoke", "ps_5_0"),
                                    .compose = compile("compose", "ps_5_0")};
               }).share();
