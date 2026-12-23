@@ -960,6 +960,8 @@ refresh = function()
   menu.tsShown = sceneNow()
   showScene(menu.tsShown)
   local main = current.page == "main"
+  -- The mouse only reaches what is inside this, and the cards fill the screen.
+  menu.tsLeft:tsLeftRight(true, false, 0, main and 1280 or menu.tsLeftWidth)
   if main then
     menu.tsList:tsLeftRight(true, false, 0, 1280)
     -- With less room than its buttons would need below each other it moves up.
@@ -1007,6 +1009,8 @@ local function steer(list)
       end
     end
     if not here then
+      -- Nothing is lit after some popups. Any direction lights the last one again.
+      list:processEvent({ name = "gain_focus", controller = Engine.GetPrimaryController() })
       return nil
     end
     local x, card = centerOf(here), spotOf(here)
@@ -1076,6 +1080,8 @@ local function styleLobby(menu)
   flatten(left)
   flatten(menu.tsList)
   -- Only this script places the buttons, not the game's own states.
+  local _, _, x1, x2 = left:getLocalLeftRight()
+  menu.tsLeft, menu.tsLeftWidth = left, x2 - x1
   holdStill(left)
   holdStill(menu.tsList)
   takeAlpha(menu.tsList)

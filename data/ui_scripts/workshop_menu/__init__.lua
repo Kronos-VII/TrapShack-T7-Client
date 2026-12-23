@@ -1904,9 +1904,7 @@ LUI.createMenu.TrapShackWorkshopMenu = function(controller)
     local img = LUI.UIImage.new()
     img:setRGB(r, g, b)
     img:setAlpha(1)
-    pcall(function()
-      img:setImage(RegisterImage("white"))
-    end)
+    img:setImage(RegisterImage("uie_default_white_255"))
     return img
   end
 
@@ -1916,7 +1914,7 @@ LUI.createMenu.TrapShackWorkshopMenu = function(controller)
   self:addElement(progressTrack)
   self.ProgressTrack = progressTrack
 
-  local progressFill = makeBarImage(1.0, 0.45, 0.0)
+  local progressFill = makeBarImage(0.898, 0.035, 0.078)
   progressFill:setLeftRight(true, false, PROGRESS_BAR_LEFT, PROGRESS_BAR_LEFT)
   progressFill:setTopBottom(true, false, 444, 468)
   self:addElement(progressFill)
