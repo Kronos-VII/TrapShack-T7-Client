@@ -79,47 +79,7 @@ void connect_from_lobby_stub(ControllerIndex_t controllerIndex,
                                        numPublicSlots, numPrivateSlots, mapname,
                                        gametype, usermap);
 }
-utils::hook::detour add_client_at_position_hook;
-session::SessionClient *add_client_at_position_stub(
-    ControllerIndex_t controllerIndex, session::LobbySession *lobbySession,
-    XUID xuid, const char *gamertag, bool isGuest,
-    dw::net::bdCommonAddrRef commonAdr, LobbyID lobbyID, XUID probedXuid,
-    int32_t qport, net::netsrc_t localNetID, ClientNum_t atPosition,
-    uint8_t latencyBand, ContentFlags dlcBits, uint32_t joinOrder,
-    const char *reason) {
-  if (atPosition == INVALID_CLIENT_INDEX &&
-      lobbySession == LobbyHostData_GetSession(LobbyType::GAME)) {
-    foreach_connected_client([&](sv::client_s &client, ClientNum_t num) {
-      if (client.get_xuid() == xuid && num < MAX_PLAYERS &&
-          !lobbySession->client[num].xuid) {
-        atPosition = num;
-      }
-    });
-  }
-  return add_client_at_position_hook.invoke<session::SessionClient *>(
-      controllerIndex, lobbySession, xuid, gamertag, isGuest, commonAdr,
-      lobbyID, probedXuid, qport, localNetID, atPosition, latencyBand, dlcBits,
-      joinOrder, reason);
-}
 
-// Free-for-all gives every player a team of their own, which the server's lobby
-// keeps and hands back as the assigned team in the next match. A team the new
-// gametype doesn't have has no spawns, so the match aborts and rotates on
-void clear_unused_lobby_teams() {
-  session::LobbySession *lobbySession =
-      LobbyHostData_GetSession(LobbyType::GAME);
-  const auto team_count = static_cast<team_t>(
-      com::gts::Com_GametypeSettings_GetUInt("teamCount", false));
-  if (!lobbySession || team_count < team_t::TEAM_AXIS) {
-    return;
-  }
-  for (int32_t i = 0; i < MAX_PLAYERS; ++i) {
-    team_t &team = lobbySession->lobbyData.lobbyGame.client[i].team;
-    if (team > team_count && team < team_t::TEAM_SPECTATOR) {
-      team = team_t::TEAM_FREE;
-    }
-  }
-}
 } // namespace
 class component final : public generic_component {
   DEFINE_COMPONENT_NAME("lobby");
@@ -135,44 +95,33 @@ public:
     // Always return false for `Com_SessionMode_IsPublicOnlineGame` check in
     // `LobbyHost_CanFit`, ensuring that players can always hot-join a
     // lobby and be allowed a slot during runtime
-    utils::hook::call(
-        host::LobbyHost_CanFit.offset(game::select_value(0x6e, 0x69)),
-        return_const<false>);
+    utils::hook::call(host::LobbyHost_CanFit.offset(0x6e), return_const<false>);
 
-    if (game::is_server()) {
-      add_client_at_position_hook.create(
-          session::LobbySession_AddClientAtPosition.get(),
-          add_client_at_position_stub);
-      game_event::on_g_init_game(clear_unused_lobby_teams);
+    for (const size_t offset : {0xa4, 0x26d}) {
+      utils::hook::call(host::LobbyHost_HandleJoinRequest.offset(offset),
+                        return_const<LobbyNetworkMode::LIVE>);
     }
-
-    if (game::is_client()) {
-      for (const size_t offset : {0xa4, 0x26d}) {
-        utils::hook::call(host::LobbyHost_HandleJoinRequest.offset(offset),
-                          return_const<LobbyNetworkMode::LIVE>);
-      }
-      build_route_list_hook.create(
-          game::lobby::voice::LobbyVoice_BuildRouteList.get(),
-          build_route_list_stub);
-      build_host_route_list_hook.create(
-          game::lobby::voice::LobbyVoice_BuildHostRouteList.get(),
-          build_host_route_list_stub);
-      server_status_not_running_hook.create(
-          client::ServerStatusNotRunning.get(), server_status_not_running_stub);
-      utils::hook::call(client::LobbyClient_UpdateGameServerData.offset(0x66),
-                        is_local_host_stub);
-      connect_from_lobby_hook.create(cl::CL_ConnectFromLobby.get(),
-                                     connect_from_lobby_stub);
-      utils::hook::set<uint32_t>(
-          game::lobby::voice::TransmitQueuedVoiceData.offset(0x58), 40);
+    build_route_list_hook.create(
+        game::lobby::voice::LobbyVoice_BuildRouteList.get(),
+        build_route_list_stub);
+    build_host_route_list_hook.create(
+        game::lobby::voice::LobbyVoice_BuildHostRouteList.get(),
+        build_host_route_list_stub);
+    server_status_not_running_hook.create(client::ServerStatusNotRunning.get(),
+                                          server_status_not_running_stub);
+    utils::hook::call(client::LobbyClient_UpdateGameServerData.offset(0x66),
+                      is_local_host_stub);
+    connect_from_lobby_hook.create(cl::CL_ConnectFromLobby.get(),
+                                   connect_from_lobby_stub);
+    utils::hook::set<uint32_t>(
+        game::lobby::voice::TransmitQueuedVoiceData.offset(0x58), 40);
+    utils::hook::set<uint8_t>(
+        game::lobby::voice::TransmitQueuedVoiceData.offset(0x64), 2);
+    utils::hook::set<uint32_t>(
+        game::lobby::voice::LobbyVoice_Update.offset(0x101), 40);
+    for (const size_t offset : {0xbc, 0x10d}) {
       utils::hook::set<uint8_t>(
-          game::lobby::voice::TransmitQueuedVoiceData.offset(0x64), 2);
-      utils::hook::set<uint32_t>(
-          game::lobby::voice::LobbyVoice_Update.offset(0x101), 40);
-      for (const size_t offset : {0xbc, 0x10d}) {
-        utils::hook::set<uint8_t>(
-            game::lobby::voice::LobbyVoice_Update.offset(offset), 2);
-      }
+          game::lobby::voice::LobbyVoice_Update.offset(offset), 2);
     }
   }
 };

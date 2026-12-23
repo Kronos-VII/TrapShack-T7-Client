@@ -155,9 +155,7 @@ void ScrCmd_PlaySoundToPlayer_Impl(scriptInstance_t inst,
   }
 }
 void ScrCmd_PlaySoundToTeam_Impl(scriptInstance_t inst, scr_entref_t *entref) {
-  if (game::is_server()) {
-    pix::PIXBeginNamedEvent(-1, "ScrCmd_PlaySoundToTeam");
-  }
+
   team_t team = Scr_GetTeam(SCRIPTINSTANCE_SERVER, 1u);
   level::gentity_t *exclude_ent;
   if (Scr_GetNumParam(SCRIPTINSTANCE_SERVER) >= 3) {
@@ -192,9 +190,6 @@ void ScrCmd_PlaySoundToTeam_Impl(scriptInstance_t inst, scr_entref_t *entref) {
         }
       }
     }
-  }
-  if (game::is_server()) {
-    pix::PIXEndNamedEvent();
   }
 }
 void ScrCmd_PlaySoundWithNotify_Impl(scriptInstance_t inst,

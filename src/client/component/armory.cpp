@@ -27,7 +27,6 @@ struct material {
   static constexpr size_t SIZE = 672;
   static constexpr size_t KEY = 16; // Its place in the renderer's order.
   static constexpr size_t PASSES = 48;
-  static constexpr size_t PASSES_END = 624;
   static constexpr size_t TEXTURE_COUNT = 624;
   static constexpr size_t TEXTURES = 640;
   std::array<uint8_t, SIZE> bytes;
@@ -35,7 +34,6 @@ struct material {
   template <typename T> T &at(const size_t offset) {
     return *reinterpret_cast<T *>(bytes.data() + offset);
   }
-  const char *name() { return at<const char *>(0); }
 };
 static_assert(sizeof(material) == material::SIZE);
 
@@ -283,8 +281,8 @@ std::unordered_map<std::string_view, T *> find_all(const XAssetType type) {
       type,
       [](const XAssetHeader header, void *data) {
         auto *item = static_cast<T *>(header.data);
-        if (const char *name = item ? *reinterpret_cast<const char **>(item)
-                                    : nullptr;
+        if (const char *name =
+                item ? *reinterpret_cast<const char **>(item) : nullptr;
             nonnull(name) && name)
           (*static_cast<std::unordered_map<std::string_view, T *> *>(
               data))[name] = item;
@@ -326,8 +324,7 @@ bool make_passes(camo &camo, material &base, ::ID3D11Device *device) {
   return true;
 }
 
-bool place(camo &camo, material &host, material &base,
-           ::ID3D11Device *device) {
+bool place(camo &camo, material &host, material &base, ::ID3D11Device *device) {
   if (host.at<void *>(material::TEXTURES) == camo.table.data())
     return true;
   camo.placed = nullptr;
@@ -368,10 +365,9 @@ bool place(camo &camo, material &host, material &base,
   return true;
 }
 
-void put_on_guns(
-    const camo &camo,
-    const std::unordered_map<std::string_view, game::weapon::WeaponCamo *>
-        &guns) {
+void put_on_guns(const camo &camo,
+                 const std::unordered_map<std::string_view,
+                                          game::weapon::WeaponCamo *> &guns) {
   for (const auto &[name, gun] : guns) {
     if (gun->numCamoMaterials <= std::max(camo.slot, camo.like) ||
         !gun->camoMaterials)
@@ -419,9 +415,9 @@ void name_camos() {
 // for again whenever something was loaded.
 void fill_tables() {
   static int32_t last_count = -1;
-  const auto count = game::db::xasset::pool::s_assetPools
-                         ->pools[+XAssetType::STRINGTABLE]
-                         .itemAllocCount;
+  const auto count =
+      game::db::xasset::pool::s_assetPools->pools[+XAssetType::STRINGTABLE]
+          .itemAllocCount;
   if (count == last_count)
     return;
   last_count = count;
@@ -521,8 +517,8 @@ void update() {
   const std::array counts{pools[+XAssetType::MATERIAL].itemAllocCount,
                           pools[+XAssetType::WEAPON_CAMO].itemAllocCount};
   const bool in_place = std::ranges::all_of(camos, [](camo &camo) {
-    return camo.placed && camo.placed->at<void *>(material::TEXTURES) ==
-                              camo.table.data();
+    return camo.placed &&
+           camo.placed->at<void *>(material::TEXTURES) == camo.table.data();
   });
   if (in_place && counts == last_counts)
     return;
@@ -537,8 +533,7 @@ void update() {
   if (!device)
     return;
   const auto materials = find_all<material>(XAssetType::MATERIAL);
-  const auto guns =
-      find_all<game::weapon::WeaponCamo>(XAssetType::WEAPON_CAMO);
+  const auto guns = find_all<game::weapon::WeaponCamo>(XAssetType::WEAPON_CAMO);
   for (auto &camo : camos) {
     const auto host = materials.find(camo.host);
     const auto base = materials.find(camo.base);
@@ -601,7 +596,7 @@ bool is_blank_card(const int id) {
 
 bool is_card(const int id) { return cards.contains(id); }
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("armory");
 
   void post_unpack() override {

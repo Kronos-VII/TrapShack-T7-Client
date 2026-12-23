@@ -281,13 +281,6 @@ struct emitter_state {
          .reference = {current_export_index, aligned_ofs}});
   }
 
-  static uint64_t make_import_key(uint32_t func, uint32_t ns, uint8_t params,
-                                  GSC_IMPORT_FLAGS flags) {
-    return (static_cast<uint64_t>(func) << 32) |
-           (static_cast<uint64_t>(ns) << 16) |
-           (static_cast<uint64_t>(params) << 8) | to_underlying(flags);
-  }
-
   size_t add_import(ScrVarCanonicalName_t func_hash,
                     ScrVarCanonicalName_t ns_hash, uint8_t num_params,
                     GSC_IMPORT_FLAGS flags) {

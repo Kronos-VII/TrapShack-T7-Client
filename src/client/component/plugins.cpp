@@ -16,15 +16,10 @@ struct component final : generic_component {
   component() {
     namespace fs = std::filesystem;
 
-    const bool is_server = utils::flags::has_flag("dedicated");
-    const std::string log_name =
-        is_server
-            ? "plugins-server-" + std::to_string(GetCurrentProcessId()) + ".log"
-            : "plugins.log";
-    log_path_ = fs::path("trapshack_players") / log_name;
+    log_path_ = fs::path("trapshack_players") / "plugins.log";
     clear_log();
 
-    if (!is_server && utils::flags::has_flag("noplugins")) {
+    if (utils::flags::has_flag("noplugins")) {
       log("Plugin loading is disabled via -noplugins launch flag.");
       return;
     }

@@ -18,14 +18,10 @@ public:
 
   static void run();
 
-  static void set_message_filter(std::function<bool(MSG *)> filter);
-
   LRESULT processor(UINT message, WPARAM w_param, LPARAM l_param);
 
 private:
   uint32_t last_dpi_ = 96;
-
-  static std::function<bool(MSG *)> msg_filter_;
 
   WNDCLASSEX wc_{};
   HWND handle_ = nullptr;

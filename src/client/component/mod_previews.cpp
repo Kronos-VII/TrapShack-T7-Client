@@ -245,7 +245,7 @@ game::gfx::GfxImage *find_image(const char *name) {
   return nullptr;
 }
 
-class component final : public client_component {
+class component final : public generic_component {
   DEFINE_COMPONENT_NAME("mod_previews");
 
 public:

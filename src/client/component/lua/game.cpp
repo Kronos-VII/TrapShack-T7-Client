@@ -200,9 +200,8 @@ luaReturnCount_e getreadycheck(lua_State *luaVM) {
       entry.set("ready", row.ready);
       entry.set("own", row.player == view.own_player);
       // Needs somebody to do something, unlike a friend who is just not ready.
-      entry.set("problem",
-                row.state != fine && row.state != checking &&
-                    row.state != downloading);
+      entry.set("problem", row.state != fine && row.state != checking &&
+                               row.state != downloading);
       rows.set(index++, entry);
     }
     result.set("rows", rows);
@@ -765,15 +764,13 @@ public:
     };
     lua_state::register_library("game", GameLibrary);
 
-    if (game::is_client()) {
-      scheduler::once(
-          [] {
-            game::register_dvar_string("voice_input_device", "",
-                                       game::dvarFlags_e::ARCHIVE,
-                                       "Microphone used for voice chat");
-          },
-          scheduler::pipeline::main);
-    }
+    scheduler::once(
+        [] {
+          game::register_dvar_string("voice_input_device", "",
+                                     game::dvarFlags_e::ARCHIVE,
+                                     "Microphone used for voice chat");
+        },
+        scheduler::pipeline::main);
   }
 };
 } // namespace game_lua

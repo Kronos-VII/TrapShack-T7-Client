@@ -5,7 +5,6 @@
 #include <loader/component_loader.hpp>
 #include <loader/loader.hpp>
 
-#include <utils/com.hpp>
 #include <utils/cryptography.hpp>
 #include <utils/flags.hpp>
 #include <utils/hook.hpp>
@@ -622,9 +621,7 @@ std::filesystem::path get_game_path_file() {
 }
 
 bool is_valid_game_folder(const std::filesystem::path &folder) {
-  return std::filesystem::exists(folder / "BlackOps3.exe") ||
-         std::filesystem::exists(folder /
-                                 "BlackOps3_UnrankedDedicatedServer.exe");
+  return std::filesystem::exists(folder / "BlackOps3.exe");
 }
 
 std::string find_steam_game_path() {
@@ -678,11 +675,10 @@ std::string find_steam_game_path() {
 // True once Steam has finished installing the game, not just started.
 bool steam_install_finished(const std::string &game_folder) {
   std::string manifest;
-  if (!utils::io::read_file(std::filesystem::path(game_folder)
-                                    .parent_path()
-                                    .parent_path() /
-                                "appmanifest_311210.acf",
-                            &manifest))
+  if (!utils::io::read_file(
+          std::filesystem::path(game_folder).parent_path().parent_path() /
+              "appmanifest_311210.acf",
+          &manifest))
     return false;
   const size_t key = manifest.find("\"StateFlags\"");
   if (key == std::string::npos)
@@ -859,9 +855,8 @@ bool resolve_game_path() {
 
   setup_window.get_html_frame()->register_callback(
       "checkSteamInstall",
-      [&path_set, &setup_window,
-       &path_file](const std::vector<html_argument> & /*params*/)
-          -> CComVariant {
+      [&path_set, &setup_window, &path_file](
+          const std::vector<html_argument> & /*params*/) -> CComVariant {
         const std::string folder = find_steam_game_path();
         if (folder.empty() || !steam_install_finished(folder))
           return {false};
@@ -981,52 +976,36 @@ int main(int argc, char *argv[]) {
       }
 
       const std::string client_binary = "BlackOps3.exe"s;
-      const std::string server_binary =
-          "BlackOps3_UnrankedDedicatedServer.exe"s;
 
-      bool has_client = utils::io::file_exists(client_binary);
-      bool has_server = utils::io::file_exists(server_binary);
-
-      while (!has_client && !has_server) {
+      while (!utils::io::file_exists(client_binary)) {
         if (!resolve_game_path()) {
           return 0;
         }
-        has_client = utils::io::file_exists(client_binary);
-        has_server = utils::io::file_exists(server_binary);
       }
-
-      const bool is_server =
-          utils::flags::has_flag("dedicated") || (!has_client && has_server);
 
       client_data::install();
 
-      if (!is_server) {
-        trigger_high_performance_gpu_switch();
-        steam::voice::KeepMixerVolume();
+      trigger_high_performance_gpu_switch();
+      steam::voice::KeepMixerVolume();
 
-        const bool launch = utils::flags::has_flag("launch");
-        if (!launch && !launcher::run()) {
-          return 0;
-        }
-
-        launcher::mark_game_running();
-        ensure_compatible_client_binary(client_binary);
+      const bool launch = utils::flags::has_flag("launch");
+      if (!launch && !launcher::run()) {
+        return 0;
       }
 
-      if (!component_loader::activate(is_server)) {
+      launcher::mark_game_running();
+      ensure_compatible_client_binary(client_binary);
+
+      if (!component_loader::activate()) {
         return 1;
       }
 
-      entry_point = load_process(is_server ? server_binary : client_binary);
+      entry_point = load_process(client_binary);
       if (entry_point == nullptr) {
         throw std::runtime_error("Unable to load binary into memory");
       }
 
-      if (is_server != game::is_server()) {
-        throw std::runtime_error(MANUAL_CLIENT_PATCH_MESSAGE);
-      }
-
-      if (!is_server && !game::is_client()) {
+      if (!game::is_client()) {
         throw std::runtime_error(MANUAL_CLIENT_PATCH_MESSAGE);
       }
 

@@ -562,7 +562,7 @@ bool confirmation_active() {
       [](const confirm_state &cstate) { return cstate.active; });
 }
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("imgui_overlay");
 
   void post_unpack() override {

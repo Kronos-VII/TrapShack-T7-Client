@@ -12,7 +12,7 @@ body:
     id: type
     attributes:
       label: Bug Type
-      description: "Please indicate whether this bug affects the client, server, and/or something else. **NOTE: Client means that the bug impacts players or private matches.**"
+      description: "Please indicate whether this bug affects the client or something else."
       multiple: true
       options:
         - Client

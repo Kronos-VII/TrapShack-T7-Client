@@ -232,10 +232,6 @@ struct component final : generic_component {
         game::scr::gscr::GScr_IsItemPurchasedForClientNum,
         GScr_IsItemPurchasedForClientNum_AlwaysTrue);
 
-    if (game::is_server()) {
-      return;
-    }
-
     dvar_cg_unlockall_loot = game::register_dvar_bool(
         "cg_unlockall_loot", false, game::DvarFlags{.archive = 1},
         "Unlocks blackmarket loot");

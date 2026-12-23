@@ -88,14 +88,6 @@ void suspend_other_threads() {
   });
 }
 
-void resume_other_threads() {
-  for_each_thread([](const HANDLE thread) {
-    if (GetThreadId(thread) != GetCurrentThreadId()) {
-      ResumeThread(thread);
-    }
-  });
-}
-
 void terminate_other_threads(DWORD dwExitCode) {
   for_each_thread([dwExitCode](const HANDLE thread) {
     if (GetThreadId(thread) != GetCurrentThreadId()) {

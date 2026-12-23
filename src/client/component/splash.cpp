@@ -55,7 +55,8 @@ struct surface {
     if (!context)
       return false;
     void *bits{};
-    bitmap = CreateDIBSection(context, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    bitmap =
+        CreateDIBSection(context, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
     pixels = static_cast<uint32_t *>(bits);
     if (bitmap)
       before = SelectObject(context, bitmap);
@@ -109,10 +110,9 @@ UINT dpi_of(const HMONITOR monitor) {
   UINT dpi = USER_DEFAULT_SCREEN_DPI, same = dpi;
   // Not there before Windows 8.1.
   const utils::nt::library shcore{"shcore.dll"};
-  if (const auto get =
-          shcore ? shcore.get_proc<decltype(&GetDpiForMonitor)>(
-                       "GetDpiForMonitor")
-                 : nullptr)
+  if (const auto get = shcore ? shcore.get_proc<decltype(&GetDpiForMonitor)>(
+                                    "GetDpiForMonitor")
+                              : nullptr)
     get(monitor, MDT_EFFECTIVE_DPI, &dpi, &same);
   return dpi;
 }
@@ -127,18 +127,17 @@ void show(startup_window &made) {
   const auto room = screen.rcWork;
   float scale = static_cast<float>(dpi_of(monitor)) / USER_DEFAULT_SCREEN_DPI;
   if (room.right > room.left && room.bottom > room.top)
-    scale = std::min({scale,
-                      static_cast<float>(room.right - room.left) / art::WIDTH,
-                      static_cast<float>(room.bottom - room.top) /
-                          art::HEIGHT});
+    scale = std::min(
+        {scale, static_cast<float>(room.right - room.left) / art::WIDTH,
+         static_cast<float>(room.bottom - room.top) / art::HEIGHT});
 
-  made.picture = art::paint({.background = utils::nt::load_resource(SPLASH_BACKGROUND),
-                             .wordmark = utils::nt::load_resource(SPLASH_WORDMARK),
-                             .font = utils::nt::load_resource(SPLASH_FONT)},
-                            scale);
+  made.picture =
+      art::paint({.background = utils::nt::load_resource(SPLASH_BACKGROUND),
+                  .wordmark = utils::nt::load_resource(SPLASH_WORDMARK),
+                  .font = utils::nt::load_resource(SPLASH_FONT)},
+                 scale);
   const auto &picture = made.picture;
-  if (picture.pixels.empty() ||
-      !made.shown.make(picture.width, picture.height))
+  if (picture.pixels.empty() || !made.shown.make(picture.width, picture.height))
     return;
   std::ranges::copy(picture.pixels, made.shown.pixels);
   // Where the light rests when nothing is to move.
@@ -238,7 +237,7 @@ void draw() {
 }
 } // namespace
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("splash");
 
   component() {

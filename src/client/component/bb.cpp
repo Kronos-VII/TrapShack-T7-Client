@@ -213,18 +213,16 @@ utils::hook::detour BB_Send_hook;
 utils::hook::detour BB_CheckSend_hook;
 
 void redirect_bb_logging_to_stdout() {
-  if (game::is_client()) {
-    BB_Send_hook.create(
-        game::bb::BB_Send.get(),
-        reinterpret_cast<fastcallPtr_t<void(game::ControllerIndex_t, bool)>>(
-            stub_func));
-    BB_CheckSend_hook.create(
-        game::bb::BB_CheckSend.get(),
-        reinterpret_cast<fastcallPtr_t<void(game::ControllerIndex_t)>>(
-            stub_func));
-    BB_Print_hook.create(game::bb::BB_Print.get(),
-                         game::bb::BB_Print_StdoutRedirect);
-  }
+  BB_Send_hook.create(
+      game::bb::BB_Send.get(),
+      reinterpret_cast<fastcallPtr_t<void(game::ControllerIndex_t, bool)>>(
+          stub_func));
+  BB_CheckSend_hook.create(
+      game::bb::BB_CheckSend.get(),
+      reinterpret_cast<fastcallPtr_t<void(game::ControllerIndex_t)>>(
+          stub_func));
+  BB_Print_hook.create(game::bb::BB_Print.get(),
+                       game::bb::BB_Print_StdoutRedirect);
 
   game::scr::builtin::table::common_functions->BBPrint.actionFunc =
       game::scr::gscr::GScr_BBPrint_StdoutRedirect;

@@ -22,19 +22,19 @@ void cg_calc_fov_stub(const game::LocalClientNum_t local_client_num,
 }
 } // namespace
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("fov");
 
   void post_unpack() override {
     // Hook CG_CalcFOVfromLens within CG_CalcFov
-    utils::hook::call(game::select(0x1404DADA7, 0x0), cg_calc_fov_stub);
+    utils::hook::call(0x1404DADA7_g, cg_calc_fov_stub);
 
     // Patch cg_fovScale flags
-    utils::hook::set<game::dvarFlags_e>(game::select(0x14090E735, 0x0),
+    utils::hook::set<game::dvarFlags_e>(0x14090E735_g,
                                         game::dvarFlags_e::ARCHIVE);
 
     // Don't reset cg_fovScale
-    utils::hook::set<uint8_t>(game::select(0x140926D2A, 0x0), 0xC3);
+    utils::hook::set<uint8_t>(0x140926D2A_g, 0xC3);
   }
 };
 } // namespace fov

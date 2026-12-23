@@ -150,9 +150,7 @@ struct component final : generic_component {
   }
 
   void post_unpack() override {
-    if (game::is_client()) {
-      r_end_frame_hook.create(game::snd::SND_EndFrame, r_end_frame_stub);
-    }
+    r_end_frame_hook.create(game::snd::SND_EndFrame, r_end_frame_stub);
 
     main_frame_hook.create(game::com::Com_Frame_Try_Block_Function.get(),
                            main_frame_stub);

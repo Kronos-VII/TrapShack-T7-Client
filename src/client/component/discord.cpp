@@ -394,10 +394,6 @@ luaReturnCount_e lua_returntrue(lua_State *s) {
   return luaReturnCount_e::ONE;
 }
 
-luaReturnCount_e lua_return_empty_string(lua_State *s) {
-  lua_pushstring(s, "");
-  return luaReturnCount_e::ONE;
-}
 void register_lua_libs() {
   // All functions stubbed - lua discord RPC control by mods is disabled.
   static constexpr const luaL_Reg DiscordRPC_Library[] = {
@@ -421,7 +417,7 @@ class component final : public generic_component {
 
 public:
   void post_load() override {
-    if (game::is_client() && !DISCORD_APP_ID.empty()) {
+    if (!DISCORD_APP_ID.empty()) {
       start_time = time(nullptr);
 
       DiscordEventHandlers handlers{};

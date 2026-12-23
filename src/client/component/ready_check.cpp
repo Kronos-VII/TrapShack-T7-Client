@@ -66,8 +66,8 @@ std::optional<file_hashes> hashes_of(const std::string &mod,
                                      const std::string &map,
                                      const std::string &map_id) {
   // A finished download may have replaced the files.
-  const std::string key = std::format("{}|{}|{}", mod, map,
-                                      workshop::queue::generation());
+  const std::string key =
+      std::format("{}|{}|{}", mod, map, workshop::queue::generation());
   std::scoped_lock lock(hashing.mutex);
   if (hashing.key == key)
     return hashing.result;
@@ -94,10 +94,11 @@ trapshack::ready_desk desk;
 bool announced{};
 
 const game::lobby::session::LobbySession *game_lobby() {
-  const auto *session = game::lobby::client::LobbyClient_GetSession(
-      game::lobby::LobbyType::GAME);
-  return session && session->active !=
-                        game::lobby::session::SessionActive::INACTIVE &&
+  const auto *session =
+      game::lobby::client::LobbyClient_GetSession(game::lobby::LobbyType::GAME);
+  return session &&
+                 session->active !=
+                     game::lobby::session::SessionActive::INACTIVE &&
                  game::com::Com_IsRunningUILevel()
              ? session
              : nullptr;
@@ -164,8 +165,8 @@ void update_host() {
     if (const auto address = steam_transport::address_of(id))
       network::send(*address, "readySheet", message);
 
-  const bool complete = !sheet.rows.empty() &&
-                        trapshack::list_unready(sheet.rows).empty();
+  const bool complete =
+      !sheet.rows.empty() && trapshack::list_unready(sheet.rows).empty();
   if (complete && !std::exchange(announced, true))
     toast::success("Ready check", "Everybody is ready. Start when you like.");
 }
@@ -235,15 +236,15 @@ void examine_own_copy() {
     return;
   }
   guest.state = judge_copy(
-      wanted, {
-                  .version = SHORTVERSION,
-                  .has_mod = wanted.mod.empty() || workshop::has_mod(wanted.mod),
-                  .mod_hash = hashes->mod,
-                  .has_map = wanted.map.empty() || workshop::has_map(wanted.map),
-                  .map_hash = hashes->map,
-                  .downloading =
-                      is_queued(wanted.mod) || is_queued(wanted.map_id),
-              });
+      wanted,
+      {
+          .version = SHORTVERSION,
+          .has_mod = wanted.mod.empty() || workshop::has_mod(wanted.mod),
+          .mod_hash = hashes->mod,
+          .has_map = wanted.map.empty() || workshop::has_map(wanted.map),
+          .map_hash = hashes->map,
+          .downloading = is_queued(wanted.mod) || is_queued(wanted.map_id),
+      });
   guest.progress = 0;
   const std::string current = workshop::queue::current_id();
   if (guest.state == ready_state::downloading &&
@@ -347,8 +348,7 @@ void answer() {
                 }));
 }
 
-void receive_sheet(const game::net::netadr_t &sender,
-                   const std::string &text) {
+void receive_sheet(const game::net::netadr_t &sender, const std::string &text) {
   // Only from the host we joined or are trying to join.
   if (hosting() || !nat::is_joined_host(sender) ||
       !game::com::Com_IsRunningUILevel())
@@ -440,9 +440,7 @@ void expect(const game::net::netadr_t &address) {
   if (!steam_id)
     return;
   scheduler::once(
-      [id = *steam_id] {
-        desk.expect(id, friends::get_known_name(id), now());
-      },
+      [id = *steam_id] { desk.expect(id, friends::get_known_name(id), now()); },
       scheduler::pipeline::main);
 }
 
@@ -480,8 +478,8 @@ view get() {
       row = result.own;
     }
   // Checking only takes a moment, so the button stays.
-  result.can_ready = guest.state == ready_state::fine ||
-                     guest.state == ready_state::checking;
+  result.can_ready =
+      guest.state == ready_state::fine || guest.state == ready_state::checking;
   result.can_stop = guest.state == ready_state::downloading;
   const ready_content &wanted = result.sheet.content;
   const bool needs_mod = guest.state == ready_state::missing_mod ||
@@ -489,8 +487,8 @@ view get() {
   const bool needs_map = guest.state == ready_state::missing_map ||
                          guest.state == ready_state::other_map;
   const std::string &id = needs_mod ? wanted.mod : wanted.map_id;
-  result.can_fix = (needs_mod || needs_map) && !id.empty() &&
-                   utils::string::is_numeric(id);
+  result.can_fix =
+      (needs_mod || needs_map) && !id.empty() && utils::string::is_numeric(id);
   return result;
 }
 
@@ -544,7 +542,7 @@ void stop_download() {
   }
 }
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("ready_check");
 
   void post_unpack() override {

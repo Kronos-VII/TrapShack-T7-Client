@@ -562,20 +562,14 @@ assert(ismenucached("InitialBlack"));
 /*
  Check for existence of common end-game and pre-game menu names, and
  close each that exists and is cached.
-
- Useful in dedicated server where a menu requires the host to configure
- its options in order to continue the game, which is not possible,
- because there is no host client.
 */
 menu_names = array( "PreGameMenu", "Intermission_Main", "Endgame_menu",
                     "CreateCustomQMenuPlayer", "CreateCustomQMenu",
                     "ModeSelect" );
-if (isdedicated()) {
-  foreach (menu in menu_names) {
-    if (ismenucached(menu)) {
-      foreach(player in level.players) {
-        player closemenu(menu);
-      }
+foreach (menu in menu_names) {
+  if (ismenucached(menu)) {
+    foreach(player in level.players) {
+      player closemenu(menu);
     }
   }
 }
@@ -700,10 +694,8 @@ When `exitlevel` is disabled, a call to `exitlevel` will do nothing. When
 `exitlevel` is enabled, a call to `exitlevel` will execute the same logic as
 usual.
 
-This function is useful for dedicated servers which have custom end game logic -
-e.g. map vote - that is circumvented by custom end game logic in either a custom
-map or mod which exits the level prior to execution of the server's end game
-logic.
+This function is useful for custom end game logic, e.g. a map vote, that a custom
+map or mod would otherwise skip by exiting the level first.
 
 ## clientindex
 
@@ -711,9 +703,8 @@ logic.
 given player entity.
 
 This can be useful for correct assignment of values derived from client index -
-e.g. `player.playernum` - in a dedicated server which can have clients
-disconnect from and hot-join to a given client slot many times throughout a
-game.
+e.g. `player.playernum` - in a match where clients can disconnect from and
+hot-join to a given client slot many times throughout a game.
 
 ## Method-style custom calls
 

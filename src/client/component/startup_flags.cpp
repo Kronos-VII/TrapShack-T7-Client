@@ -23,7 +23,7 @@ void apply_startup_flags() {
 }
 } // namespace
 
-class component final : public client_component {
+class component final : public generic_component {
   DEFINE_COMPONENT_NAME("startup_flags");
 
 public:

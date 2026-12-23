@@ -1236,12 +1236,11 @@ LRESULT con_wnd_proc(const HWND hwnd, const UINT msg, const WPARAM wparam,
     }
     [[fallthrough]];
   default:
-    return utils::hook::invoke<LRESULT>(game::select(0x1422B97F0, 0x1405973E0),
-                                        hwnd, msg, wparam, lparam);
+    return utils::hook::invoke<LRESULT>(0x1422B97F0_g, hwnd, msg, wparam,
+                                        lparam);
   }
 
-  return utils::hook::invoke<LRESULT>(game::select(0x1422B97F0, 0x1405973E0),
-                                      hwnd, msg, wparam, lparam);
+  return utils::hook::invoke<LRESULT>(0x1422B97F0_g, hwnd, msg, wparam, lparam);
 }
 
 LRESULT input_line_wnd_proc(const HWND hwnd, const UINT msg,
@@ -1301,8 +1300,8 @@ LRESULT input_line_wnd_proc(const HWND hwnd, const UINT msg,
     history_draft.clear();
   }
 
-  const LRESULT result = utils::hook::invoke<LRESULT>(
-      game::select(0x1422B9AF0, 0x1405976E0), hwnd, msg, wparam, lparam);
+  const LRESULT result =
+      utils::hook::invoke<LRESULT>(0x1422B9AF0_g, hwnd, msg, wparam, lparam);
 
   if (msg == WM_SETFOCUS) {
     restore_input_caret();
@@ -1369,9 +1368,7 @@ void sys_create_console_stub(const HINSTANCE h_instance) {
   char text[CONSOLE_BUFFER_SIZE]{0};
 
   const char *class_name = "TrapShack WinConsole";
-  const char *window_name = game::is_server()
-                                ? "TrapShack T7 " SHORTVERSION " - Server"
-                                : "TrapShack T7 " SHORTVERSION " - Console";
+  const char *window_name = "TrapShack T7 " SHORTVERSION " - Console";
 
   WNDCLASSA wnd_class{};
   wnd_class.style = 0;
@@ -1502,10 +1499,6 @@ void set_interceptor(std::function<void(const std::string &message)> callback) {
 }
 
 void remove_interceptor() { set_interceptor({}); }
-
-bool is_ready() {
-  return started.load(std::memory_order_seq_cst) && !terminate_runner;
-}
 
 void set_title(const std::string &title) {
   if (game::is_headless()) {
@@ -1649,34 +1642,27 @@ struct component final : generic_component {
     // Playlist parsing prints "Invalid line in playlist" on channel 8, which
     // skips our print hook. The lines are needed, so only drop the prints
     using game::playlist::Playlist_ParsePlaylists;
-    if (game::is_server()) {
-      utils::hook::nop(Playlist_ParsePlaylists.offset(0x23D4), 5);
-    } else {
-      utils::hook::nop(Playlist_ParsePlaylists.offset(0x1D59), 5);
-      utils::hook::nop(Playlist_ParsePlaylists.offset(0x2209), 5);
-    }
+    utils::hook::nop(Playlist_ParsePlaylists.offset(0x1D59), 5);
+    utils::hook::nop(Playlist_ParsePlaylists.offset(0x2209), 5);
 
     if (utils::flags::has_flag("nologs")) {
       return;
     }
 
-    if (game::is_client()) {
-      // `Con_ToggleConsole`: skip block executed if `UGC_ActiveMod_Loaded`
-      // returns `true`
-      utils::hook::set<uint8_t>(game::select(0x14133D31E, 0x0),
-                                0xEB); // Always enable ingame console
-      utils::hook::jump(game::select(0x141344E64, 0x0),
-                        game::select(0x141344E4E, 0x0));
+    // `Con_ToggleConsole`: skip block executed if `UGC_ActiveMod_Loaded`
+    // returns `true`
+    utils::hook::set<uint8_t>(0x14133D31E_g,
+                              0xEB); // Always enable ingame console
+    utils::hook::jump(0x141344E64_g, 0x141344E4E_g);
 
-      if (utils::nt::is_wine() && !utils::flags::has_flag("console")) {
-        return;
-      }
+    if (utils::nt::is_wine() && !utils::flags::has_flag("console")) {
+      return;
     }
 
     utils::hook::jump(printf, print_stub);
 
-    utils::hook::jump(game::select(0x1422B9AC0, 0x1405976B0), queue_message);
-    utils::hook::nop(game::select(0x1422B9ADA, 0x1405976CA),
+    utils::hook::jump(0x1422B9AC0_g, queue_message);
+    utils::hook::nop(0x1422B9ADA_g,
                      2); // Print from every thread
 
     terminate_runner = false;

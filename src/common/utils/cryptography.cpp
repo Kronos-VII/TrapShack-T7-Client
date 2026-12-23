@@ -204,27 +204,6 @@ std::string ecc::key::serialize(const int type) const {
   return {};
 }
 
-std::string ecc::key::get_openssl() const {
-  uint8_t buffer[4096] = {0};
-  unsigned long length = sizeof(buffer);
-
-  if (ecc_export_openssl(buffer, &length, PK_PUBLIC, &this->key_storage_) ==
-      CRYPT_OK) {
-    return {cs(buffer), length};
-  }
-
-  return {};
-}
-
-void ecc::key::set_openssl(const std::string &key) {
-  this->free();
-
-  if (ecc_import_openssl(cs(key.data()), ul(key.size()), &this->key_storage_) !=
-      CRYPT_OK) {
-    ZeroMemory(&this->key_storage_, sizeof(this->key_storage_));
-  }
-}
-
 void ecc::key::free() {
   if (this->is_valid()) {
     ecc_free(&this->key_storage_);

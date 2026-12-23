@@ -18,15 +18,7 @@ enum class component_priority {
   arxan,
 };
 
-enum class component_type {
-  client,
-  server,
-  any,
-};
-
 struct generic_component {
-  static constexpr component_type type = component_type::any;
-
 #ifndef NDEBUG
   virtual const std::string_view &name() {
     static constexpr std::string_view name = "generic";
@@ -45,16 +37,4 @@ struct generic_component {
   [[nodiscard]] virtual component_priority priority() const {
     return component_priority::min;
   }
-};
-
-struct client_component : generic_component {
-  DEFINE_COMPONENT_NAME("generic_client");
-
-  static constexpr component_type type = component_type::client;
-};
-
-struct server_component : generic_component {
-  DEFINE_COMPONENT_NAME("generic_server");
-
-  static constexpr component_type type = component_type::server;
 };

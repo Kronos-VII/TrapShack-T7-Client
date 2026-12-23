@@ -41,7 +41,7 @@ const char *ugc_video_root() {
 }
 } // namespace
 
-class component final : public client_component {
+class component final : public generic_component {
   DEFINE_COMPONENT_NAME("intro");
 
 public:

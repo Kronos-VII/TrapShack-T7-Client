@@ -167,28 +167,26 @@ class component final : public generic_component {
 
 public:
   void post_unpack() override {
-    if (game::is_client()) {
-      scheduler::once(read_archive_dvars,
-                      scheduler::pipeline::dvars_flags_patched);
-      dvar_set_variant_hook.create(game::Dvar_SetVariant.get(),
-                                   dvar_set_variant_stub);
+    scheduler::once(read_archive_dvars,
+                    scheduler::pipeline::dvars_flags_patched);
+    dvar_set_variant_hook.create(game::Dvar_SetVariant.get(),
+                                 dvar_set_variant_stub);
 
-      // Show all known dvars in console
-      utils::hook::jump(game::Dvar_ForEachName.get(), dvar_for_each_name_stub);
-      utils::hook::jump(game::Dvar_ForEachNameClientNum.get(),
-                        dvar_for_each_name_client_num_stub);
-    }
+    // Show all known dvars in console
+    utils::hook::jump(game::Dvar_ForEachName.get(), dvar_for_each_name_stub);
+    utils::hook::jump(game::Dvar_ForEachNameClientNum.get(),
+                      dvar_for_each_name_client_num_stub);
 
     scheduler::once(copy_dvar_names_to_pool, scheduler::pipeline::main);
 
     // All dvars are recognized as command
-    utils::hook::nop(game::select(0x1420F945A, 0x14050949A), 2);
+    utils::hook::nop(0x1420F945A_g, 2);
     // Show all dvars in dvarlist command
-    utils::hook::nop(game::select(0x1420F9767, 0x140509797), 6);
+    utils::hook::nop(0x1420F9767_g, 6);
     // Show all dvars in dvardump command
-    utils::hook::nop(game::select(0x1420F9139, 0x140509179), 6);
+    utils::hook::nop(0x1420F9139_g, 6);
     // Stops game from deleting debug names from archive dvars
-    utils::hook::set<uint8_t>(game::select(0x1422692C0, 0x1405786D0), 0xC3);
+    utils::hook::set<uint8_t>(0x1422692C0_g, 0xC3);
   }
 };
 } // namespace dvars

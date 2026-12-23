@@ -42,12 +42,6 @@ std::string html_argument::get_string() const {
   return result;
 }
 
-int html_argument::get_number() const {
-  if (!this->is_number())
-    return 0;
-  return this->value_.intVal;
-}
-
 bool html_argument::get_bool() const {
   if (!this->is_bool())
     return false;

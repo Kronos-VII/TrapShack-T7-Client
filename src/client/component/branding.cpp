@@ -32,8 +32,8 @@ void draw_branding() {
   constexpr game::vec4_t COLOR = {
       .r = 0.666f, .g = 0.666f, .b = 0.666f, .a = 0.666f};
 
-  static const uint32_t *font = reinterpret_cast<const uint32_t *>(
-      game::select(0x1432D2918, 0x1410E1BE0));
+  static const uint32_t *font =
+      reinterpret_cast<const uint32_t *>(0x1432D2918_g);
 
   float x = MARGIN;
   float y = static_cast<float>(font[2]) * SCALE;
@@ -46,27 +46,27 @@ void draw_branding() {
     const float unit = std::min(width / 1920.0f, height / 1080.0f);
     scale = 0.40f * unit;
     if (game::ugc::UGC_ActiveMod_Loaded()) {
-      const std::string mod(
-          game::ugc::active_mod->title,
-          strnlen(game::ugc::active_mod->title, sizeof(game::ugc::active_mod->title)));
+      const std::string mod(game::ugc::active_mod->title,
+                            strnlen(game::ugc::active_mod->title,
+                                    sizeof(game::ugc::active_mod->title)));
       text = "Mod: " + mod.substr(0, 40) + "   " + text;
     }
     x = width / 2 + 900 * unit -
         static_cast<float>(game::render::R_TextWidth(
-            game::LOCAL_CLIENT_0, text.c_str(), std::numeric_limits<int32_t>::max(),
-            font)) *
+            game::LOCAL_CLIENT_0, text.c_str(),
+            std::numeric_limits<int32_t>::max(), font)) *
             scale;
     // The game's own pages have their line of hints a little lower.
     y = height / 2 + (menu_scene::page_open() ? 518 : 491) * unit;
   }
 
-  game::render::R_AddCmdDrawText(text.c_str(), std::numeric_limits<int>::max(), font,
-                                 x, y, scale, scale, 0.0f, &COLOR,
+  game::render::R_AddCmdDrawText(text.c_str(), std::numeric_limits<int>::max(),
+                                 font, x, y, scale, scale, 0.0f, &COLOR,
                                  game::itemTextStyle::NORMAL);
 }
 
-// The game's build number and the name of the loaded mod are in the other corner
-// of the frame. Ours has the mod as well.
+// The game's build number and the name of the loaded mod are in the other
+// corner of the frame. Ours has the mod as well.
 utils::hook::detour UI_DrawBuildNumber_hook;
 void draw_build_number_stub(const game::LocalClientNum_t local_client,
                             const int32_t context) {
@@ -86,22 +86,20 @@ void draw_loaded_mod_stub(const game::LocalClientNum_t local_client,
 const char *get_ingame_console_prefix_stub() { return "TrapShack> "; }
 } // namespace
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("branding");
 
   void post_unpack() override {
     if (!utils::flags::has_flag("nobranding")) {
 
       scheduler::loop(draw_branding, scheduler::pipeline::renderer);
-      if (game::is_client()) {
-        UI_DrawBuildNumber_hook.create(game::ui::UI_DrawBuildNumber.get(),
-                                       draw_build_number_stub);
-        UI_DrawLoadedMod_hook.create(game::ui::UI_DrawLoadedMod.get(),
-                                     draw_loaded_mod_stub);
-      }
+      UI_DrawBuildNumber_hook.create(game::ui::UI_DrawBuildNumber.get(),
+                                     draw_build_number_stub);
+      UI_DrawLoadedMod_hook.create(game::ui::UI_DrawLoadedMod.get(),
+                                   draw_loaded_mod_stub);
 
       // Change window title prefix
-      utils::hook::copy_string(game::select(0x142FC02D8, 0x0), "T7");
+      utils::hook::copy_string(0x142FC02D8_g, "T7");
 
       // Change ingame console prefix
       utils::hook::call(game::con::Con_DrawInput.offset(0x90),

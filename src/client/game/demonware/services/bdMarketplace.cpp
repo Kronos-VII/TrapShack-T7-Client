@@ -23,42 +23,30 @@ bdMarketplace::bdMarketplace() : service(80, "bdMarketplace") {
 
 void bdMarketplace::startExchangeTransaction(service_server *server,
                                              byte_buffer *buffer) const {
-  // TODO:
-  auto reply = server->create_reply(this->task_id());
-  reply.send();
-}
-
-void bdMarketplace::purchaseOnSteamInitialize(service_server *server,
-                                              byte_buffer *buffer) const {
-  // TODO:
   auto reply = server->create_reply(this->task_id());
   reply.send();
 }
 
 void bdMarketplace::getExpiredInventoryItems(service_server *server,
                                              byte_buffer * /*buffer*/) const {
-  // TODO:
   auto reply = server->create_reply(this->task_id());
   reply.send();
 }
 
 void bdMarketplace::steamProcessDurable(service_server *server,
                                         byte_buffer * /*buffer*/) const {
-  // TODO:
   auto reply = server->create_reply(this->task_id());
   reply.send();
 }
 
 void bdMarketplace::purchaseSkus(service_server *server,
                                  byte_buffer *buffer) const {
-  // TODO:
   auto reply = server->create_reply(this->task_id());
   reply.send();
 }
 
 void bdMarketplace::getBalance(service_server *server,
                                byte_buffer *buffer) const {
-  // TODO:
   auto reply = server->create_reply(this->task_id());
 
   reply.send();
@@ -66,21 +54,18 @@ void bdMarketplace::getBalance(service_server *server,
 
 void bdMarketplace::getInventoryPaginated(service_server *server,
                                           byte_buffer * /*buffer*/) const {
-  // TODO:
   auto reply = server->create_reply(this->task_id());
   reply.send();
 }
 
 void bdMarketplace::putPlayersInventoryItems(service_server *server,
                                              byte_buffer * /*buffer*/) const {
-  // TODO:
   auto reply = server->create_reply(this->task_id());
   reply.send();
 }
 
 void bdMarketplace::getEntitlements(service_server *server,
                                     byte_buffer * /*buffer*/) const {
-  // TODO:
   auto reply = server->create_reply(this->task_id());
   reply.send();
 }

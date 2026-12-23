@@ -146,8 +146,6 @@ void send_snapshot(const game::net::netadr_t &target) {
 }
 
 void notify_ui() {
-  if (!game::is_client())
-    return;
   for (const auto delay : {0ms, 500ms}) {
     scheduler::once(
         [] {
@@ -369,24 +367,18 @@ get_clan_abbrev_override(game::ClientNum_t client_num) {
 struct component final : generic_component {
   DEFINE_COMPONENT_NAME("name");
 
-  void post_load() override {
-    if (game::is_client()) {
-      load_player_name();
-    }
-  }
+  void post_load() override { load_player_name(); }
 
   void post_unpack() override {
-    if (game::is_client()) {
-      command::add("name", [](const command::params &params) {
-        if (params.size() != 2)
-          return;
-        update_player_name(params[1]);
-        toast::success("Name Changed", params[1]);
-      });
+    command::add("name", [](const command::params &params) {
+      if (params.size() != 2)
+        return;
+      update_player_name(params[1]);
+      toast::success("Name Changed", params[1]);
+    });
 
-      network::on(sync_packet_name, receive_override);
-      scheduler::loop(clear_on_disconnect, scheduler::pipeline::main, 1s);
-    }
+    network::on(sync_packet_name, receive_override);
+    scheduler::loop(clear_on_disconnect, scheduler::pipeline::main, 1s);
 
     sv::on_cliententerworld(on_enter_world);
     sv::on_removeclient(on_remove_client);

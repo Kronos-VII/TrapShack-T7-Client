@@ -94,8 +94,7 @@ std::vector<picture> ready;
 UINT ready_height = 0;
 std::unordered_set<std::string> broken;
 std::unordered_map<std::string, game::gfx::GfxImage *> images;
-std::unordered_map<std::string,
-                   std::unique_ptr<game::db::xasset::ttf::TTFDef>>
+std::unordered_map<std::string, std::unique_ptr<game::db::xasset::ttf::TTFDef>>
     fonts;
 clock::time_point hidden_since{};
 
@@ -142,25 +141,25 @@ bool make_target(ID3D11Device *device, const UINT width, const UINT height,
                  target &result,
                  const DXGI_FORMAT format = DXGI_FORMAT_R8G8B8A8_UNORM) {
   target made{.width = width, .height = height};
-  const D3D11_TEXTURE2D_DESC desc{
-      .Width = width,
-      .Height = height,
-      .MipLevels = 1,
-      .ArraySize = 1,
-      .Format = format,
-      .SampleDesc = {.Count = 1},
-      .Usage = D3D11_USAGE_DEFAULT,
-      .BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE};
+  const D3D11_TEXTURE2D_DESC desc{.Width = width,
+                                  .Height = height,
+                                  .MipLevels = 1,
+                                  .ArraySize = 1,
+                                  .Format = format,
+                                  .SampleDesc = {.Count = 1},
+                                  .Usage = D3D11_USAGE_DEFAULT,
+                                  .BindFlags = D3D11_BIND_RENDER_TARGET |
+                                               D3D11_BIND_SHADER_RESOURCE};
   // Still air and no smoke, or a black picture.
   const bool numbers = format != DXGI_FORMAT_R8G8B8A8_UNORM;
-  const std::vector<uint32_t> black(
-      static_cast<size_t>(width) * height * (numbers ? 2 : 1),
-      numbers ? 0 : 0xFF000000);
+  const std::vector<uint32_t> black(static_cast<size_t>(width) * height *
+                                        (numbers ? 2 : 1),
+                                    numbers ? 0 : 0xFF000000);
   const D3D11_SUBRESOURCE_DATA data{.pSysMem = black.data(),
                                     .SysMemPitch = width * (numbers ? 8 : 4)};
   if (FAILED(device->CreateTexture2D(&desc, &data, &made.texture)) ||
-      FAILED(device->CreateRenderTargetView(made.texture, nullptr,
-                                            &made.view)) ||
+      FAILED(
+          device->CreateRenderTargetView(made.texture, nullptr, &made.view)) ||
       FAILED(device->CreateShaderResourceView(made.texture, nullptr,
                                               &made.source)))
     return false;
@@ -175,8 +174,7 @@ void use_scene(target made) {
     retired.emplace_back(std::move(made), 0);
   if (scene_image) {
     scene_image->texture.basemap =
-        reinterpret_cast<game::gfx::ID3D11ShaderResourceView *>(
-            scene.source.p);
+        reinterpret_cast<game::gfx::ID3D11ShaderResourceView *>(scene.source.p);
     scene_image->width = static_cast<uint16_t>(scene.width);
     scene_image->height = static_cast<uint16_t>(scene.height);
   }
@@ -203,25 +201,24 @@ bool prepare(IDXGISwapChain *swap_chain) {
     return false;
 
   const D3D_FEATURE_LEVEL level = device->GetFeatureLevel();
-  const UINT flags = (device->GetCreationFlags() &
-                      D3D11_CREATE_DEVICE_SINGLETHREADED)
-                         ? D3D11_1_CREATE_DEVICE_CONTEXT_STATE_SINGLETHREADED
-                         : 0;
+  const UINT flags =
+      (device->GetCreationFlags() & D3D11_CREATE_DEVICE_SINGLETHREADED)
+          ? D3D11_1_CREATE_DEVICE_CONTEXT_STATE_SINGLETHREADED
+          : 0;
   const D3D11_BUFFER_DESC buffer{.ByteWidth = sizeof(constants),
                                  .Usage = D3D11_USAGE_DEFAULT,
                                  .BindFlags = D3D11_BIND_CONSTANT_BUFFER};
-  const D3D11_SAMPLER_DESC sampler{
-      .Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR,
-      .AddressU = D3D11_TEXTURE_ADDRESS_CLAMP,
-      .AddressV = D3D11_TEXTURE_ADDRESS_CLAMP,
-      .AddressW = D3D11_TEXTURE_ADDRESS_CLAMP,
-      .ComparisonFunc = D3D11_COMPARISON_NEVER,
-      .MaxLOD = D3D11_FLOAT32_MAX};
+  const D3D11_SAMPLER_DESC sampler{.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR,
+                                   .AddressU = D3D11_TEXTURE_ADDRESS_CLAMP,
+                                   .AddressV = D3D11_TEXTURE_ADDRESS_CLAMP,
+                                   .AddressW = D3D11_TEXTURE_ADDRESS_CLAMP,
+                                   .ComparisonFunc = D3D11_COMPARISON_NEVER,
+                                   .MaxLOD = D3D11_FLOAT32_MAX};
   return SUCCEEDED(device->CreateDeviceContextState(
              flags, &level, 1, D3D11_SDK_VERSION, __uuidof(ID3D11Device),
              nullptr, &gpu.own_state)) &&
-         SUCCEEDED(gpu.device->CreateBuffer(&buffer, nullptr,
-                                            &gpu.constants)) &&
+         SUCCEEDED(
+             gpu.device->CreateBuffer(&buffer, nullptr, &gpu.constants)) &&
          SUCCEEDED(gpu.device->CreateSamplerState(&sampler, &gpu.sampler)) &&
          SUCCEEDED(gpu.device->CreateVertexShader(
              code.corner->GetBufferPointer(), code.corner->GetBufferSize(),
@@ -231,8 +228,8 @@ bool prepare(IDXGISwapChain *swap_chain) {
          make(code.smoke, gpu.smoke) && make(code.compose, gpu.compose);
 }
 
-// Reading a picture takes a moment, so it is done ahead and the old one stays up
-// meanwhile. Smaller screens get one of half the size.
+// Reading a picture takes a moment, so it is done ahead and the old one stays
+// up meanwhile. Smaller screens get one of half the size.
 void load(const std::string &name, const bool half) {
   loading = name;
   std::thread([name, half, height = ready_height, device = gpu.device] {
@@ -283,7 +280,8 @@ void load_next(const UINT height) {
   if (missing(wanted)) {
     // The two on the screen stay, for the fade between them.
     if (!half && !roomy())
-      std::erase_if(ready, [](const picture &p) { return p.name != scene_name; });
+      std::erase_if(ready,
+                    [](const picture &p) { return p.name != scene_name; });
     load(wanted, half);
     return;
   }
@@ -425,8 +423,8 @@ void let_go() {
 
 CComPtr<ID3D11Device> game_device() {
   const game::gfx::GfxImage *base =
-      game::db::xasset::DB_FindXAssetHeader(
-          game::db::xasset::XAssetType::IMAGE, "img_t7_mod_preview", false, 0)
+      game::db::xasset::DB_FindXAssetHeader(game::db::xasset::XAssetType::IMAGE,
+                                            "img_t7_mod_preview", false, 0)
           .image;
   CComPtr<ID3D11Device> device;
   if (base && base->texture.basemap)
@@ -436,8 +434,9 @@ CComPtr<ID3D11Device> game_device() {
 }
 
 // With its smaller versions, so that it stays smooth when it is drawn small.
-texture_picture read_picture(ID3D11Device *device, const std::filesystem::path &path,
-                     const DXGI_FORMAT format, const bool half) {
+texture_picture read_picture(ID3D11Device *device,
+                             const std::filesystem::path &path,
+                             const DXGI_FORMAT format, const bool half) {
   std::string data;
   if (!utils::io::read_file(path, &data))
     return {};
@@ -480,22 +479,21 @@ texture_picture read_picture(ID3D11Device *device, const std::filesystem::path &
     width = next_width;
     height = next_height;
     levels.push_back(std::move(next));
-    sources.push_back(
-        {levels.back().data(), static_cast<UINT>(width * 4), 0});
+    sources.push_back({levels.back().data(), static_cast<UINT>(width * 4), 0});
   }
 
   if (half)
     sources.erase(sources.begin());
 
-  const D3D11_TEXTURE2D_DESC desc{
-      .Width = static_cast<UINT>(image.width),
-      .Height = static_cast<UINT>(image.height),
-      .MipLevels = static_cast<UINT>(sources.size()),
-      .ArraySize = 1,
-      .Format = format,
-      .SampleDesc = {.Count = 1},
-      .Usage = D3D11_USAGE_IMMUTABLE,
-      .BindFlags = D3D11_BIND_SHADER_RESOURCE};
+  const D3D11_TEXTURE2D_DESC desc{.Width = static_cast<UINT>(image.width),
+                                  .Height = static_cast<UINT>(image.height),
+                                  .MipLevels =
+                                      static_cast<UINT>(sources.size()),
+                                  .ArraySize = 1,
+                                  .Format = format,
+                                  .SampleDesc = {.Count = 1},
+                                  .Usage = D3D11_USAGE_IMMUTABLE,
+                                  .BindFlags = D3D11_BIND_SHADER_RESOURCE};
   CComPtr<ID3D11Texture2D> texture;
   CComPtr<ID3D11ShaderResourceView> view;
   if (FAILED(device->CreateTexture2D(&desc, sources.data(), &texture)) ||
@@ -506,11 +504,11 @@ texture_picture read_picture(ID3D11Device *device, const std::filesystem::path &
           .height = static_cast<uint16_t>(image.height)};
 }
 
-game::gfx::GfxImage *add_picture(const std::string &name, texture_picture from) {
+game::gfx::GfxImage *add_picture(const std::string &name,
+                                 texture_picture from) {
   auto *made = make_image(
-      name,
-      {.basemap = reinterpret_cast<game::gfx::ID3D11ShaderResourceView *>(
-           from.view.p)});
+      name, {.basemap = reinterpret_cast<game::gfx::ID3D11ShaderResourceView *>(
+                 from.view.p)});
   if (made) {
     made->width = from.width;
     made->height = from.height;
@@ -606,9 +604,8 @@ void draw(IDXGISwapChain *swap_chain) {
   DXGI_SWAP_CHAIN_DESC desc{};
   swap_chain->GetDesc(&desc);
   const UINT height = std::clamp(desc.BufferDesc.Height, 16u, MAX_HEIGHT);
-  const UINT width =
-      std::max(16u, desc.BufferDesc.Width * height /
-                        std::max(1u, desc.BufferDesc.Height));
+  const UINT width = std::max(16u, desc.BufferDesc.Width * height /
+                                       std::max(1u, desc.BufferDesc.Height));
   if (scene.width != width || scene.height != height) {
     target made;
     if (!make_target(gpu.device, width, height, made))
@@ -623,8 +620,7 @@ void draw(IDXGISwapChain *swap_chain) {
   }
   ready_height = height;
   load_next(height);
-  if (const picture *next = find_ready(wanted);
-      next && scene_name != wanted) {
+  if (const picture *next = find_ready(wanted); next && scene_name != wanted) {
     // Going back halfway through a fade turns it around instead of jumping.
     if (gpu.from.name == wanted && fade < 1) {
       std::swap(gpu.from, gpu.to);
@@ -676,10 +672,10 @@ void draw(IDXGISwapChain *swap_chain) {
 
   const float eased = fade * fade * (3 - 2 * fade);
   constants values{.old_mood = mood_of(gpu.from.name),
-                         .new_mood = mood_of(gpu.to.name),
-                         .time = static_cast<float>(seconds) + 100,
-                         .fade = eased,
-                         .detail = static_cast<float>(detail)};
+                   .new_mood = mood_of(gpu.to.name),
+                   .time = static_cast<float>(seconds) + 100,
+                   .fade = eased,
+                   .detail = static_cast<float>(detail)};
   CComPtr<ID3DDeviceContextState> game_state;
   gpu.context->SwapDeviceContextState(gpu.own_state, &game_state);
   if (detail > 0)
@@ -702,7 +698,7 @@ void release() {
   gpu = {};
 }
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("menu_scene");
 
   void post_unpack() override {

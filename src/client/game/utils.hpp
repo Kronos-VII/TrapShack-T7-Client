@@ -46,21 +46,11 @@ alwaysinline std::optional<uint32_t> get_dvar_uint(const char *dvar_name) {
   return dvar ? std::optional(dvar.get_uint()) : std::nullopt;
 }
 
-alwaysinline std::optional<uint64_t> get_dvar_uint64(const char *dvar_name) {
-  EngineDependentDvarMut dvar = get_dvar(dvar_name);
-  return dvar ? std::optional(dvar.get_uint64()) : std::nullopt;
-}
-
 alwaysinline std::optional<uint64_t>
 set_dvar_uint64(const char *dvar_name, uint64_t val,
                 bool execModifiedCallback) {
   EngineDependentDvarMut dvar = get_dvar(dvar_name);
   return dvar ? dvar.set(val, execModifiedCallback) : std::nullopt;
-}
-
-alwaysinline std::optional<int64_t> get_dvar_int64(const char *dvar_name) {
-  EngineDependentDvarMut dvar = get_dvar(dvar_name);
-  return dvar ? std::optional(dvar.get_int64()) : std::nullopt;
 }
 
 alwaysinline std::optional<int64_t>
@@ -72,17 +62,6 @@ set_dvar_int64(const char *dvar_name, int64_t val, bool execModifiedCallback) {
 alwaysinline std::optional<bool> get_dvar_bool(const char *dvar_name) {
   EngineDependentDvarMut dvar = get_dvar(dvar_name);
   return dvar ? std::optional(dvar.get_bool()) : std::nullopt;
-}
-
-alwaysinline std::optional<bool> set_dvar_bool(const char *dvar_name, bool val,
-                                               bool execModifiedCallback) {
-  EngineDependentDvarMut dvar = get_dvar(dvar_name);
-  return dvar ? dvar.set(val, execModifiedCallback) : std::nullopt;
-}
-
-alwaysinline std::optional<float> get_dvar_float(const char *dvar_name) {
-  EngineDependentDvarMut dvar = get_dvar(dvar_name);
-  return dvar ? std::optional(dvar.get_float()) : std::nullopt;
 }
 
 alwaysinline std::optional<float>
@@ -235,9 +214,6 @@ void dvar_remove_flags(const char *dvar_name, const T flags) {
   }
 }
 
-[[nodiscard]] inline std::optional<std::string_view> get_fs_game() {
-  return *fs_game ? fs_game->get_string() : std::nullopt;
-}
 [[nodiscard]] inline std::optional<std::string_view> get_mapname() {
   return *mapname ? mapname->get_string() : std::nullopt;
 }
@@ -258,20 +234,6 @@ void dvar_remove_flags(const char *dvar_name, const T flags) {
   return get_g_password();
 }
 
-[[nodiscard]] inline std::optional<std::string_view> get_sv_maprotation() {
-  return *sv_maprotation ? sv_maprotation->get_string() : std::nullopt;
-}
-[[nodiscard]] inline std::optional<std::string_view> maprotation() {
-  return get_sv_maprotation();
-}
-[[nodiscard]] inline std::optional<std::string_view>
-get_sv_maprotationcurrent() {
-  return *sv_maprotationcurrent ? sv_maprotationcurrent->get_string()
-                                : std::nullopt;
-}
-[[nodiscard]] inline std::optional<std::string_view> maprotationcurrent() {
-  return get_sv_maprotationcurrent();
-}
 [[nodiscard]] inline std::optional<std::string_view>
 get_live_steam_server_name() {
   return *live_steam_server_name ? live_steam_server_name->get_string()
@@ -284,30 +246,7 @@ get_live_steam_server_name() {
   return *sv_hostname ? sv_hostname->get_string() : std::nullopt;
 }
 [[nodiscard]] inline std::optional<std::string_view> hostname() {
-  if (is_server()) {
-    return get_live_steam_server_name();
-  }
   return get_sv_hostname();
-}
-[[nodiscard]] inline std::optional<std::string_view>
-get_live_steam_server_description() {
-  return *live_steam_server_description
-             ? live_steam_server_description->get_string()
-             : std::nullopt;
-}
-[[nodiscard]] inline std::optional<std::string_view> server_description() {
-  return get_live_steam_server_description();
-}
-[[nodiscard]] inline std::optional<std::string_view>
-get_live_steam_server_password() {
-  return *live_steam_server_password ? live_steam_server_password->get_string()
-                                     : std::nullopt;
-}
-[[nodiscard]] inline std::optional<std::string_view> server_password() {
-  return get_live_steam_server_password();
-}
-[[nodiscard]] inline std::optional<std::string_view> get_rcon_password() {
-  return *rcon_password ? rcon_password->get_string() : std::nullopt;
 }
 constexpr uint16_t DEFAULT_PORT = 3074;
 [[nodiscard]] inline uint32_t get_net_port() {
@@ -318,9 +257,6 @@ constexpr uint16_t DEFAULT_PORT = 3074;
 }
 [[nodiscard]] inline std::optional<std::string_view> get_sv_wwwBaseURL() {
   return sv_wwwBaseURL ? sv_wwwBaseURL.get_string() : std::nullopt;
-}
-[[nodiscard]] inline std::optional<std::string_view> wwwBaseURL() {
-  return get_sv_wwwBaseURL();
 }
 [[nodiscard]] inline std::optional<std::string_view> fastdl_uri() {
   return get_sv_wwwBaseURL();
@@ -352,26 +288,6 @@ constexpr uint16_t DEFAULT_PORT = 3074;
 [[nodiscard]] inline float gun_xp_scale() {
   return session_mode_xp_scale(*scr_gunxpscalezm, *scr_gunxpscalemp,
                                *scr_gunxpscalecp);
-}
-[[nodiscard]] inline std::optional<bool> get_sv_wwwDownload() {
-  return sv_wwwDownload ? std::optional(sv_wwwDownload.get_bool())
-                        : std::nullopt;
-}
-[[nodiscard]] inline std::optional<bool> wwwDownload() {
-  return get_sv_wwwDownload();
-}
-[[nodiscard]] inline std::optional<bool> fastdl_enabled() {
-  return get_sv_wwwDownload();
-}
-[[nodiscard]] inline std::optional<bool> get_sv_wwwDlDisconnected() {
-  return sv_wwwDlDisconnected ? std::optional(sv_wwwDlDisconnected.get_bool())
-                              : std::nullopt;
-}
-[[nodiscard]] inline std::optional<bool> wwwDlDisconnected() {
-  return get_sv_wwwDlDisconnected();
-}
-[[nodiscard]] inline std::optional<bool> fastdl_disconnected() {
-  return get_sv_wwwDlDisconnected();
 }
 [[nodiscard]] inline bool get_sv_running() {
   return *com_sv_running ? com_sv_running->get_bool() : false;
@@ -441,27 +357,14 @@ void foreach_active_client(
         &callback);
 void foreach_active_client(
     const std::function<void(sv::client_s &cl)> &callback);
-inline ClientNum_t active_client_count() {
-  ClientNum_t count = game::ClientNum_t::CLIENT_INDEX_0;
-  foreach_active_client([&count](sv::client_s &cl) { ++count; });
-  return count;
-}
 void first_active_client(
     const std::function<bool(sv::client_s &cl, ClientNum_t client_num)>
         &callback);
 void first_active_client(const std::function<bool(sv::client_s &cl)> &callback);
-bool access_active_client(
-    ClientNum_t client_num,
-    const std::function<void(sv::client_s &cl)> &callback);
 
 inline ClientNum_t available_client_count() {
   return static_cast<ClientNum_t>(+get_com_maxclients() -
                                   +connected_client_count());
-}
-
-inline bool valid_dvar(const EngineDependentDvar dvar) {
-  const EngineDependentDvarPool pool = dvar_pool();
-  return pool.contains(dvar);
 }
 
 namespace level {
@@ -475,11 +378,6 @@ inline level::gentity_t *client_ent(T index) {
 } // namespace level
 
 namespace sl {
-inline bool valid_refstring_ptr(volatile RefString *ref) {
-  return valid_stack_ptr(ref) ||
-         (scr::mt::gScrMemTreePub->mt_buffer != nullptr &&
-          scr::mt::gScrMemTreePub->mt_buffer->contains(ref));
-}
 
 inline bool valid_refstring_index(scr::ScrString_t index) {
   return scr::mt::GScrMemoryTreeServerNodePool::valid_index(index);

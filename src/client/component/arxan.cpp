@@ -11,8 +11,6 @@
 #include <utils/signature.hpp>
 #include <utils/string.hpp>
 
-#include "integrity.hpp"
-
 #include <stack>
 
 #define ProcessDebugPort 7
@@ -62,7 +60,7 @@ uint64_t get_callstack_return_stub() {
      corresponds to the first series of 13 `0xCC` (`int 3`) unused alignment
      padding bytes in the module, displaced by +2.
   */
-  static const uintptr_t placeholder = game::select(0x141DC7FD4, 0x140101168);
+  static const uintptr_t placeholder = 0x141DC7FD4_g;
   utils::hook::set<uint8_t>(placeholder - 2, 0xFF); // fakes a call
   utils::hook::nop(placeholder, 1);
   utils::hook::jump(placeholder + 1,
@@ -101,9 +99,6 @@ utils::hook::detour nt_query_information_process_hook;
 utils::hook::detour create_mutex_ex_a_hook;
 utils::hook::detour open_process_hook;
 utils::hook::detour create_thread_hook;
-utils::hook::detour get_thread_context_hook;
-utils::hook::detour zw_terminate_process_hook;
-utils::hook::detour get_proc_address_hook;
 
 void *original_first_tls_callback = nullptr;
 
@@ -411,220 +406,6 @@ void restore_debug_functions() {
   loaded = true;
 }
 
-const std::vector<std::pair<uint8_t *, size_t>> &get_text_sections() {
-  static const std::vector<std::pair<uint8_t *, size_t>> text = [] {
-    std::vector<std::pair<uint8_t *, size_t>> texts{};
-
-    const utils::nt::library game{};
-    for (const PIMAGE_SECTION_HEADER &section : game.get_section_headers()) {
-      if (section->Characteristics & IMAGE_SCN_MEM_EXECUTE) {
-        texts.emplace_back(game.get_ptr() + section->VirtualAddress,
-                           section->Misc.VirtualSize);
-      }
-    }
-
-    return texts;
-  }();
-
-  return text;
-}
-
-bool is_in_texts(const uint64_t addr) {
-  const std::vector<std::pair<uint8_t *, size_t>> &texts = get_text_sections();
-  return std::ranges::any_of(
-      texts, [addr](const std::pair<uint8_t *, size_t> &text) {
-        const ULONG_PTR start = reinterpret_cast<ULONG_PTR>(text.first);
-        return addr >= start && addr <= (start + text.second);
-      });
-}
-
-bool is_in_texts(const void *addr) {
-  return is_in_texts(reinterpret_cast<uint64_t>(addr));
-}
-
-struct integrity_handler_context {
-  uint32_t *computed_checksum;
-  uint32_t *original_checksum;
-};
-
-bool is_on_stack(const uint8_t *stack_frame, const void *pointer) {
-  const uint64_t stack_value = reinterpret_cast<uint64_t>(stack_frame);
-  const uint64_t pointer_value = reinterpret_cast<uint64_t>(pointer);
-
-  const int64_t diff = static_cast<int64_t>(stack_value - pointer_value);
-  return std::abs(diff) < 0x1000;
-}
-
-// Pretty trashy, but working, heuristic to search the integrity handler context
-bool is_handler_context(uint8_t *stack_frame, const uint32_t computed_checksum,
-                        const uint32_t frame_offset) {
-  const integrity_handler_context *potential_context =
-      reinterpret_cast<integrity_handler_context *>(stack_frame + frame_offset);
-  return is_on_stack(stack_frame, potential_context->computed_checksum) &&
-         *potential_context->computed_checksum == computed_checksum &&
-         is_in_texts(potential_context->original_checksum);
-}
-
-integrity_handler_context *
-search_handler_context(uint8_t *stack_frame, const uint32_t computed_checksum) {
-  for (uint32_t frame_offset = 0; frame_offset < 0x90; frame_offset += 8) {
-    if (is_handler_context(stack_frame, computed_checksum, frame_offset)) {
-      return reinterpret_cast<integrity_handler_context *>(stack_frame +
-                                                           frame_offset);
-    }
-  }
-
-  return nullptr;
-}
-
-uint32_t adjust_integrity_checksum(const uint64_t return_address,
-                                   uint8_t *stack_frame,
-                                   const uint32_t current_checksum) {
-  const uintptr_t handler_address = game::derelocate(return_address - 5);
-  const integrity_handler_context *context =
-      search_handler_context(stack_frame, current_checksum);
-
-  if (context == nullptr) {
-    game::show_error(
-        utils::string::va("No frame offset for: %llX", handler_address));
-    TerminateProcess(GetCurrentProcess(), 0xBAD);
-    return current_checksum;
-  }
-
-  const uint32_t correct_checksum = *context->original_checksum;
-  *context->computed_checksum = correct_checksum;
-
-  if (current_checksum != correct_checksum) {
-#ifndef NDEBUG
-    /*printf("Adjusting checksum (%llX): %X -> %X\n", handler_address,
-           current_checksum, correct_checksum);*/
-#endif
-  }
-
-  return correct_checksum;
-}
-
-void patch_intact_basic_block_integrity_check(void *address) {
-  const uint64_t game_address = reinterpret_cast<uint64_t>(address);
-  constexpr int INST_LEN = 3;
-
-  const uint64_t next_inst_addr = game_address + INST_LEN;
-  const uint32_t next_inst = *reinterpret_cast<uint32_t *>(next_inst_addr);
-
-  if ((next_inst & 0xFF00FFFF) != 0xFF004583) {
-    throw std::runtime_error(utils::string::va(
-        "Unable to patch intact basic block: %llX", game_address));
-  }
-
-  const uint8_t other_frame_offset = static_cast<uint8_t>(next_inst >> 16);
-  static const void *stub =
-      utils::hook::assemble([](utils::hook::assembler &a) {
-        a.get().push(rax);
-
-        a.get().mov(rax, qword_ptr(rsp, 8));
-        a.get().sub(rax, 2); // Skip the push we inserted
-
-        a.get().push(rax);
-        a.pushad64();
-
-        a.get().mov(r8, qword_ptr(rsp, 0x88));
-        a.get().mov(rcx, rax);
-        a.get().mov(rdx, rbp);
-        a.call_aligned(adjust_integrity_checksum);
-
-        a.get().mov(qword_ptr(rsp, 0x80), rax);
-
-        a.popad64();
-        a.get().pop(rax);
-
-        a.get().add(rsp, 8);
-
-        a.get().mov(dword_ptr(rdx, rcx, 4), eax);
-
-        a.get().pop(rax);                  // return addr
-        a.get().xchg(rax, qword_ptr(rsp)); // switch with push
-
-        a.get().add(dword_ptr(rbp, rax), 0xFFFFFFFF);
-
-        a.get().mov(rax, dword_ptr(rdx, rcx, 4)); // restore rax
-
-        a.get().ret();
-      });
-
-  // push other_frame_offset
-  utils::hook::set<uint16_t>(
-      game_address, static_cast<uint16_t>(0x6A | (other_frame_offset << 8)));
-  utils::hook::call(game_address + 2, stub);
-}
-
-void patch_split_basic_block_integrity_check(void *address) {
-  const uint64_t game_address = reinterpret_cast<uint64_t>(address);
-  constexpr int INST_LEN = 3;
-
-  const uint64_t next_inst_addr = game_address + INST_LEN;
-
-  if (*reinterpret_cast<uint8_t *>(next_inst_addr) != 0xE9) {
-    throw std::runtime_error(utils::string::va(
-        "Unable to patch split basic block: %llX", game_address));
-  }
-
-  const void *jump_target = utils::hook::extract<void *>(
-      reinterpret_cast<void *>(next_inst_addr + 1));
-  const void *stub =
-      utils::hook::assemble([jump_target](utils::hook::assembler &a) {
-        a.get().push(rax);
-
-        a.get().mov(rax, qword_ptr(rsp, 8));
-        a.get().push(rax);
-
-        a.pushad64();
-
-        a.get().mov(r8, qword_ptr(rsp, 0x88));
-        a.get().mov(rcx, rax);
-        a.get().mov(rdx, rbp);
-        a.call_aligned(adjust_integrity_checksum);
-
-        a.get().mov(qword_ptr(rsp, 0x80), rax);
-
-        a.popad64();
-        a.get().pop(rax);
-
-        a.get().add(rsp, 8);
-
-        a.get().mov(dword_ptr(rdx, rcx, 4), eax);
-
-        a.get().add(rsp, 8);
-
-        a.get().jmp(jump_target);
-      });
-
-  utils::hook::call(game_address, stub);
-}
-
-void search_and_patch_integrity_checks_precomputed() {
-  if (game::is_server()) {
-    for (const uint64_t i : INTACT_INTEGRITY_CHECK_BLOCKS_SERVER) {
-      patch_intact_basic_block_integrity_check(
-          reinterpret_cast<void *>(game::relocate(i)));
-    }
-
-    for (const uint64_t i : SPLIT_INTEGRITY_CHECK_BLOCKS_SERVER) {
-      patch_split_basic_block_integrity_check(
-          reinterpret_cast<void *>(game::relocate(i)));
-    }
-  } else {
-    for (const uint64_t i : INTACT_INTEGRITY_CHECK_BLOCKS) {
-      patch_intact_basic_block_integrity_check(
-          reinterpret_cast<void *>(game::relocate(i)));
-    }
-
-    for (const uint64_t i : SPLIT_INTEGRITY_CHECK_BLOCKS) {
-      patch_split_basic_block_integrity_check(
-          reinterpret_cast<void *>(game::relocate(i)));
-    }
-  }
-}
-
 void patch_checksum_comparisons_new() {
   // Variant 1: XOR table equality check
   constexpr uint8_t XOR_EQUALITY_CHECK_PATCH[] = {0x48, 0x31, 0xC9,
@@ -651,51 +432,6 @@ void patch_checksum_comparisons_new() {
   }
 }
 
-void search_and_patch_integrity_checks() {
-  // There seem to be 1219 results.
-  // Searching them is quite slow.
-  // Maybe precomputing that might be better?
-
-  /*const auto intact_results = "89 04 8A 83 45 ? FF"_sig;
-  const auto split_results = "89 04 8A E9"_sig;
-
-  for (auto* i : intact_results)
-  {
-    patch_intact_basic_block_integrity_check(i);
-  }
-
-  for (auto* i : split_results)
-  {
-    patch_split_basic_block_integrity_check(i);
-  }*/
-
-  search_and_patch_integrity_checks_precomputed();
-}
-
-void patch_checksum_comparisons() {
-  constexpr uint16_t XOR_ECX = static_cast<uint16_t>(0xC933);
-  constexpr uint16_t XOR_EDX = static_cast<uint16_t>(0xD233);
-
-  // Variant 1: XOR table equality check
-  for (uint8_t *i : "8B 0C 8B 33 0C 82"_sig) {
-    utils::hook::set<uint16_t>(i, XOR_ECX);
-    utils::hook::nop(i + 2, 4);
-  }
-
-  // Variant 2: Subtraction equality check
-  for (uint8_t *i : "8B 0C 8B F7 D9 03 0C 82"_sig) {
-    utils::hook::set<uint16_t>(i, XOR_ECX);
-    utils::hook::nop(i + 2, 6);
-  }
-
-  // Variant 3: Direct table comparison
-  for (uint8_t *i : "8B 04 82 8B 14 8B 3B C2"_sig) {
-    utils::hook::set<uint16_t>(i, XOR_ECX);
-    utils::hook::set<uint16_t>(i + 2, XOR_EDX);
-    utils::hook::nop(i + 4, 4);
-  }
-}
-
 LONG WINAPI exception_filter(const LPEXCEPTION_POINTERS info) {
   if (info->ExceptionRecord->ExceptionCode == STATUS_INVALID_HANDLE) {
     return EXCEPTION_CONTINUE_EXECUTION;
@@ -712,48 +448,6 @@ int WINAPI get_system_metrics_stub(const int index) {
 
   return GetSystemMetrics(index);
 }
-BOOL WINAPI get_thread_context_stub(const HANDLE thread_handle,
-                                    const LPCONTEXT context) {
-  constexpr long DEBUG_REGISTERS_FLAG =
-      (CONTEXT_DEBUG_REGISTERS & ~CONTEXT_AMD64);
-  if ((context->ContextFlags & DEBUG_REGISTERS_FLAG) != 0u) {
-    void *source = _ReturnAddress();
-    const utils::nt::library game = utils::nt::library{};
-    const utils::nt::library source_module =
-        utils::nt::library::get_by_address(source);
-
-    if (source_module == game) {
-      context->ContextFlags &= ~DEBUG_REGISTERS_FLAG;
-    }
-  }
-
-  return get_thread_context_hook.invoke<BOOL>(thread_handle, context);
-}
-
-NTSTATUS NTAPI get_proc_address_stub(const HMODULE module_handle,
-                                     const PANSI_STRING function_name,
-                                     const WORD oridinal,
-                                     PVOID *function_address,
-                                     const BOOL b_value,
-                                     PVOID *callback_address) {
-  OutputDebugStringA(utils::string::va(
-      "Proc: %s %X\n",
-      (function_name != nullptr && function_name->Buffer != nullptr)
-          ? function_name->Buffer
-          : "(null)",
-      static_cast<DWORD>(oridinal)));
-
-  return get_proc_address_hook.invoke<NTSTATUS>(module_handle, function_name,
-                                                oridinal, function_address,
-                                                b_value, callback_address);
-}
-
-NTSTATUS zw_terminate_process_stub(const HANDLE process_handle,
-                                   const NTSTATUS exit_status) {
-  game::show_error("TERMINATING");
-  return zw_terminate_process_hook.invoke<NTSTATUS>(process_handle,
-                                                    exit_status);
-}
 
 struct component final : generic_component {
   DEFINE_COMPONENT_NAME("arxan");
@@ -761,16 +455,11 @@ struct component final : generic_component {
   void post_load() override {
 
     if (utils::flags::has_flag("dump")) {
-      const char *output_file_name =
-          game::is_server()
-              ? "BlackOps3_UnrankedDedicatedServer.dump.post_load.exe"
-              : "BlackOps3.dump.post_load.exe";
+      const char *output_file_name = "BlackOps3.dump.post_load.exe";
       std::filesystem::path output_file_path =
           game::get_game_path() / output_file_name;
       const bool successful = utils::pe::dump_loaded_pe(output_file_path);
-      const char *base_file_name = game::is_server()
-                                       ? "BlackOps3_UnrankedDedicatedServer.exe"
-                                       : "BlackOps3.exe";
+      const char *base_file_name = "BlackOps3.exe";
       if (successful) {
         printf("%s dumped to %s successfully\n", base_file_name,
                output_file_path.string().c_str());
@@ -813,12 +502,7 @@ struct component final : generic_component {
     open_process_hook.create(OpenProcess, open_process_stub);
 
 #ifndef NDEBUG
-    if (game::is_server()) {
-      void *get_thread_context_func = utils::nt::library("kernelbase.dll")
-                                          .get_proc<void *>("GetThreadContext");
-      get_thread_context_hook.create(get_thread_context_func,
-                                     get_thread_context_stub);
-    }
+
 #endif
 
     utils::hook::copy(this->window_text_buffer_, GetWindowTextA,
@@ -837,25 +521,15 @@ struct component final : generic_component {
 
   void post_unpack() override {
 
-    if (game::is_client()) {
-      patch_checksum_comparisons_new();
-    } else {
-      search_and_patch_integrity_checks();
-      patch_checksum_comparisons();
-    }
+    patch_checksum_comparisons_new();
 
     // Server needs to be dumped here; arxan-packed if dumped prior.
     if (utils::flags::has_flag("dump")) {
-      const char *output_file_name =
-          game::is_server()
-              ? "BlackOps3_UnrankedDedicatedServer.dump.post_unpack.exe"
-              : "BlackOps3.dump.post_unpack.exe";
+      const char *output_file_name = "BlackOps3.dump.post_unpack.exe";
       std::filesystem::path output_file_path =
           game::get_game_path() / output_file_name;
       const bool successful = utils::pe::dump_loaded_pe(output_file_path);
-      const char *base_file_name = game::is_server()
-                                       ? "BlackOps3_UnrankedDedicatedServer.exe"
-                                       : "BlackOps3.exe";
+      const char *base_file_name = "BlackOps3.exe";
       if (successful) {
         printf("%s dumped to %s successfully\n", base_file_name,
                output_file_path.string().c_str());

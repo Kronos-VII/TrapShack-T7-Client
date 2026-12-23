@@ -68,14 +68,6 @@ public:
 
   void file_progress(const updater::file_info &file, size_t progress) override;
 
-  void set_current_file(const updater::file_info &file) {
-    this->current_file_ = file;
-  }
-
-  const updater::file_info &get_current_file() const {
-    return this->current_file_;
-  }
-
 private:
   imgui_overlay::download_state ui;
   mutable std::recursive_mutex mutex_;
@@ -85,7 +77,6 @@ private:
 
   speed_tracker speed_{};
   std::string current_filename_{};
-  updater::file_info current_file_{};
 
   void update_progress();
   void update_file_name();

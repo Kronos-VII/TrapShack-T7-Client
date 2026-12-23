@@ -21,22 +21,6 @@ extern ScrPool<CustomBuiltinMap<BuiltinMethodDef>> methods;
 
 } // namespace custom_builtins
 
-template <std::remove_pointer_t<BuiltinFunction> Fn, ConstString APIName,
-          ConstString ReplacementAPIName, ConstString InfoMsg>
-void deprecate(scriptInstance_t inst) {
-  const char *deprecation_warning = utils::string::va(
-      "Warning: %s has been deprecated, and will be removed in the next minor "
-      "version - update your scripts to use %s instead. %s %s",
-      APIName, ReplacementAPIName, ReplacementAPIName, InfoMsg);
-  fprintf(stderr, "%s\n", deprecation_warning);
-  fflush(stderr);
-  game::com::Com_Printf(consoleChannel_e::CHANNEL_DONT_FILTER,
-                        game::consoleLabel_e::DEFAULT, "%s\n",
-                        deprecation_warning);
-
-  Fn(inst);
-}
-
 inline void register_builtin(scriptInstance_t inst, BuiltinFunctionDef def) {
   custom_builtins::functions[inst].map[def.canonId] = def;
   custom_builtins::functions[inst].reverse[def.actionFunc] = def.canonId;
@@ -1019,10 +1003,6 @@ builtin_method_name(ScrVarCanonicalName_t id) {
   return std::nullopt;
 }
 
-inline std::optional<std::string_view> builtin_name(ScrVarCanonicalName_t id) {
-  const std::optional<std::string_view> result = builtin_function_name(id);
-  return result.has_value() ? result : builtin_method_name(id);
-}
 #endif
 
 inline bool custom_builtin_method(scriptInstance_t inst,
@@ -1073,14 +1053,6 @@ inline void push_vector(scriptInstance_t inst, const vec3_t *vec) {
   Scr_AddVector(inst, vec);
 }
 inline void push_vector(scriptInstance_t inst, vec3_t vec) {
-  push_vector(inst, &vec);
-}
-
-inline void push_vec(scriptInstance_t inst, const vec3_t *vec) {
-  push_vector(inst, vec);
-}
-
-inline void push_vec(scriptInstance_t inst, const vec3_t vec) {
   push_vector(inst, &vec);
 }
 

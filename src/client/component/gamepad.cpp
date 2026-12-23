@@ -131,9 +131,8 @@ void update() {
     if (!entry.pad)
       continue;
     const trapshack::xinput_pad out = trapshack::to_xinput(read(entry.pad));
-    const XINPUT_GAMEPAD state{out.buttons,      out.left_trigger,
-                               out.right_trigger, out.left_x,
-                               out.left_y,        out.right_x,
+    const XINPUT_GAMEPAD state{out.buttons, out.left_trigger, out.right_trigger,
+                               out.left_x,  out.left_y,       out.right_x,
                                out.right_y};
     uint16_t low, high;
     bool rumble;
@@ -249,7 +248,7 @@ bool is_connected() {
                              [](const slot &entry) { return entry.pad; });
 }
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("gamepad");
 
   void post_load() override {

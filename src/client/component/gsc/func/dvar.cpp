@@ -141,18 +141,15 @@ struct component final : generic_component {
                      gscr_setclientdvar::func, 2);
     register_builtin(SCRIPTINSTANCE_SERVER, "setclientdvar",
                      gscr_setclientdvar::method, 1);
-    if (game::is_client()) {
-      utils::hook::call(
-          game::cg::CG_DeployServerCommand_UnknownCommandCall.get(),
-          handle_unknown_server_command);
-      scheduler::loop(
-          [] {
-            if (!server_dvar_originals.empty() && !game::com::Com_IsInGame()) {
-              restore_server_dvars();
-            }
-          },
-          scheduler::pipeline::main, 1s);
-    }
+    utils::hook::call(game::cg::CG_DeployServerCommand_UnknownCommandCall.get(),
+                      handle_unknown_server_command);
+    scheduler::loop(
+        [] {
+          if (!server_dvar_originals.empty() && !game::com::Com_IsInGame()) {
+            restore_server_dvars();
+          }
+        },
+        scheduler::pipeline::main, 1s);
   }
 
   void pre_destroy() override { restore_server_dvars(); }

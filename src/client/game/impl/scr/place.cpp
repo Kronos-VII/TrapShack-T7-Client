@@ -14,10 +14,9 @@ void ScrPlace_Init_Impl() {
   *safeArea_vertical = game::register_dvar_float(
       "safeArea_vertical", 1.0, 0.85000002, 1.0, 0,
       "Vertical safe area as a fraction of the screen height");
-  if (game::is_client()) {
-    *ui_safeArea = game::register_dvar_bool("ui_safearea", false, 0,
-                                            "Sets the safe area to show/hide");
-  }
+  *ui_safeArea = game::register_dvar_bool("ui_safearea", false, 0,
+                                          "Sets the safe area to show/hide");
+
   *game::cg::cg_hudSplitscreenScale = 1.0;
 }
 

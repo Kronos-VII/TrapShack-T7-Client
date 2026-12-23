@@ -57,30 +57,15 @@ void on_removeclient(const RemoveTask &callback) {
 */
 game::ClientNum_t get_client_num(game::sv::client_s *client) {
   if (game::valid_engine_ptr(client)) {
-    if (game::is_client()) {
-      const uintptr_t svs_clients_addr =
-          reinterpret_cast<uintptr_t>(game::sv::svs_clients_cl.get());
-      const uintptr_t client_addr = reinterpret_cast<uintptr_t>(client);
-      if (client_addr >= svs_clients_addr) {
-        const uintptr_t client_displacement = client_addr - svs_clients_addr;
-        const game::ClientNum_t client_num = static_cast<game::ClientNum_t>(
-            client_displacement / sizeof(game::sv::client_s_cl));
-        if (game::validate(client_num)) {
-          return client_num;
-        }
-      }
-
-    } else {
-      const uintptr_t svs_clients_addr =
-          reinterpret_cast<uintptr_t>(game::sv::svs_clients.get());
-      const uintptr_t client_addr = reinterpret_cast<uintptr_t>(client);
-      if (client_addr >= svs_clients_addr) {
-        const uintptr_t client_displacement = client_addr - svs_clients_addr;
-        const game::ClientNum_t client_num = static_cast<game::ClientNum_t>(
-            client_displacement / sizeof(game::sv::client_s));
-        if (game::validate(client_num)) {
-          return client_num;
-        }
+    const uintptr_t svs_clients_addr =
+        reinterpret_cast<uintptr_t>(game::sv::svs_clients_cl.get());
+    const uintptr_t client_addr = reinterpret_cast<uintptr_t>(client);
+    if (client_addr >= svs_clients_addr) {
+      const uintptr_t client_displacement = client_addr - svs_clients_addr;
+      const game::ClientNum_t client_num = static_cast<game::ClientNum_t>(
+          client_displacement / sizeof(game::sv::client_s_cl));
+      if (game::validate(client_num)) {
+        return client_num;
       }
     }
   }
@@ -89,10 +74,9 @@ game::ClientNum_t get_client_num(game::sv::client_s *client) {
 
 game::sv::client_s *get_client(game::ClientNum_t clientNum) {
   if (game::validate(clientNum)) {
-    if (game::is_client()) {
-      game::sv::client_s_cl *svs_clients_cl = *game::sv::svs_clients_cl;
-      return &svs_clients_cl[clientNum];
-    }
+    game::sv::client_s_cl *svs_clients_cl = *game::sv::svs_clients_cl;
+    return &svs_clients_cl[clientNum];
+
     game::sv::client_s *svs_clients = *game::sv::svs_clients;
     return &svs_clients[clientNum];
   }

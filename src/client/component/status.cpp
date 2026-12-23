@@ -32,19 +32,17 @@ struct component final : generic_component {
 
   void post_unpack() override {
     // Patch the status command for test clients
-    utils::hook::call(game::select(0x1421EA2E7, 0x14052C527), print_client_num);
-    utils::hook::call(game::select(0x1421EA38E, 0x14052C5CE),
-                      print_client_xuid);
+    utils::hook::call(0x1421EA2E7_g, print_client_num);
+    utils::hook::call(0x1421EA38E_g, print_client_xuid);
 
-    utils::hook::copy_string(game::select(0x142FD13A0, 0x140E85A20),
+    utils::hook::copy_string(0x142FD13A0_g,
                              "num score ping xuid             name             "
                              "address                  qport  \n");
-    utils::hook::copy_string(game::select(0x142FD1400, 0x140E85A80),
+    utils::hook::copy_string(0x142FD1400_g,
                              "--- ----- ---- ---------------- ---------------- "
                              "------------------------ ------ \n");
     // Removes the "(%d)" `netsrc_t` suffix from `NetAdr_ToString` serialization
-    utils::hook::copy_string(game::select(0x142FC26E0, 0x140E76D50),
-                             "%i.%i.%i.%i:%i");
+    utils::hook::copy_string(0x142FC26E0_g, "%i.%i.%i.%i:%i");
   }
 };
 } // namespace status

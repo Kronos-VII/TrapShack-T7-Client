@@ -31,13 +31,13 @@ void override(const std::string &key, const std::string &value) {
   localized_overrides.access([&](localized_map &map) { map[key] = value; });
 }
 
-class component final : public client_component {
+class component final : public generic_component {
   DEFINE_COMPONENT_NAME("localized_strings");
 
 public:
   void post_unpack() override {
     // Change some localized strings
-    seh_string_ed_get_string_hook.create(game::select(0x14221CBC0, 0x0),
+    seh_string_ed_get_string_hook.create(0x14221CBC0_g,
                                          &seh_string_ed_get_string);
   }
 };

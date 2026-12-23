@@ -69,16 +69,6 @@ int64_t handle_command(const game::net::netadr_t *address, const char *command,
   return static_cast<int64_t>(true);
 }
 
-bool cl_dispatch_connectionless_packet_stub(
-    game::LocalClientNum_t local_client_num, game::net::netadr_t from,
-
-    game::net::msg::msg_t *msg, [[maybe_unused]] int32_t time) {
-  const command::params params;
-  const char *c = params.get(0);
-
-  return static_cast<bool>(handle_command(&from, c, msg, local_client_num));
-}
-
 void handle_command_stub(utils::hook::assembler &a) {
   a.pushad64();
 
@@ -123,33 +113,6 @@ uint16_t first_free_port(const uint16_t base_port) {
 
 uint16_t first_free_client_port() { return first_free_port(27017); }
 
-void print_port_in_use_warning(const uint16_t wanted_port,
-                               const uint16_t port) {
-  printf("[WARNING] Port %u is already in use, so the server is running on "
-         "port %u instead. Players, port forwarding and admin tools set to "
-         "port %u won't reach it.\n",
-         static_cast<uint32_t>(wanted_port), static_cast<uint32_t>(port),
-         static_cast<uint32_t>(wanted_port));
-}
-
-// Demonware takes the server's own address from net_port when it starts,
-// before our socket is bound. If the port is taken, our socket falls back to
-// the next one, but players would still be given net_port for the server's
-// lobby, which on the same PC is the game's own port. So move net_port first
-int32_t dw_server_port_stub([[maybe_unused]] game::EngineDependentDvar dvar) {
-  if (bound_port) {
-    return bound_port;
-  }
-  const uint16_t port = first_free_port(game::port());
-  if (port != game::port()) {
-    print_port_in_use_warning(game::port(), port);
-    auto *net_port = game::net_port->sv->resolve();
-    (void)net_port->current().set(static_cast<int32_t>(port));
-    (void)net_port->latched().set(static_cast<int32_t>(port));
-  }
-  return port;
-}
-
 void create_ip_socket() {
   SOCKET &sock = *game::net::ip_socket;
   if (static_cast<uintptr_t>(sock) == 0) {
@@ -176,13 +139,7 @@ void create_ip_socket() {
     do {
       server_addr.sin_port = htons(port++);
       if (++retries > MAX_SOCK_BIND_RETRIES) {
-        if (game::is_server()) {
-          printf(
-              "[WARNING] Ports %u to %u are all in use, so the server can't "
-              "accept players. Close the other program or change net_port.\n",
-              static_cast<uint32_t>(wanted_port),
-              static_cast<uint32_t>(port - 2));
-        }
+
         return;
       }
     } while (bind(sock, reinterpret_cast<sockaddr *>(&server_addr),
@@ -190,13 +147,7 @@ void create_ip_socket() {
 
     bound_port = port - 1;
     printf("[NET] Socket bound on port %u\n", static_cast<uint32_t>(port - 1));
-    if (game::is_server()) {
-      if (bound_port != wanted_port) {
-        print_port_in_use_warning(wanted_port, bound_port);
-      }
-    } else {
-      *game::net::server_ip_socket = sock;
-    }
+    *game::net::server_ip_socket = sock;
   }
 }
 
@@ -221,12 +172,6 @@ uint8_t read_socket_byte_stub(game::net::msg::msg_t *msg) {
 
 int32_t verify_checksum_stub(void * /*data*/, const int32_t length) {
   return length + (socket_byte_missing() ? 1 : 0);
-}
-
-void con_restricted_execute_buf_stub(game::LocalClientNum_t local_client_num,
-                                     game::ControllerIndex_t controller_index,
-                                     const char *buffer) {
-  game::cbuf::Cbuf_ExecuteBuffer(local_client_num, controller_index, buffer);
 }
 
 int32_t bind_stub(const SOCKET s, const sockaddr *addr, const int32_t namelen) {
@@ -367,52 +312,11 @@ bool is_connectable_address(const game::net::netadr_t &addr) {
          addr.ipv4.a != 127 && addr.ipv4.a < 224 && addr.port >= 1024;
 }
 
-uint16_t get_bound_port() { return bound_port; }
-
 std::string address_to_string(const game::net::netadr_t &addr) {
   if (!is_ip_address(addr))
     return {};
   return utils::string::va("%u.%u.%u.%u:%hu", addr.ipv4.a, addr.ipv4.b,
                            addr.ipv4.c, addr.ipv4.d, addr.port);
-}
-
-int32_t net_sendpacket_stub(const game::net::netsrc_t sock,
-                            const int32_t length, const char *data,
-                            const game::net::netadr_t *to) {
-  // printf("Sending packet of size: %X\n", length);
-
-  if (to->type != game::net::netadrtype_t::RAWIP) {
-    printf("NET_SendPacket: bad address type\n");
-    return 0;
-  }
-
-  const SOCKET s = *game::net::ip_socket;
-  if (s == 0u || sock > game::net::netsrc_t::MAXCLIENTS) {
-    return 0;
-  }
-
-  sockaddr_in address{};
-  address.sin_family = AF_INET;
-  address.sin_port = htons(to->port);
-  address.sin_addr.s_addr =
-      htonl(((to->ipv4.c | ((to->ipv4.b | (to->ipv4.a << 8)) << 8)) << 8) |
-            to->ipv4.d);
-
-  const size_t size = static_cast<size_t>(length);
-
-  std::vector<char> buffer{};
-  buffer.resize(size + 1);
-  buffer[0] = static_cast<char>((static_cast<uint32_t>(sock) & 0xF) |
-                                ((+to->localNetID & 0xF) << 4));
-  memcpy(buffer.data() + 1, data, size);
-
-  if (steam_transport::owns(address)) {
-    return steam_transport::send(buffer.data(),
-                                 static_cast<int>(buffer.size()), address);
-  }
-
-  return sendto(s, buffer.data(), static_cast<int>(buffer.size()), 0,
-                reinterpret_cast<sockaddr *>(&address), sizeof(address));
 }
 
 template <game::forEachClientIterator_t &ForEachClientIterator>
@@ -478,66 +382,44 @@ struct component final : generic_component {
     // don't add checksum to packet
     utils::hook::set<uint8_t>(game::net::NET_SendPacket.offset(0xEE), 0);
 
-    // Recreate NET_SendPacket to increase max packet size
-    // utils::hook::jump(game::select(0x1422b9240, 0x140596E40),
-    // net_sendpacket_stub);
-
     // set initial connection state to challenging
     utils::hook::set<uint32_t>(
-        game::cl::CL_ConnectFromLobby.offset(game::select(0x170, 0x154)),
+        game::cl::CL_ConnectFromLobby.offset(0x170),
         static_cast<uint32_t>(game::connstate_t::CHALLENGING));
 
     // don't kick clients without dw handle
-    utils::hook::set<uint8_t>(game::select(0x1421F137D, 0x1405315F9), 0xEB);
+    utils::hook::set<uint8_t>(0x1421F137D_g, 0xEB);
 
     // Skip DW stuff in NetAdr_ToString
-    utils::hook::set<uint8_t>(game::select(0x14211A432, 0x140515881), 0xEB);
+    utils::hook::set<uint8_t>(0x14211A432_g, 0xEB);
 
     // netadrtype_t::IP -> netadrtype_t::RAWIP in NetAdr_ToString. This is the
     // cmp's 1 byte immediate, so a wider write overwrites the jne after it
     utils::hook::set<uint8_t>(
-        game::select(0x14211A414, 0x140515864),
-        static_cast<uint8_t>(game::net::netadrtype_t::RAWIP));
+        0x14211A414_g, static_cast<uint8_t>(game::net::netadrtype_t::RAWIP));
 
-    if (game::is_server()) {
-      utils::hook::call(game::net::NET_GetLocalAddrs.offset(0x127),
-                        dw_server_port_stub);
+    // Truncate error string to make sure there are no buffer overruns later
+    utils::hook::call(0x14134D226_g, com_error_oob_stub);
 
-      // Remove restrictions for rcon commands
-      utils::hook::call(0x140538D5C_g,
-                        con_restricted_execute_buf_stub); // SVC_RemoteCommand
+    // intercept command handling (client-side OOB dispatch)
+    utils::hook::call(0x14134D166_g,
+                      utils::hook::assemble(handle_command_stub));
 
-      // intercept command handling
-      utils::hook::call(0x14018E698_g, cl_dispatch_connectionless_packet_stub);
-    } else {
-      // Truncate error string to make sure there are no buffer overruns later
-      utils::hook::call(game::select(0x14134D226, 0x0), com_error_oob_stub);
+    // Disable `echo` command in `CL_DispatchConnectionlessPacket`
+    utils::hook::set<uint8_t>(0x14134D11B_g, 0xEB);
 
-      // intercept command handling (client-side OOB dispatch)
-      utils::hook::call(game::select(0x14134D166, 0x0),
-                        utils::hook::assemble(handle_command_stub));
+    utils::hook::jump(game::net::NET_GetDefaultPort.get(),
+                      first_free_client_port);
 
-      // Disable `echo` command in `CL_DispatchConnectionlessPacket`
-      utils::hook::set<uint8_t>(game::select(0x14134D11B, 0x0), 0xEB);
-
-      if (game::is_client()) {
-        utils::hook::jump(game::net::NET_GetDefaultPort.get(),
-                          first_free_client_port);
-      }
-    }
-
-    // TODO: Fix that
-    // TODO: what was the prior TODO referring to?
     scheduler::once(create_ip_socket, scheduler::pipeline::main);
 
-    net_adr_to_string_hook.create(game::select(0x14211A3B0, 0x140515800),
-                                  net_adr_to_string_stub);
+    net_adr_to_string_hook.create(0x14211A3B0_g, net_adr_to_string_stub);
 
     // Demonware's socket retries other ports itself; keep net_port for ours.
-    utils::hook::set(game::select(0x15AA6A38C, 0x14B4BD828), bind_stub);
+    utils::hook::set(0x15AA6A38C_g, bind_stub);
 
     // Set cl_maxpackets to 100
-    utils::hook::set<uint8_t>(game::select(0x1412ff362, 0x140177A32), 100 - 15);
+    utils::hook::set<uint8_t>(0x1412ff362_g, 100 - 15);
 
     command::add("listBots",
                  &client_listing_command<game::foreach_test_client>);

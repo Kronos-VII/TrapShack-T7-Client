@@ -15,7 +15,6 @@ public:
   bool is_bool() const;
 
   std::string get_string() const;
-  int get_number() const;
   bool get_bool() const;
 
   inline const CComVariant &get() const { return this->value_; }

@@ -1,8 +1,6 @@
 .vs
 .vscode
 /build/
-node_modules/
-usergenerate.bat
 nul
 /**/*.gdb
 /**/*.gscc

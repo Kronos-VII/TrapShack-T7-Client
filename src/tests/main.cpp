@@ -1,16 +1,17 @@
 #include <trapshack/download_offer.hpp>
-#include <trapshack/lobby_access.hpp>
-#include <trapshack/party_status.hpp>
 #include <trapshack/gamepad_map.hpp>
 #include <trapshack/invite.hpp>
+#include <trapshack/lobby_access.hpp>
 #include <trapshack/packet_queue.hpp>
 #include <trapshack/page_data.hpp>
+#include <trapshack/party_status.hpp>
 #include <trapshack/pending_join.hpp>
 #include <trapshack/ready_check.hpp>
 #include <trapshack/release.hpp>
 #include <trapshack/settings_file.hpp>
 #include <trapshack/virtual_address.hpp>
 #include <trapshack/zombie_records.hpp>
+#include <utils/string.hpp>
 
 #include <cstdio>
 #include <cstring>
@@ -39,14 +40,16 @@ using namespace trapshack;
 const invite SAMPLE{76561197960265729ULL, "0123456789abcdef"};
 
 void invites_round_trip() {
-  CHECK(make_invite(SAMPLE) == "trapshack:1:76561197960265729:0123456789abcdef");
+  CHECK(make_invite(SAMPLE) ==
+        "trapshack:1:76561197960265729:0123456789abcdef");
   const auto parsed = parse_invite(make_invite(SAMPLE));
   CHECK(parsed && parsed->host_id == SAMPLE.host_id &&
         parsed->token == SAMPLE.token);
 }
 
 void other_versions_are_reported() {
-  const auto parsed = parse_invite("trapshack:2:76561197960265729:0123456789abcdef");
+  const auto parsed =
+      parse_invite("trapshack:2:76561197960265729:0123456789abcdef");
   CHECK(!parsed && parsed.error() == invite_error::version_mismatch);
 }
 
@@ -199,8 +202,9 @@ std::string release_json(const std::string &tag, const std::string &url,
          digest + R"(","browser_download_url":")" + url + R"("}]})";
 }
 
-const std::string DOWNLOAD = "https://github.com/Kronos-VII/TrapShack-T7-Client/"
-                             "releases/download/v1.0.6/TrapShack.T7.Client.exe";
+const std::string DOWNLOAD =
+    "https://github.com/Kronos-VII/TrapShack-T7-Client/"
+    "releases/download/v1.0.6/TrapShack.T7.Client.exe";
 const std::string DIGEST = "sha256:" + std::string(64, 'a');
 
 void releases_are_read() {
@@ -218,8 +222,8 @@ void untrusted_releases_are_refused() {
   CHECK(!parse_release(release_json("v1.0.6", DOWNLOAD, "sha256:abc")));
   CHECK(!parse_release(
       release_json("v1.0.6", "https://example.com/TrapShack.exe", DIGEST)));
-  CHECK(!parse_release(release_json(
-      "v1.0.6", "http" + DOWNLOAD.substr(5), DIGEST)));
+  CHECK(!parse_release(
+      release_json("v1.0.6", "http" + DOWNLOAD.substr(5), DIGEST)));
   CHECK(!parse_release(
       release_json("v1.0.6", DOWNLOAD, DIGEST, R"("draft":true,)")));
   CHECK(!parse_release(
@@ -423,8 +427,12 @@ void downloads_are_described() {
 
 void best_rounds_are_kept() {
   record_book book;
-  zombie_match match{.started = 1000, .seconds = 60, .map = "zm_zod",
-                     .title = "", .round = 2, .players = {"Bo"}};
+  zombie_match match{.started = 1000,
+                     .seconds = 60,
+                     .map = "zm_zod",
+                     .title = "",
+                     .round = 2,
+                     .players = {"Bo"}};
   book.note(match);
   match.round = 12;
   match.seconds = 900;
@@ -434,11 +442,19 @@ void best_rounds_are_kept() {
   CHECK(book.recent().size() == 1 && book.best_round("zm_zod") == 12);
 
   // A worse match later is remembered, but not as the best.
-  book.note({.started = 5000, .seconds = 100, .map = "zm_zod", .title = "", .round = 5});
+  book.note({.started = 5000,
+             .seconds = 100,
+             .map = "zm_zod",
+             .title = "",
+             .round = 5});
   CHECK(book.best_round("zm_zod") == 12 && book.best()[0].started == 1000);
   CHECK(book.recent()[0].round == 5 && book.matches() == 2);
   // Cheats never set a record.
-  book.note({.started = 6000, .map = "zm_zod", .title = "", .round = 99, .cheats = true});
+  book.note({.started = 6000,
+             .map = "zm_zod",
+             .title = "",
+             .round = 99,
+             .cheats = true});
   CHECK(book.best_round("zm_zod") == 12 && book.recent()[0].round == 99);
 
   book.note({.started = 7000, .map = "zm_moon", .title = "", .round = 30});
@@ -452,8 +468,11 @@ void best_rounds_are_kept() {
 void records_round_trip() {
   record_book book;
   for (int i = 1; i <= 80; ++i)
-    book.note({.started = i, .seconds = 10, .map = "zm_" + std::to_string(i),
-               .title = "Quote \" Zo\xC3\xAB", .round = 7,
+    book.note({.started = i,
+               .seconds = 10,
+               .map = "zm_" + std::to_string(i),
+               .title = "Quote \" Zo\xC3\xAB",
+               .round = 7,
                .players = {"Ann", "Bo"}});
   const auto again = record_book::parse(book.write());
   CHECK(again && again->best() == book.best());
@@ -472,7 +491,7 @@ void records_round_trip() {
   CHECK(odd && odd->best()[0].players == std::vector<std::string>{"Bo"});
 }
 
-const ready_content WANTED{"1.0.9",  "",         "",      "",
+const ready_content WANTED{"1.0.9",   "",         "",     "",
                            "zm_test", "12345678", "Test", "aaaa"};
 
 void copies_are_judged() {
@@ -538,7 +557,8 @@ void ready_rows_are_described() {
 void ready_messages_round_trip() {
   const ready_answer sent{5, 7, ready_state::downloading, 43, false, "1.0.9"};
   const auto got = parse_ready_answer(make_ready_answer(sent));
-  CHECK(got && got->player == 5 && got->round == 7 && got->state == ready_state::downloading);
+  CHECK(got && got->player == 5 && got->round == 7 &&
+        got->state == ready_state::downloading);
   CHECK(got && got->progress == 43 && !got->ready && got->version == "1.0.9");
 
   ready_sheet sheet{3, WANTED, {}};
@@ -678,8 +698,7 @@ void friends_on_their_way_are_listed() {
   desk.expect(101, "Ann", 1000);
   CHECK(desk.sheet(1000).rows.empty());
   // They have not seen the sheet yet, so their round is not ours.
-  desk.receive(101, {1, 0, ready_state::downloading, 43, false, "1.0.9"},
-               1100);
+  desk.receive(101, {1, 0, ready_state::downloading, 43, false, "1.0.9"}, 1100);
   auto sheet = desk.sheet(1200);
   CHECK(sheet.rows.size() == 1 && sheet.rows[0].arriving);
   CHECK(sheet.rows.size() == 1 && sheet.rows[0].progress == 43);
@@ -692,6 +711,13 @@ void friends_on_their_way_are_listed() {
   desk.set_members({{1, "Ann"}}, 61000);
   sheet = desk.sheet(61000);
   CHECK(sheet.rows.size() == 1 && !sheet.rows[0].arriving);
+}
+
+void long_messages_are_kept_whole() {
+  // The buffer for these starts small and has to grow with the message
+  const std::string text(100000, 'x');
+  const std::string made = utils::string::va("[%s]", text.c_str());
+  CHECK(made == "[" + text + "]");
 }
 } // namespace
 
@@ -733,6 +759,7 @@ int main(const int argc, char **argv) {
   the_host_keeps_track();
   a_long_match_forgets_nobody();
   friends_on_their_way_are_listed();
+  long_messages_are_kept_whole();
   std::puts(failures ? "tests failed" : "all tests passed");
   return failures ? 1 : 0;
 }

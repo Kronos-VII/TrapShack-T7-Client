@@ -183,13 +183,6 @@ void first_active_client(
   });
 }
 
-bool access_active_client(
-    const ClientNum_t client_num,
-    const std::function<void(sv::client_s &cl)> &callback) {
-  return is_server() ? access_client(*svs_clients, client_num, callback)
-                     : access_client(*svs_clients_cl, client_num, callback);
-}
-
 const std::vector<std::string> &get_registered_dvar_names() {
   static const std::vector<std::string> result = []() {
     std::vector<std::string> result;

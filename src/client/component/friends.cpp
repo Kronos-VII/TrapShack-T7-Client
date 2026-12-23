@@ -25,7 +25,8 @@
 
 namespace friends {
 namespace {
-constexpr const char *RECENT_FILE = "trapshack_players/user/recent_players.json";
+constexpr const char *RECENT_FILE =
+    "trapshack_players/user/recent_players.json";
 constexpr size_t MAX_RECENT = 100;
 constexpr game::XUID MIN_PLAYER_XUID = 0x100000000;
 constexpr game::XUID MIN_BOT_XUID = 0xFFFFFFFFFFFF0000;
@@ -402,7 +403,7 @@ game::XUID find_browser_route(const std::string &address) {
   return 0;
 }
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("friends");
 
   void post_unpack() override {

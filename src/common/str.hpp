@@ -6,8 +6,6 @@
 
 #include <string_view>
 
-constexpr size_t strlcpy(char *dst, const char *src, size_t size);
-
 /* All declarations and definitions below are essentially
    the C++-equivalent of the macro-expanded, platform-independent source for the
    equivalent functions in the Linux kernel. Thus, the appropriate license is

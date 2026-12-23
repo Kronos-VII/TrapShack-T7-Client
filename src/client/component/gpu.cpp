@@ -168,7 +168,7 @@ void check_device(ID3D11Device *device) {
   warning_pending = true;
 }
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("gpu");
 
   void post_unpack() override {

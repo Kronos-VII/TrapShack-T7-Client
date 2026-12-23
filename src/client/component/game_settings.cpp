@@ -73,11 +73,11 @@ void cmd_exec_stub(utils::hook::assembler &a) {
   a.get().jz(exec_from_fastfile);
 
   a.get().bind(exec_from_disk);
-  a.jmp(game::select(0x1420e0907, 0x1404F855E));
+  a.jmp(0x1420e0907_g);
 
   a.get().bind(exec_from_fastfile);
-  a.get().lea(rdx, ptr(rsp, (game::is_server() ? 0x30 : 0x40)));
-  a.jmp(game::select(0x1420e0887, 0x1404F853F));
+  a.get().lea(rdx, ptr(rsp, 0x40));
+  a.jmp(0x1420e0887_g);
 }
 
 int read_file_stub(const char *qpath, void **buffer) {
@@ -102,8 +102,7 @@ int read_file_stub(const char *qpath, void **buffer) {
     return len;
   }
 
-  return utils::hook::invoke<int>(game::select(0x142247DB0, 0x140564F70), qpath,
-                                  buffer);
+  return utils::hook::invoke<int>(0x142247DB0_g, qpath, buffer);
 }
 
 void search_gamesettings_files_on_disk() {
@@ -122,9 +121,8 @@ struct component final : generic_component {
   void post_unpack() override {
     search_gamesettings_files_on_disk();
 
-    utils::hook::call(game::select(0x1420E0921, 0x1404F857D), read_file_stub);
-    utils::hook::jump(game::select(0x1420e0882, 0x1404F853A),
-                      utils::hook::assemble(cmd_exec_stub));
+    utils::hook::call(0x1420E0921_g, read_file_stub);
+    utils::hook::jump(0x1420e0882_g, utils::hook::assemble(cmd_exec_stub));
   }
 };
 }; // namespace gamesettings

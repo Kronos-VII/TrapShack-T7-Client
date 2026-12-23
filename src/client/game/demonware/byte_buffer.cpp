@@ -22,12 +22,6 @@ bool byte_buffer::read_ubyte(unsigned char *output) {
   return this->read(1, output);
 }
 
-bool byte_buffer::read_int16(short *output) {
-  if (!this->read_data_type(5))
-    return false;
-  return this->read(2, output);
-}
-
 bool byte_buffer::read_uint16(unsigned short *output) {
   if (!this->read_data_type(6))
     return false;
@@ -133,33 +127,6 @@ bool byte_buffer::read_data_type(const char expected) {
   return type == expected;
 }
 
-bool byte_buffer::read_array_header(const unsigned char expected,
-                                    unsigned int *element_count,
-                                    unsigned int *element_size) {
-  if (element_count)
-    *element_count = 0;
-  if (element_size)
-    *element_size = 0;
-
-  if (!this->read_data_type(expected + 100))
-    return false;
-
-  uint32_t array_size, el_count;
-  if (!this->read_uint32(&array_size))
-    return false;
-
-  this->set_use_data_types(false);
-  this->read_uint32(&el_count);
-  this->set_use_data_types(true);
-
-  if (element_count)
-    *element_count = el_count;
-  if (element_size)
-    *element_size = array_size / el_count;
-
-  return true;
-}
-
 bool byte_buffer::write_bool(bool data) {
   this->write_data_type(1);
   return this->write(1, &data);
@@ -173,11 +140,6 @@ bool byte_buffer::write_byte(char data) {
 bool byte_buffer::write_ubyte(unsigned char data) {
   this->write_data_type(3);
   return this->write(1, &data);
-}
-
-bool byte_buffer::write_int16(short data) {
-  this->write_data_type(5);
-  return this->write(2, &data);
 }
 
 bool byte_buffer::write_uint16(unsigned short data) {
@@ -234,24 +196,6 @@ bool byte_buffer::write_blob(const char *data, const int length) {
   this->write_uint32(length);
 
   return this->write(length, data);
-}
-
-bool byte_buffer::write_array_header(const unsigned char type,
-                                     const unsigned int element_count,
-                                     const unsigned int element_size) {
-  const auto using_types = this->is_using_data_types();
-  this->set_use_data_types(false);
-
-  auto result = this->write_ubyte(type + 100);
-
-  this->set_use_data_types(true);
-  result &= this->write_uint32(element_count * element_size);
-  this->set_use_data_types(false);
-
-  result &= this->write_uint32(element_count);
-
-  this->set_use_data_types(using_types);
-  return result;
 }
 
 bool byte_buffer::read(const int bytes, void *output) {

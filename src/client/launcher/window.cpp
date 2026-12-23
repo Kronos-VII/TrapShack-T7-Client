@@ -76,8 +76,8 @@ window::window(
       const int work_w = mi.rcWork.right - mi.rcWork.left;
       const int work_h = mi.rcWork.bottom - mi.rcWork.top;
       // Smaller screens get the same shape with some desktop around it.
-      const double fit = std::min({1.0, work_w * 0.94 / win_w,
-                                   work_h * 0.94 / win_h});
+      const double fit =
+          std::min({1.0, work_w * 0.94 / win_w, work_h * 0.94 / win_h});
       win_w = static_cast<int>(win_w * fit);
       win_h = static_cast<int>(win_h * fit);
       const int x = mi.rcWork.left + (work_w - win_w) / 2;
@@ -102,18 +102,9 @@ void window::close() {
   this->handle_ = nullptr;
 }
 
-std::function<bool(MSG *)> window::msg_filter_;
-
-void window::set_message_filter(std::function<bool(MSG *)> filter) {
-  msg_filter_ = std::move(filter);
-}
-
 void window::run() {
   MSG msg{};
   while (GetMessage(&msg, nullptr, 0, 0)) {
-    if (msg_filter_ && msg_filter_(&msg)) {
-      continue;
-    }
     TranslateMessage(&msg);
     DispatchMessage(&msg);
   }

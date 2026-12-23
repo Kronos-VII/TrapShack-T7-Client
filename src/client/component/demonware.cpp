@@ -426,44 +426,40 @@ struct component final : generic_component {
     server_thread =
         utils::thread::create_named_thread("Demonware", server_main);
 
-    utils::hook::set<uint8_t>(game::select(0x1428C4AF9, 0x1407D5879),
+    utils::hook::set<uint8_t>(0x1428C4AF9_g,
                               0x0); // CURLOPT_SSL_VERIFYPEER
-    utils::hook::set<uint8_t>(game::select(0x15ce1c127, 0x1407D5865),
+    utils::hook::set<uint8_t>(0x15ce1c127_g,
                               0xAF); // CURLOPT_SSL_VERIFYHOST
 
     // HTTPS -> HTTP
-    utils::hook::copy_string(game::select(0x1430395A0, 0x140EE4C68),
+    utils::hook::copy_string(0x1430395A0_g,
                              "http://prod.umbrella.demonware.net");
 
-    if (game::is_client()) {
+    // HTTPS -> HTTP
+    utils::hook::copy_string(0x143039AA0_g,
+                             "http://prod.uno.demonware.net/v1.0");
 
-      // HTTPS -> HTTP
-      utils::hook::copy_string(game::select(0x143039AA0, 0x0),
-                               "http://prod.uno.demonware.net/v1.0");
+    // HTTPS -> HTTP
+    utils::hook::set<uint8_t>(0x1430396CC_g, 0x0);
+    // HTTPS -> HTTP
+    utils::hook::copy_string(0x143039288_g, "http://%s:%d/auth/");
 
-      // HTTPS -> HTTP
-      utils::hook::set<uint8_t>(game::select(0x1430396CC, 0x0), 0x0);
-      // HTTPS -> HTTP
-      utils::hook::copy_string(game::select(0x143039288, 0x0),
-                               "http://%s:%d/auth/");
+    utils::hook::set<uint32_t>(
+        0x141EB8030_g,
+        0xC3D08948); // Skip publisher file signature stuff
+    utils::hook::call(0x141EB7A6C_g,
+                      get_ffotd_name); // Return unlocalized ffotd name
+    utils::hook::set<uint64_t>(0x141EF7D80_g,
+                               0xC300000001B8); // Kill LPC_File_SafeWrite
+    utils::hook::set<uint64_t>(0x141EF69B0_g,
+                               0xC300000001B8); // Kill LPC_DeleteStale
 
-      utils::hook::set<uint32_t>(
-          game::select(0x141EB8030, 0x0),
-          0xC3D08948); // Skip publisher file signature stuff
-      utils::hook::call(game::select(0x141EB7A6C, 0x0),
-                        get_ffotd_name); // Return unlocalized ffotd name
-      utils::hook::set<uint64_t>(game::select(0x141EF7D80, 0x0),
-                                 0xC300000001B8); // Kill LPC_File_SafeWrite
-      utils::hook::set<uint64_t>(game::select(0x141EF69B0, 0x0),
-                                 0xC300000001B8); // Kill LPC_DeleteStale
+    utils::hook::set<uint8_t>(
+        0x141DFDF8B_g,
+        0xEB); // Release un-handled reportReward spamming loop
 
-      utils::hook::set<uint8_t>(
-          game::select(0x141DFDF8B, 0x0),
-          0xEB); // Release un-handled reportReward spamming loop
-
-      localized_strings::override("MENU_CONNECTING_DW",
-                                  "Emulating Online Service");
-    }
+    localized_strings::override("MENU_CONNECTING_DW",
+                                "Emulating Online Service");
   }
 
   void pre_destroy() override {

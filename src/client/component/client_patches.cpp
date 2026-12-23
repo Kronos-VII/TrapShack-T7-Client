@@ -145,8 +145,8 @@ const void *stats_table_entry_or_empty(const uint32_t table,
                                        const uint32_t index,
                                        const int32_t mode) {
   static constexpr std::array<uint8_t, 0x1C0> empty{};
-  const auto lookup = reinterpret_cast<stats_table_entry_t>(
-      game::relocate(0x1400AD3D0));
+  const auto lookup =
+      reinterpret_cast<stats_table_entry_t>(game::relocate(0x1400AD3D0));
   const void *entry = lookup(table, part, index, mode);
   return entry ? entry : empty.data();
 }
@@ -399,7 +399,7 @@ void store_tac_protected_allocs() {
   */
   {
     utils::hook::call(
-        game::G_InitGame.offset(game::select(0x1CAE, 0x0)),
+        game::G_InitGame.offset(0x1CAE),
         return_static_alloc<game::level::g_entities_cl_allocation>);
   }
 }
@@ -565,7 +565,7 @@ inline void disable_dw_userfile_writes() {
 
 } // namespace
 
-class component final : public client_component {
+class component final : public generic_component {
   DEFINE_COMPONENT_NAME("client_patches");
 
 public:
@@ -580,12 +580,10 @@ public:
     fix_mapswitch_crashes();
     CL_CompositeRender_hook.create(game::cl::CL_CompositeRender,
                                    CL_CompositeRender_stub);
-    if (game::is_client()) {
-      IN_SetActiveDevice_hook.create(game::in::IN_SetActiveDevice,
-                                     IN_SetActiveDevice_stub);
-      utils::hook::jump(game::in::GPad_IsDurangoGamepad.get(),
-                        game::in::GPad_IsDurangoGamepad_Impl);
-    }
+    IN_SetActiveDevice_hook.create(game::in::IN_SetActiveDevice,
+                                   IN_SetActiveDevice_stub);
+    utils::hook::jump(game::in::GPad_IsDurangoGamepad.get(),
+                      game::in::GPad_IsDurangoGamepad_Impl);
 
     fix_amd_cpu_stuttering();
 
@@ -594,7 +592,7 @@ public:
                                        live_delayed_com_error_stub);
 
     // Don't modify process priority
-    utils::hook::nop(game::select(0x1422BBB28, 0x0), 6);
+    utils::hook::nop(0x1422BBB28_g, 6);
 
     preload_map_hook.create(game::cl::CL_PreloadMap, preload_map_stub);
     utils::hook::call(game::com::gts::_Com_GametypeSettings_Read.offset(0x159),
@@ -614,7 +612,7 @@ public:
         0xEB);
 
     // Always get loadscreen gametype from s_gametype
-    utils::hook::set<uint8_t>(game::select(0x142232ABC, 0x0), 0xEB);
+    utils::hook::set<uint8_t>(0x142232ABC_g, 0xEB);
 
     // Show bots' ranks on the scoreboard and next to their overhead names.
     // Bots have no XUID, and custom games aren't public online games.
@@ -635,19 +633,16 @@ public:
             0x65),
         return_const<true>);
     // Overhead names: `Com_SessionMode_IsPublicOnlineGame` call and XUID check
-    utils::hook::call(game::select(0x14069D8BB, 0x0), return_const<true>);
-    utils::hook::set<uint8_t>(game::select(0x14069D8D7, 0x0), 0xEB);
+    utils::hook::call(0x14069D8BB_g, return_const<true>);
+    utils::hook::set<uint8_t>(0x14069D8D7_g, 0xEB);
 
     // Don't drop clients with MP_HOST_COMMS_FAILURE when a stat changes more
     // than the anti-boosting limits allow (65536 XP, 300 kills, etc), which
     // long matches or XP scales can hit. Treat the changes as valid instead
-    if (game::is_client()) {
-      utils::hook::call(
-          game::live::stats::LiveStats_CompareStatsVsStableBuffer.offset(0x130),
-          return_const<0>);
-      utils::hook::call(game::relocate(0x141E9DF8A),
-                        stats_table_entry_or_empty);
-    }
+    utils::hook::call(
+        game::live::stats::LiveStats_CompareStatsVsStableBuffer.offset(0x130),
+        return_const<0>);
+    utils::hook::call(game::relocate(0x141E9DF8A), stats_table_entry_or_empty);
 
     cl_yaw_speed = game::register_dvar_float(
         "cl_yawspeed", 140.0f, std::numeric_limits<float>::min(),
@@ -673,14 +668,14 @@ public:
         scheduler::pipeline::dvars_loaded);
 
     // CL_AdjustAngles
-    utils::hook::call(game::select(0x1412F3344, 0x0),
+    utils::hook::call(0x1412F3344_g,
                       cl_key_state_yaw_speed_stub); // cl_yawspeed
-    utils::hook::call(game::select(0x1412F3364, 0x0),
+    utils::hook::call(0x1412F3364_g,
                       cl_key_state_yaw_speed_stub); // ^^
 
-    utils::hook::call(game::select(0x1412F33A0, 0x0),
+    utils::hook::call(0x1412F33A0_g,
                       cl_key_state_pitch_speed_stub); // cl_pitchspeed
-    utils::hook::call(game::select(0x1412F33C1, 0x0),
+    utils::hook::call(0x1412F33C1_g,
                       cl_key_state_pitch_speed_stub); // ^^
 
     /*
@@ -729,12 +724,10 @@ public:
     command::add("unmuteall", game::lobby::voice::UnMuteAllClients);
     command::add("muteall", game::lobby::voice::MuteAllClients);
 
-    if (game::is_client()) {
-      utils::hook::call(0x1400AAB93_g, register_config_string_print_stub);
-      cl_log_config_strings = game::register_dvar_bool(
-          "cl_logConfigStrings", false, game::dvarFlags_e::NONE,
-          "Print every config string the client registers");
-    }
+    utils::hook::call(0x1400AAB93_g, register_config_string_print_stub);
+    cl_log_config_strings = game::register_dvar_bool(
+        "cl_logConfigStrings", false, game::dvarFlags_e::NONE,
+        "Print every config string the client registers");
   }
 };
 } // namespace client_patches

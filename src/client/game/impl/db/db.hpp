@@ -35,9 +35,8 @@ DB_GetAssetEntryPoolEntryByName(const std::string_view &name) {
 int32_t DB_GetXAssetTypeSize_Impl(XAssetType type);
 inline void Gfx_TexturePool_ReleaseSingle(gfx::GfxTexture &texture) {
   if (texture.basemap != nullptr) {
-    if (game::is_client()) {
-      gfx::Gfx_TexturePool_ReleaseRef(texture, 0);
-    }
+    gfx::Gfx_TexturePool_ReleaseRef(texture, 0);
+
     texture.release();
     texture.basemap = nullptr;
   }

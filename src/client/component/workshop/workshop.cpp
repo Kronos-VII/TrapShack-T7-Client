@@ -88,9 +88,9 @@ void dlc_popup_thread_func() {
           [map_copy, link] {
             game::ui::UI_OpenErrorPopupWithMessage(
                 game::LOCAL_CLIENT_0, game::errorCode::UI,
-                utils::string::va(
-                    "Missing DLC map: %s\n\nOpening its Steam store page...\n%s",
-                    map_copy.c_str(), link));
+                utils::string::va("Missing DLC map: %s\n\nOpening its Steam "
+                                  "store page...\n%s",
+                                  map_copy.c_str(), link));
           },
           scheduler::pipeline::main);
       ShellExecuteA(nullptr, "open", link, nullptr, nullptr, SW_SHOWNORMAL);
@@ -193,13 +193,6 @@ uint32_t get_xzone_index_by_name(const char *zone_name) {
   }
 
   return std::numeric_limits<uint32_t>::max(); // Invalid index
-}
-
-bool is_xzone_loaded(const char *zone_name) {
-  const uint32_t zone_idx = get_xzone_index_by_name(zone_name);
-  return zone_idx != std::numeric_limits<uint32_t>::max() &&
-         (*xzone::g_zoneNames)[zone_idx].state ==
-             xzone::XZoneState::XZONE_COMPLETE;
 }
 
 bool are_xzones_loading() {
@@ -783,10 +776,6 @@ inline constexpr frozen::string ZM_MAP_ARRAY[] = {
 inline constexpr frozen::unordered_set<frozen::string, std::size(ZM_MAP_ARRAY)>
     ZM_MAPS = frozen::make_unordered_set(ZM_MAP_ARRAY);
 
-inline constexpr bool is_official_zm_map(const std::string_view mapname) {
-  return ZM_MAPS.contains(mapname);
-}
-
 inline constexpr frozen::string MP_MAP_ARRAY[] = {
     "mp_aerospace",  "mp_apartments",    "mp_arena",      "mp_array",
     "mp_banzai",     "mp_biodome",       "mp_chinatown",  "mp_city",
@@ -801,10 +790,6 @@ inline constexpr frozen::string MP_MAP_ARRAY[] = {
 
 inline constexpr frozen::unordered_set<frozen::string, std::size(MP_MAP_ARRAY)>
     MP_MAPS = frozen::make_unordered_set(MP_MAP_ARRAY);
-
-inline constexpr bool is_official_mp_map(const std::string_view mapname) {
-  return MP_MAPS.contains(mapname);
-}
 
 inline constexpr frozen::string CP_MAP_ARRAY[] = {
     "cp_doa_bo3",
@@ -836,10 +821,6 @@ inline constexpr frozen::string CP_MAP_ARRAY[] = {
 inline constexpr frozen::unordered_set<frozen::string, std::size(CP_MAP_ARRAY)>
     CP_MAPS = frozen::make_unordered_set(CP_MAP_ARRAY);
 
-inline constexpr bool is_official_cp_map(const std::string_view mapname) {
-  return CP_MAPS.contains(mapname);
-}
-
 inline constexpr bool is_official_map(const std::string_view mapname) {
   return CP_MAPS.contains(mapname) || MP_MAPS.contains(mapname) ||
          ZM_MAPS.contains(mapname);
@@ -854,20 +835,7 @@ bool is_any_download_active() {
 }
 
 static std::mutex reconnect_mutex;
-static std::string pending_mod_reconnect_address;
 static std::string pending_download_reconnect_address;
-
-void set_pending_mod_reconnect(const std::string_view &address) {
-  std::scoped_lock lock(reconnect_mutex);
-  pending_mod_reconnect_address = address;
-}
-
-std::string get_pending_mod_reconnect() {
-  std::scoped_lock lock(reconnect_mutex);
-  std::string addr = std::move(pending_mod_reconnect_address);
-  pending_mod_reconnect_address.clear();
-  return addr;
-}
 
 void set_pending_download_reconnect(const std::string_view &address) {
   std::scoped_lock lock(reconnect_mutex);
@@ -1090,114 +1058,6 @@ std::vector<item_details> get_details(const std::vector<std::string> &ids) {
   return result;
 }
 
-std::uint64_t newest_write_time(const std::filesystem::path &folder) {
-  std::uint64_t newest = 0;
-  std::error_code ec;
-  for (std::filesystem::recursive_directory_iterator it(folder, ec), end;
-       !ec && it != end; it.increment(ec)) {
-    if (it->is_regular_file(ec)) {
-      const std::filesystem::file_time_type time = it->last_write_time(ec);
-      if (!ec) {
-        newest = std::max<std::uint64_t>(
-            newest,
-            std::chrono::system_clock::to_time_t(
-                std::chrono::clock_cast<std::chrono::system_clock>(time)));
-      }
-    }
-  }
-  return newest;
-}
-
-void warn_if_outdated(const std::string &id, const std::string &title,
-                      const std::filesystem::path &folder) {
-  if (!utils::string::is_numeric(id)) {
-    return;
-  }
-  std::thread([=] {
-    const std::vector<item_details> details = get_details({id});
-    const std::uint64_t local = newest_write_time(folder);
-    if (!details.empty() && local && local < details[0].time_updated) {
-      printf("[ Workshop ] WARNING: '%s' (%s) is older than the version on "
-             "the Steam Workshop. Players who download it can't join until "
-             "the server is updated. Use fastdl if you want players to use "
-             "this version.\n",
-             title.c_str(), id.c_str());
-    }
-  }).detach();
-}
-
-void watch_server_content() {
-  scheduler::loop(
-      [] {
-        static std::string usermap;
-        static std::string mod;
-        if (usermap != game::ugc::active_usermap->publisherId) {
-          usermap = game::ugc::active_usermap->publisherId;
-          warn_if_outdated(usermap, game::ugc::active_usermap->title,
-                           game::ugc::active_usermap->absolutePathZoneFiles);
-        }
-        if (mod != game::ugc::active_mod->publisherId) {
-          mod = game::ugc::active_mod->publisherId;
-          warn_if_outdated(mod, game::ugc::active_mod->title,
-                           game::ugc::active_mod->absolutePathZoneFiles);
-        }
-      },
-      scheduler::pipeline::main, 5s);
-}
-
-std::string command_line_mod() {
-  int32_t count = 0;
-  LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &count);
-  if (!argv) {
-    return {};
-  }
-  std::string mod;
-  for (int32_t i = 0; i + 2 < count; ++i) {
-    if ((_wcsicmp(argv[i], L"+set") == 0 || _wcsicmp(argv[i], L"+seta") == 0) &&
-        _wcsicmp(argv[i + 1], L"fs_game") == 0) {
-      mod = utils::string::convert(argv[i + 2]);
-    }
-  }
-  LocalFree(argv);
-  return mod;
-}
-
-void update_server_mod() {
-  const std::string mod = command_line_mod();
-  if (!utils::string::is_numeric(mod)) {
-    return;
-  }
-
-  const std::filesystem::path folder = find_installed(mod);
-  if (folder.empty() ||
-      folder.parent_path() != game::get_game_path() / "mods") {
-    return;
-  }
-
-  const std::vector<item_details> details = get_details({mod});
-  const std::uint64_t local = newest_write_time(folder);
-  if (details.empty() || !local || local >= details[0].time_updated) {
-    return;
-  }
-
-  printf("[ Workshop ] Updating mod '%s' (%s) from the Steam Workshop...\n",
-         details[0].title.c_str(), mod.c_str());
-  int32_t last_percent = -1;
-  download_job job{mod, game::ZoneType::MOD, nullptr, nullptr, {}};
-  job.report = [&](const download_status &status) {
-    if (!status.total) {
-      return;
-    }
-    const int32_t percent =
-        static_cast<int32_t>(status.downloaded * 100 / status.total);
-    if (percent / 10 != last_percent / 10) {
-      last_percent = percent;
-      printf("[ Workshop ] %d%%\n", percent);
-    }
-  };
-  printf("[ Workshop ] %s\n", describe(download_item(job)));
-}
-
 workshop_info get_steam_workshop_info(const std::string_view &workshop_id) {
   workshop_info info{};
   if (workshop_id.empty())
@@ -1294,49 +1154,6 @@ bool is_busy_downloading() {
     return true;
   }
   return false;
-}
-
-void report_version_mismatch(game::ZoneType zoneType,
-                             const std::string_view &name,
-                             const std::string_view &workshop_id,
-                             const uint64_t local_built,
-                             const uint64_t server_built) {
-  const std::string what =
-      std::format("{} '{}'", game::toString(zoneType), name);
-  if (local_built && server_built > local_built &&
-      utils::string::is_numeric(workshop_id.data())) {
-    const std::string id(workshop_id);
-    imgui_overlay::show_confirmation(
-        std::format("{} update needed", game::toString(zoneType)),
-        std::format("This server runs a newer version of the {} than "
-                    "yours.\n\nDownload the latest version from the Workshop "
-                    "now?",
-                    what),
-        [id, zoneType] { start_download(id, zoneType); });
-    return;
-  }
-
-  std::string message;
-  if (local_built && server_built > local_built) {
-    message = std::format("This server runs a newer version of the {} than "
-                          "yours. Get the updated version to join.",
-                          what);
-  } else if (server_built && local_built > server_built) {
-    message = std::format("This server runs an older version of the {} than "
-                          "yours. The server owner needs to update it before "
-                          "you can join.",
-                          what);
-  } else {
-    message = std::format("Your files for the {} don't match this server's. "
-                          "Reinstall it to fix this.",
-                          what);
-  }
-  scheduler::once(
-      [message] {
-        game::ui::UI_OpenErrorPopupWithMessage(
-            game::LOCAL_CLIENT_0, game::errorCode::UI, message.c_str());
-      },
-      scheduler::pipeline::main);
 }
 
 bool has_map(const std::string_view &mapname) {
@@ -1593,13 +1410,11 @@ void extend_ugc_pools() {
       game::ugc::UGC_LoadUsermapByPublisherId.get(),
       UGC_LoadUsermapByPublisherId_HandleInternalName);
 
-  if (game::is_client()) {
-    utils::hook::jump(game::lua::Mods_Lists_GetInfoEntries_Slice.get(),
-                      game::lua::Mods_Lists_GetInfoEntries_Slice_Impl);
+  utils::hook::jump(game::lua::Mods_Lists_GetInfoEntries_Slice.get(),
+                    game::lua::Mods_Lists_GetInfoEntries_Slice_Impl);
 
-    utils::hook::jump(game::ugc::UGC_SetMapLoadingImage.get(),
-                      game::ugc::UGC_SetMapLoadingImage_Impl);
-  }
+  utils::hook::jump(game::ugc::UGC_SetMapLoadingImage.get(),
+                    game::ugc::UGC_SetMapLoadingImage_Impl);
 
 #ifndef NDEBUG
   UGC_LoadMod_hook.create(game::ugc::UGC_LoadMod, UGC_LoadMod_LogFirst);
@@ -1613,115 +1428,105 @@ public:
   void post_unpack() override {
     extend_ugc_pools();
 
-    if (game::is_client()) {
-      workshop_retry_attempts = game::register_dvar_int(
-          "workshop_retry_attempts", 30, 1, 1000, game::dvarFlags_e::ARCHIVE,
-          "Number of connection retry attempts for workshop downloads "
-          "(default "
-          "15, increase for slow connections)");
-      workshop_timeout = game::register_dvar_int(
-          "workshop_timeout", 300, 60, 3600, game::dvarFlags_e::ARCHIVE,
-          "Download timeout in seconds for workshop items (reserved for "
-          "future "
-          "use)");
+    workshop_retry_attempts = game::register_dvar_int(
+        "workshop_retry_attempts", 30, 1, 1000, game::dvarFlags_e::ARCHIVE,
+        "Number of connection retry attempts for workshop downloads "
+        "(default "
+        "15, increase for slow connections)");
+    workshop_timeout = game::register_dvar_int(
+        "workshop_timeout", 300, 60, 3600, game::dvarFlags_e::ARCHIVE,
+        "Download timeout in seconds for workshop items (reserved for "
+        "future "
+        "use)");
 
-      dlc_popup_thread_obj = std::thread(dlc_popup_thread_func);
+    dlc_popup_thread_obj = std::thread(dlc_popup_thread_func);
 
-      command::add("userContentReload", [](const command::params &params) {
-        game::ugc::UGC_LoadPools_Impl();
-        if (!game::is_server())
-          toast::info("Workshop", "User content reloaded");
-      });
-      command::add("workshop_config", [](const command::params &params) {
-        printf("[ Workshop ] workshop_retry_attempts: %d (set in game or "
-               "config)\n",
-               get_workshop_retry_attempts());
-        printf("[ Workshop ] workshop_timeout: %d\n",
-               workshop_timeout.get_int());
-      });
-      command::add("workshop_download", [](const command::params &params) {
-        if (params.size() < 2) {
-          printf("[ Workshop ] Usage: workshop_download <id> [Map|Mod]\n");
-          return;
-        }
-        const std::string id = params.get(1);
-        if (!id.empty()) {
-
-          game::ZoneType zoneType =
-              params.size() >= 3 &&
-                      utils::string::to_lower(params.get(2)).find("mod") !=
-                          std::string::npos
-                  ? game::ZoneType::MOD
-                  : game::ZoneType::USERMAP;
-          start_download(id, zoneType);
-        }
-      });
-      command::add("loadmod", [](const command::params &params) {
-        if (params.size() > 0) {
-          std::string mod = params.get(1);
-          for (size_t i = 0; i < game::ugc::modsPool.count; ++i) {
-            const game::ugc::UGCItem *data = &game::ugc::modsPool.data[i];
-            if (!mod.empty() && (std::string_view(data->internalName) == mod ||
-                                 std::string_view(data->publisherId) == mod)) {
-              mod = data->publisherId;
-              break;
-            }
-          }
-
-          const ui_scripting::lua_lock lock;
-          const ui_scripting::table info{};
-          info.set("ugcName", mod);
-          info.set("ugcType", "mods");
-          info.set("ugcVersion", 1);
-          const ui_scripting::table globals{
-              (*game::lua::hks::primary_luaVM)->globals.v.table};
-          globals["Engine"]["LobbyVM_CallFunc"]("LoadMod", info);
-        }
-      });
-
-      command::add("printmod", [](const command::params &params) {
-        const auto print = [](const std::string_view &msg) -> void {
-          fprintf(stdout, "%s\n", msg.data());
-          fflush(stdout);
-
-          game::com::Com_Printf(game::consoleChannel_e::CHANNEL_DONT_FILTER,
-                                game::consoleLabel_e::DEFAULT, "%s\n",
-                                msg.data());
-          game::trace("[printmod] {}", msg.data());
-        };
-
-        if (params.size() > 0) {
-          const std::string field = utils::string::to_lower(params.get(1));
-
-          if (field == "publisherid" || field == "publisher_id" ||
-              field == "ugcname" || field == "ugc_name") {
-            print(game::ugc::active_mod->publisherId);
-          } else if (field == "internal_name" || field == "internalname") {
-            print(game::ugc::active_mod->internalName);
-          } else if (field == "title") {
-            print(game::ugc::active_mod->title);
-          } else if (field == "description") {
-            print(game::ugc::active_mod->description);
-          }
-        } else {
-          print(game::ugc::active_mod->internalName);
-        }
-      });
-
-      CL_SetupForNewServerMap_hook.create(
-          game::cl::CL_SetupForNewServerMap.get(),
-          CL_SetupForNewServerMap_stub);
-      LobbyHost_SetMap_hook.create(game::lobby::host::LobbyHost_SetMap.get(),
-                                   LobbyHost_SetMap_stub);
-
-      utils::hook::call(game::cl::CL_SetupForNewServerMap.offset(0x81),
-                        com_error_missing_map_stub);
-    } else {
-      if (!utils::flags::has_flag("no-mod-update")) {
-        update_server_mod();
+    command::add("userContentReload", [](const command::params &params) {
+      game::ugc::UGC_LoadPools_Impl();
+      toast::info("Workshop", "User content reloaded");
+    });
+    command::add("workshop_config", [](const command::params &params) {
+      printf("[ Workshop ] workshop_retry_attempts: %d (set in game or "
+             "config)\n",
+             get_workshop_retry_attempts());
+      printf("[ Workshop ] workshop_timeout: %d\n", workshop_timeout.get_int());
+    });
+    command::add("workshop_download", [](const command::params &params) {
+      if (params.size() < 2) {
+        printf("[ Workshop ] Usage: workshop_download <id> [Map|Mod]\n");
+        return;
       }
-      watch_server_content();
-    }
+      const std::string id = params.get(1);
+      if (!id.empty()) {
+
+        game::ZoneType zoneType =
+            params.size() >= 3 &&
+                    utils::string::to_lower(params.get(2)).find("mod") !=
+                        std::string::npos
+                ? game::ZoneType::MOD
+                : game::ZoneType::USERMAP;
+        start_download(id, zoneType);
+      }
+    });
+    command::add("loadmod", [](const command::params &params) {
+      if (params.size() > 0) {
+        std::string mod = params.get(1);
+        for (size_t i = 0; i < game::ugc::modsPool.count; ++i) {
+          const game::ugc::UGCItem *data = &game::ugc::modsPool.data[i];
+          if (!mod.empty() && (std::string_view(data->internalName) == mod ||
+                               std::string_view(data->publisherId) == mod)) {
+            mod = data->publisherId;
+            break;
+          }
+        }
+
+        const ui_scripting::lua_lock lock;
+        const ui_scripting::table info{};
+        info.set("ugcName", mod);
+        info.set("ugcType", "mods");
+        info.set("ugcVersion", 1);
+        const ui_scripting::table globals{
+            (*game::lua::hks::primary_luaVM)->globals.v.table};
+        globals["Engine"]["LobbyVM_CallFunc"]("LoadMod", info);
+      }
+    });
+
+    command::add("printmod", [](const command::params &params) {
+      const auto print = [](const std::string_view &msg) -> void {
+        fprintf(stdout, "%s\n", msg.data());
+        fflush(stdout);
+
+        game::com::Com_Printf(game::consoleChannel_e::CHANNEL_DONT_FILTER,
+                              game::consoleLabel_e::DEFAULT, "%s\n",
+                              msg.data());
+        game::trace("[printmod] {}", msg.data());
+      };
+
+      if (params.size() > 0) {
+        const std::string field = utils::string::to_lower(params.get(1));
+
+        if (field == "publisherid" || field == "publisher_id" ||
+            field == "ugcname" || field == "ugc_name") {
+          print(game::ugc::active_mod->publisherId);
+        } else if (field == "internal_name" || field == "internalname") {
+          print(game::ugc::active_mod->internalName);
+        } else if (field == "title") {
+          print(game::ugc::active_mod->title);
+        } else if (field == "description") {
+          print(game::ugc::active_mod->description);
+        }
+      } else {
+        print(game::ugc::active_mod->internalName);
+      }
+    });
+
+    CL_SetupForNewServerMap_hook.create(game::cl::CL_SetupForNewServerMap.get(),
+                                        CL_SetupForNewServerMap_stub);
+    LobbyHost_SetMap_hook.create(game::lobby::host::LobbyHost_SetMap.get(),
+                                 LobbyHost_SetMap_stub);
+
+    utils::hook::call(game::cl::CL_SetupForNewServerMap.offset(0x81),
+                      com_error_missing_map_stub);
   }
 
   void pre_destroy() override {

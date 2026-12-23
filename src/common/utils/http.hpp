@@ -29,6 +29,4 @@ int get_data_stream(
     const std::function<void(size_t, size_t)> &progress_cb = {},
     const std::function<void(const char *, size_t)> &write_cb = {},
     uint32_t retries = 2);
-std::future<std::optional<std::string>>
-get_data_async(const std::string_view &url, const headers &headers = {});
 } // namespace utils::http

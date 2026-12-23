@@ -18,10 +18,7 @@ namespace msg {
 namespace {
 // Matches the lobby component's patch to the engine's join handler, which this
 // handler replaces
-LobbyNetworkMode get_join_network_mode() {
-  return game::is_client() ? LobbyNetworkMode::LIVE
-                           : base::LobbyBase_GetNetworkMode();
-}
+LobbyNetworkMode get_join_network_mode() { return LobbyNetworkMode::LIVE; }
 } // namespace
 
 // Host <- Client
@@ -312,17 +309,16 @@ void HandleJoinRequest(ControllerIndex_t controllerIndex,
               skipFurtherChecks = true;
             }
           } else if (networkMode == LobbyNetworkMode::LIVE) {
-            if (game::is_client()) {
-              const int32_t currentPlaylistVersion =
-                  playlist::Playlist_GetVersionNumber();
-              if (msgData.playlistVersion != currentPlaylistVersion) {
-                joinResponse.response =
-                    msgData.playlistVersion < currentPlaylistVersion
-                        ? join::JoinResult::MISMATCH_PLAYLIST_VERSION_TO_NEW
-                        : join::JoinResult::MISMATCH_PLAYLIST_VERSION_TO_OLD;
-                skipFurtherChecks = true;
-              }
+            const int32_t currentPlaylistVersion =
+                playlist::Playlist_GetVersionNumber();
+            if (msgData.playlistVersion != currentPlaylistVersion) {
+              joinResponse.response =
+                  msgData.playlistVersion < currentPlaylistVersion
+                      ? join::JoinResult::MISMATCH_PLAYLIST_VERSION_TO_NEW
+                      : join::JoinResult::MISMATCH_PLAYLIST_VERSION_TO_OLD;
+              skipFurtherChecks = true;
             }
+
             if (!skipFurtherChecks) {
               const int32_t currentFFOTDVersion =
                   live::storage::LiveStorage_GetFFOTDVersion();
@@ -1165,10 +1161,8 @@ void HandleLobbyStateGame(ControllerIndex_t controllerIndex,
       const bool isHost = client::LobbyClient_IsHost(LobbyType::GAME);
       if (base::LobbyBase_GetMainMode() == LobbyMainMode::CP && !isHost) {
         cp_queued_level->set(msgData.dataGame.cpQueuedLevel);
-        if (game::is_client()) {
-          cinematic::Cinematic_SetLoadingMovieSkippedState(
-              msgData.dataGame.loadingMovieSkipped);
-        }
+        cinematic::Cinematic_SetLoadingMovieSkippedState(
+            msgData.dataGame.loadingMovieSkipped);
       }
       session::LobbySession *const session =
           client::LobbyClientData_GetSession(LobbyType::GAME);

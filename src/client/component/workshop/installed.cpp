@@ -351,7 +351,7 @@ void request_content_reload(const std::string_view &finished_title) {
       scheduler::pipeline::main);
 }
 
-class installed final : public client_component {
+class installed final : public generic_component {
   DEFINE_COMPONENT_NAME("workshop_installed");
 
 public:

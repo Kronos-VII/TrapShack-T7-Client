@@ -348,8 +348,7 @@ void Scr_GetFileAndLineNum_Impl(const scriptInstance_t inst, uint8_t *const pos,
       *filename = fileInfo->debugInfo.filename;
     }
 
-    if (lineNum != nullptr &&
-        (game::is_client() || sv_detailedScriptErrors->get_bool())) {
+    if (lineNum != nullptr) {
       LoadScriptGDB_Impl(inst, fileInfo);
 
       const int32_t lineAddrCount = fileInfo->debugInfo.lineStartAddrCount;

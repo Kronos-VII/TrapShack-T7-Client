@@ -51,7 +51,7 @@ bool playlist_run_rules_stub(const ControllerIndex_t controller_index,
 }
 } // namespace
 
-class component final : public client_component {
+class component final : public generic_component {
   DEFINE_COMPONENT_NAME("settings");
 
 public:
@@ -75,9 +75,9 @@ public:
     game::register_dvar_int(
         "trapshack_loadingScreen", 0, 0, 2, game::dvarFlags_e::ARCHIVE,
         "Loading screen: 0 = default, 1 = map image, 2 = cinematic");
-    game::register_dvar_bool(
-        "trapshack_menuLook", true, game::dvarFlags_e::ARCHIVE,
-        "Use the TrapShack menus and loading screens");
+    game::register_dvar_bool("trapshack_menuLook", true,
+                             game::dvarFlags_e::ARCHIVE,
+                             "Use the TrapShack menus and loading screens");
     game::register_dvar_bool(
         "trapshack_matchIntro", true, game::dvarFlags_e::ARCHIVE,
         "Show the map and mode for a moment when a match starts");
@@ -99,7 +99,8 @@ public:
         [] {
           apply_flags();
           apply_xp_scales();
-          game::Dvar_SetModifiedCallback(trapshack_xpScale, handle_xp_scale_change);
+          game::Dvar_SetModifiedCallback(trapshack_xpScale,
+                                         handle_xp_scale_change);
           game::Dvar_SetModifiedCallback(trapshack_gunXpScale,
                                          handle_xp_scale_change);
         },

@@ -126,34 +126,30 @@ inline bool enable_debug_dvars() {
 
 void patch_dvars() {
   com_pauseSupported = register_sessionmode_dvar_bool(
-      "com_pauseSupported", !is_server(), game::dvarFlags_e::SERVERINFO,
+      "com_pauseSupported", true, game::dvarFlags_e::SERVERINFO,
       "Whether pause is supported by the game mode");
 }
 
 void patch_flags() {
-  if (is_client()) {
-    dvar_set_flags("r_dof_enable", game::dvarFlags_e::ARCHIVE);
-    dvar_set_flags("r_lodbiasrigid", game::dvarFlags_e::ARCHIVE);
-    dvar_set_flags("r_modellodbias", game::dvarFlags_e::ARCHIVE);
-    dvar_set_flags("gpad_stick_deadzone_max", game::dvarFlags_e::ARCHIVE);
-    dvar_set_flags("gpad_stick_deadzone_min", game::dvarFlags_e::ARCHIVE);
-    dvar_set_flags("cg_drawLagometer", game::dvarFlags_e::ARCHIVE);
-  }
+  dvar_set_flags("r_dof_enable", game::dvarFlags_e::ARCHIVE);
+  dvar_set_flags("r_lodbiasrigid", game::dvarFlags_e::ARCHIVE);
+  dvar_set_flags("r_modellodbias", game::dvarFlags_e::ARCHIVE);
+  dvar_set_flags("gpad_stick_deadzone_max", game::dvarFlags_e::ARCHIVE);
+  dvar_set_flags("gpad_stick_deadzone_min", game::dvarFlags_e::ARCHIVE);
+  dvar_set_flags("cg_drawLagometer", game::dvarFlags_e::ARCHIVE);
 
   scheduler::execute(scheduler::pipeline::dvars_flags_patched);
 }
 
 void strip_cheat_flags() {
-  if (is_client()) {
-    dvar_remove_flags("cg_drawGun", game::dvarFlags_e::CHEAT);
-    dvar_remove_flags("g_speed", game::dvarFlags_e::CHEAT);
-    dvar_remove_flags("bg_gravity", game::dvarFlags_e::CHEAT);
-    dvar_remove_flags("player_sustainAmmo", game::dvarFlags_e::CHEAT);
-    dvar_remove_flags("r_fog", game::dvarFlags_e::CHEAT);
-    dvar_remove_flags("timescale", game::dvarFlags_e::CHEAT);
-    dvar_remove_flags("r_lodbiasrigid", game::dvarFlags_e::CHEAT);
-    dvar_remove_flags("r_modellodbias", game::dvarFlags_e::CHEAT);
-  }
+  dvar_remove_flags("cg_drawGun", game::dvarFlags_e::CHEAT);
+  dvar_remove_flags("g_speed", game::dvarFlags_e::CHEAT);
+  dvar_remove_flags("bg_gravity", game::dvarFlags_e::CHEAT);
+  dvar_remove_flags("player_sustainAmmo", game::dvarFlags_e::CHEAT);
+  dvar_remove_flags("r_fog", game::dvarFlags_e::CHEAT);
+  dvar_remove_flags("timescale", game::dvarFlags_e::CHEAT);
+  dvar_remove_flags("r_lodbiasrigid", game::dvarFlags_e::CHEAT);
+  dvar_remove_flags("r_modellodbias", game::dvarFlags_e::CHEAT);
 }
 
 void dof_enabled_stub(utils::hook::assembler &a) {
@@ -168,11 +164,11 @@ void dof_enabled_stub(utils::hook::assembler &a) {
 
   a.get().je(update_ads_dof);
 
-  a.jmp(game::select(0x141116eeb, 0x0));
+  a.jmp(0x141116eeb_g);
 
   a.get().bind(update_ads_dof);
   a.get().lea(rdx, ptr(rbx, 0x131EB4));
-  a.jmp(game::select(0x141116ee2, 0x0)); // CG_UpdateAdsDof
+  a.jmp(0x141116ee2_g); // CG_UpdateAdsDof
 }
 
 template <const bool Value>
@@ -186,19 +182,6 @@ Dvar_RegisterBool_Force(dvarStrHash_t hash, const char *dvarName,
 
   Dvar_SetModifiedCallback(dvar, dvar_bool_modification_force<Value>);
 
-  return dvar;
-}
-template <const bool Value>
-EngineDependentDvarMut Dvar_RegisterBool_Inlined_Force(
-    dvarStrHash_t hash, const char *dvarName, dvarType_t type, DvarFlags flags,
-    DvarValue *value, DvarLimits *domain, const char *description,
-    bool isSessionModeDvar) {
-  value->enabled() = Value;
-  flags.archive = false;
-  const EngineDependentDvarMut dvar =
-      Dvar_RegisterVariant(hash, dvarName, type, flags, value, domain,
-                           description, isSessionModeDvar);
-  Dvar_SetModifiedCallback(dvar, dvar_bool_modification_force<Value>);
   return dvar;
 }
 
@@ -215,31 +198,6 @@ Dvar_RegisterInt_Force(dvarStrHash_t hash, const char *dvarName,
   Dvar_SetModifiedCallback(dvar, dvar_int_modification_force<ValueInt>);
 
   return dvar;
-}
-
-template <const bool Value> inline void sv_cheats_force() {
-  /*
-     1. sv_cheats used to enable/disable cheat commands - both in console
-     and in SV commands.
-  */
-  {
-    // R_RegisterDvars
-    utils::hook::call(game::select(0x141C9A844, 0x140379E51),
-                      Dvar_RegisterBool_Force<Value>);
-    // SV_Init
-    utils::hook::call(0x140534DD2_g, Dvar_RegisterBool_Force<Value>);
-  }
-  /*
-     2. sv_cheats used to enable/disable cheat dvars - controls whether cheat
-     protection on a dvar to be modified is checked and respected in internal
-     setters.
-     Global is named `dvar_cheats` in engine.
-     This is the one that GSC scripts can modify, if not for this hook.
-  */
-  {
-    // Dvar_Init
-    utils::hook::call(0x1405767F5_g, Dvar_RegisterBool_Inlined_Force<Value>);
-  }
 }
 
 utils::hook::detour Dvar_GetSessionModeSpecificDvarInternal_hook;
@@ -299,42 +257,6 @@ EngineDependentDvar Dvar_GetSessionModeSpecificDvarInternal_FallbackDefault(
   }
 }
 
-float GetXPScale_Server([[maybe_unused]] ClientNum_t clientNum) {
-  return xp_scale();
-}
-
-ddl::statValue_t
-GScr_GetGunXPScaled_Server([[maybe_unused]] ClientNum_t clientNum,
-                           ddl::statValue_t value) {
-  value.intValue = lround(static_cast<float>(value.intValue) * gun_xp_scale());
-  return value;
-}
-
-utils::hook::detour cmd_exec_f_hook;
-
-// default_xboxlive.cfg resets the XP scales, and every gametype config execs
-// it, so loading a gametype would undo the ones server.cfg sets
-void Cmd_Exec_f_Server() {
-  const command::params params{};
-  if (!utils::string::ends_with(params[1], "default_xboxlive.cfg")) {
-    cmd_exec_f_hook.invoke<void>();
-    return;
-  }
-
-  std::array dvars{*scr_xpscalemp, *scr_xpscalezm, *scr_gunxpscalemp,
-                   *scr_gunxpscalezm};
-  std::array<float, dvars.size()> scales{};
-  for (size_t i = 0; i < dvars.size(); ++i) {
-    scales[i] = dvars[i].get_float();
-  }
-
-  cmd_exec_f_hook.invoke<void>();
-
-  for (size_t i = 0; i < dvars.size(); ++i) {
-    dvars[i].set(scales[i]);
-  }
-}
-
 bool return_false() { return false; }
 bool return_true() { return true; }
 } // namespace
@@ -358,11 +280,11 @@ public:
     */
     // BG_IncrementClientFieldCounterVal (CL) /
     // BG_CheckForFieldSetPreFinalize (SV)
-    utils::hook::call(game::select(0x140134368, 0x1400577A0), return_false);
+    utils::hook::call(0x140134368_g, return_false);
     // BG_SetClientFieldFloatVal
-    utils::hook::call(game::select(0x140136DB4, 0x14005AC64), return_false);
+    utils::hook::call(0x140136DB4_g, return_false);
     // BG_SetClientFieldIntVal
-    utils::hook::call(game::select(0x140136E85, 0x14005AD45), return_false);
+    utils::hook::call(0x140136E85_g, return_false);
 
     scheduler::once(patch_dvars, scheduler::pipeline::main);
 #ifndef NDEBUG
@@ -376,22 +298,16 @@ public:
         Dvar_GetSessionModeSpecificDvarInternal_FallbackDefault);
     utils::hook::jump(game::Dvar_CanSetConfigDvar.get(), return_true);
 
-    if (game::is_client()) {
-      patch_client();
-    } else {
-      patch_server();
-    }
+    patch_client();
   }
 
   static void patch_client() {
 
     // Disable `live_uselpc`
-    utils::hook::call(game::select(0x141E00411, 0x0),
-                      Dvar_RegisterBool_Force<false>);
+    utils::hook::call(0x141E00411_g, Dvar_RegisterBool_Force<false>);
 
     // toggle ADS dof based on r_dof_enable
-    utils::hook::jump(game::select(0x141116edb, 0x0),
-                      utils::hook::assemble(dof_enabled_stub));
+    utils::hook::jump(0x141116edb_g, utils::hook::assemble(dof_enabled_stub));
 
     // Disable `lui_oom`
     utils::hook::call(0x142231BF0_g, Dvar_RegisterInt_Force<0>);
@@ -407,30 +323,6 @@ public:
           return scheduler::COND_CONTINUE;
         },
         scheduler::pipeline::main);
-  }
-
-  static void patch_server() {
-    // Set the max value of 'sv_network_fps'
-    utils::hook::set<uint32_t>(0x140534FE7_g, 1000);
-
-    // Set the flag of 'sv_network_fps'
-    utils::hook::set<dvarFlags_e>(0x140534FD8_g, game::dvarFlags_e::NONE);
-
-    // Disable `sv_pure`
-    utils::hook::call(0x140534DF2_g, Dvar_RegisterBool_Force<false>);
-
-    utils::hook::jump(game::scr::gscr::GetXPScale.get(), GetXPScale_Server);
-    utils::hook::jump(game::scr::gscr::GScr_GetGunXPScaled.get(),
-                      GScr_GetGunXPScaled_Server);
-    cmd_exec_f_hook.create(game::cmd::Cmd_Exec_f.get(), Cmd_Exec_f_Server);
-
-    // Enable or disable both (??) sv_cheats dvars immediately after
-    // registration
-    if (game::cheats()) {
-      sv_cheats_force<true>();
-    } else {
-      sv_cheats_force<false>();
-    }
   }
 };
 } // namespace dvars_patches

@@ -370,9 +370,8 @@ void handle_new_player(const game::net::netadr_t &target) {
           xuid |= static_cast<game::XUID>(index);
         }
         client.set_xuid(xuid);
-        if (game::is_client()) {
-          refresh_bot_emblem(xuid);
-        }
+        refresh_bot_emblem(xuid);
+
         if (game::valid_engine_ptr(client.gentity) &&
             game::valid_engine_ptr(client.gentity->client)) {
           client.gentity->client->sess.cs.xuid = xuid;
@@ -598,24 +597,8 @@ alwaysinline const game::LocalClientPool<game::XUID> &client_guids() {
   return guids;
 }
 
-alwaysinline const game::LocalClientPool<game::XUID> &server_guids() {
-  static const game::XUID id =
-      0x110000100000000 |
-      (::utils::cryptography::random::get_integer() & ~0x80000000);
-  static const game::LocalClientPool<game::XUID> guids = {id, id};
-
-  return guids;
-}
-
-game::XUID get_client_guid(game::ControllerIndex_t controllerIndex) {
-  return client_guids()[game::validate(controllerIndex)
-                            ? controllerIndex
-                            : game::CONTROLLER_INDEX_0];
-}
-
 game::XUID get_guid(game::ControllerIndex_t controllerIndex) {
-  static const game::LocalClientPool<game::XUID> &guids =
-      game::is_client() ? client_guids() : server_guids();
+  static const game::LocalClientPool<game::XUID> &guids = client_guids();
 
   return guids[game::validate(controllerIndex) ? controllerIndex
                                                : game::CONTROLLER_INDEX_0];
@@ -689,15 +672,14 @@ struct component final : generic_component {
     scheduler::loop(evict_stale_challenges, scheduler::pipeline::async, 5min);
 
     // Skip connect handler
-    utils::hook::set<uint8_t>(game::select(0x1421F73CA, 0x14053714A), 0xEB);
+    utils::hook::set<uint8_t>(0x1421F73CA_g, 0xEB);
     network::on("connect", handle_connect_packet_fragment);
     network::on("playerXuid", handle_player_xuid_packet);
     network::on("getChallengeResponse", set_challenge);
     network::on("getchallenge", send_challenge);
 
     // Intercept SV_DirectConnect in SV_AddTestClient
-    utils::hook::call(game::select(0x1421EC58C, 0x14052E582),
-                      direct_connect_bots_stub);
+    utils::hook::call(0x1421EC58C_g, direct_connect_bots_stub);
 
     scheduler::once(
         [] {
@@ -712,87 +694,67 @@ struct component final : generic_component {
       patches.emplace_back(a, b);
     };
 
-    if (game::is_server()) {
-      p(0x1404747C6_g, 0x140474806_g);
-      p(0x140474A24_g, 0x140474A68_g);
-      p(0x140474A85_g, 0x140474AC6_g);
-      p(0x140457ED0_g, 0x140457F26_g);
-      p(0x140473DD8_g, 0x140473E19_g);
-      p(0x1404743D5_g, 0x140474423_g);
-      p(0x1404744FD_g, 0x140474553_g);
-      p(0x14047462D_g, 0x140474677_g);
-      p(0x140475057_g, 0x14047509F_g); // ?
-      p(0x140475672_g, 0x1404756B5_g);
-      p(0x140477322_g, 0x140477365_g); // ?
+    p(game::live::metplayer::LiveMetPlayer_AddRecent.offset(0xFD),
+      game::live::metplayer::LiveMetPlayer_AddRecent.offset(0x14B));
+    p(game::live::steam::lobby::LiveSteam_Lobby_RequestJoin.offset(0x16),
+      game::live::steam::lobby::LiveSteam_Lobby_RequestJoin.offset(0x56));
+    p(game::live::steam::lobby::LiveSteamLobby_Pump.offset(0x7D),
+      game::live::steam::lobby::LiveSteamLobby_Pump.offset(0xC2));
+    p(game::live::steam::lobby::LiveSteamLobby_GameLobbyJoinRequested_Handle
+          .offset(0x85),
+      game::live::steam::lobby::LiveSteamLobby_GameLobbyJoinRequested_Handle
+          .offset(0xC6));
+    // XUID_Valid
+    p(game::XUID_Valid.offset(0x0), game::XUID_Valid.offset(0x56));
+    p(game::live::steam::friends::LiveSteam_Friend_AddByID.offset(0x28),
+      game::live::steam::friends::LiveSteam_Friend_AddByID.offset(0x69));
+    p(game::live::steam::friends::overlay::
+          LiveSteam_Friend_Overlay_ShowFriendByID.offset(0x28),
+      game::live::steam::friends::overlay::
+          LiveSteam_Friend_Overlay_ShowFriendByID.offset(0x69));
+    p(game::live::steam::lobby::LiveSteamLobby_GetLobbyData_WithCallback.offset(
+          0x65),
+      game::live::steam::lobby::LiveSteamLobby_GetLobbyData_WithCallback.offset(
+          0xB3));
+    p(game::live::steam::lobby::LiveSteamLobby_GetLobbyDataByIndex_WithCallback
+          .offset(0x6D),
+      game::live::steam::lobby::LiveSteamLobby_GetLobbyDataByIndex_WithCallback
+          .offset(0xC3));
+    p(game::live::steam::lobby::LiveSteamLobby_GetLobbyDataCount_WithCallback
+          .offset(0x5D),
+      game::live::steam::lobby::LiveSteamLobby_GetLobbyDataCount_WithCallback
+          .offset(0xA7));
 
-      // Dedicated servers leave this name empty, so every server hashed it
-      // into the same XUID and lobby joins collided when switching servers
-      utils::string::copy(*game::live::user::s_serverXuidName,
-                          utils::string::va("%llX", get_guid()));
-    } else {
-      p(game::live::metplayer::LiveMetPlayer_AddRecent.offset(0xFD),
-        game::live::metplayer::LiveMetPlayer_AddRecent.offset(0x14B));
-      p(game::live::steam::lobby::LiveSteam_Lobby_RequestJoin.offset(0x16),
-        game::live::steam::lobby::LiveSteam_Lobby_RequestJoin.offset(0x56));
-      p(game::live::steam::lobby::LiveSteamLobby_Pump.offset(0x7D),
-        game::live::steam::lobby::LiveSteamLobby_Pump.offset(0xC2));
-      p(game::live::steam::lobby::LiveSteamLobby_GameLobbyJoinRequested_Handle
-            .offset(0x85),
-        game::live::steam::lobby::LiveSteamLobby_GameLobbyJoinRequested_Handle
-            .offset(0xC6));
-      // XUID_Valid
-      p(game::XUID_Valid.offset(0x0), game::XUID_Valid.offset(0x56));
-      p(game::live::steam::friends::LiveSteam_Friend_AddByID.offset(0x28),
-        game::live::steam::friends::LiveSteam_Friend_AddByID.offset(0x69));
-      p(game::live::steam::friends::overlay::
-            LiveSteam_Friend_Overlay_ShowFriendByID.offset(0x28),
-        game::live::steam::friends::overlay::
-            LiveSteam_Friend_Overlay_ShowFriendByID.offset(0x69));
-      p(game::live::steam::lobby::LiveSteamLobby_GetLobbyData_WithCallback
-            .offset(0x65),
-        game::live::steam::lobby::LiveSteamLobby_GetLobbyData_WithCallback
-            .offset(0xB3));
-      p(game::live::steam::lobby::
-            LiveSteamLobby_GetLobbyDataByIndex_WithCallback.offset(0x6D),
-        game::live::steam::lobby::
-            LiveSteamLobby_GetLobbyDataByIndex_WithCallback.offset(0xC3));
-      p(game::live::steam::lobby::LiveSteamLobby_GetLobbyDataCount_WithCallback
-            .offset(0x5D),
-        game::live::steam::lobby::LiveSteamLobby_GetLobbyDataCount_WithCallback
-            .offset(0xA7));
+    p(game::live::steam::auth::LiveSteamAuth_Pump.offset(0x2A),
+      game::live::steam::auth::LiveSteamAuth_Pump.offset(0x3A));
+    p(game::live::steam::auth::LiveSteamAuth_Pump.offset(0x41),
+      game::live::steam::auth::LiveSteamAuth_Pump.offset(0x73));
 
-      p(game::live::steam::auth::LiveSteamAuth_Pump.offset(0x2A),
-        game::live::steam::auth::LiveSteamAuth_Pump.offset(0x3A));
-      p(game::live::steam::auth::LiveSteamAuth_Pump.offset(0x41),
-        game::live::steam::auth::LiveSteamAuth_Pump.offset(0x73));
+    p(game::live::steam::lobby::LiveSteamLobby_GetAndValidateID.offset(0x27),
+      game::live::steam::lobby::LiveSteamLobby_GetAndValidateID.offset(0x37));
+    p(game::live::steam::lobby::LiveSteamLobby_GetAndValidateID.offset(0x3E),
+      game::live::steam::lobby::LiveSteamLobby_GetAndValidateID.offset(0x6F));
 
-      p(game::live::steam::lobby::LiveSteamLobby_GetAndValidateID.offset(0x27),
-        game::live::steam::lobby::LiveSteamLobby_GetAndValidateID.offset(0x37));
-      p(game::live::steam::lobby::LiveSteamLobby_GetAndValidateID.offset(0x3E),
-        game::live::steam::lobby::LiveSteamLobby_GetAndValidateID.offset(0x6F));
+    p(game::live::steam::server::LiveSteamServer_GetAuthDataById.offset(0x37),
+      game::live::steam::server::LiveSteamServer_GetAuthDataById.offset(0x7F));
+    p(game::live::steam::server::LiveSteamServer_EndAllClientAuthSessions
+          .offset(0x42),
+      game::live::steam::server::LiveSteamServer_EndAllClientAuthSessions
+          .offset(0x85));
+    p(game::live::steam::server::LiveSteamServer_SteamServersDisconnected_Handle
+          .offset(0x42),
+      game::live::steam::server::LiveSteamServer_SteamServersDisconnected_Handle
+          .offset(0x85));
 
-      p(game::live::steam::server::LiveSteamServer_GetAuthDataById.offset(0x37),
-        game::live::steam::server::LiveSteamServer_GetAuthDataById.offset(
-            0x7F));
-      p(game::live::steam::server::LiveSteamServer_EndAllClientAuthSessions
-            .offset(0x42),
-        game::live::steam::server::LiveSteamServer_EndAllClientAuthSessions
-            .offset(0x85));
-      p(game::live::steam::server::
-            LiveSteamServer_SteamServersDisconnected_Handle.offset(0x42),
-        game::live::steam::server::
-            LiveSteamServer_SteamServersDisconnected_Handle.offset(0x85));
-
-      LiveUser_UserGetXuid_hook.create(
-          game::live::user::LiveUser_UserGetXuid.get(),
-          LiveUser_UserGetXuid_stub);
-      LiveUser_GetXuid_hook.create(game::live::user::LiveUser_GetXuid.get(),
-                                   get_guid);
-      CL_DisconnectPacket_hook.create(game::cl::CL_DisconnectPacket.get(),
-                                      CL_DisconnectPacket_ClearStoredChallenge);
-      CL_Disconnect_hook.create(game::cl::CL_Disconnect.get(),
-                                CL_Disconnect_ClearStoredChallenge);
-    }
+    LiveUser_UserGetXuid_hook.create(
+        game::live::user::LiveUser_UserGetXuid.get(),
+        LiveUser_UserGetXuid_stub);
+    LiveUser_GetXuid_hook.create(game::live::user::LiveUser_GetXuid.get(),
+                                 get_guid);
+    CL_DisconnectPacket_hook.create(game::cl::CL_DisconnectPacket.get(),
+                                    CL_DisconnectPacket_ClearStoredChallenge);
+    CL_Disconnect_hook.create(game::cl::CL_Disconnect.get(),
+                              CL_Disconnect_ClearStoredChallenge);
 
     for (const std::pair<uintptr_t, uintptr_t> &patch : patches) {
       utils::hook::jump(patch.first, patch.second);

@@ -10,14 +10,12 @@ bdStats2::bdStats2() : service(19, "bdStats") {
 
 void bdStats2::startArbitratedSession(service_server *server,
                                       byte_buffer * /*buffer*/) const {
-  // TODO:
   auto reply = server->create_reply(this->task_id());
   reply.send();
 }
 
 void bdStats2::writeArbitratedStats(service_server *server,
                                     byte_buffer * /*buffer*/) const {
-  // TODO:
   auto reply = server->create_reply(this->task_id());
   reply.send();
 }

@@ -127,9 +127,10 @@ void finish() {
 void begin(const std::string &map) {
   running.emplace();
   running->begun = running->saved = steady::now();
-  running->match.started = std::chrono::duration_cast<std::chrono::seconds>(
-                               std::chrono::system_clock::now().time_since_epoch())
-                               .count();
+  running->match.started =
+      std::chrono::duration_cast<std::chrono::seconds>(
+          std::chrono::system_clock::now().time_since_epoch())
+          .count();
   running->match.map = map;
   if (const auto item = game::ugc::UGC_GetUsermapByInternalName(map);
       item.has_value())
@@ -164,15 +165,15 @@ void update() {
   add_players(match.players);
   if (advanced || steady::now() - running->saved >= SAVE_INTERVAL)
     save();
-  if (running->best_before && reached > running->best_before &&
-      !match.cheats && !std::exchange(running->announced, true))
+  if (running->best_before && reached > running->best_before && !match.cheats &&
+      !std::exchange(running->announced, true))
     toast::success("New record",
                    std::format("Round {} is your best on this map. It was {}.",
                                reached, running->best_before));
 }
 } // namespace
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("zombie_records");
 
   void post_unpack() override {

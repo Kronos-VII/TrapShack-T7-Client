@@ -99,25 +99,6 @@ std::string dump_hex(const std::string_view &data,
   return result;
 }
 
-std::string get_clipboard_data() {
-  if (OpenClipboard(nullptr) != 0) {
-    std::string data;
-
-    HANDLE clipboard_data = GetClipboardData(1u);
-    if (clipboard_data != nullptr) {
-      char *const cliptext = static_cast<char *>(GlobalLock(clipboard_data));
-      if (cliptext != nullptr) {
-        data.append(cliptext);
-        GlobalUnlock(clipboard_data);
-      }
-    }
-    CloseClipboard();
-
-    return data;
-  }
-  return {};
-}
-
 void strip(const char *in, char *out, size_t max) {
   assert(max > 0);
   if (in != nullptr && out != nullptr) {
@@ -134,22 +115,6 @@ void strip(const char *in, char *out, size_t max) {
         ++current;
       }
 
-      ++in;
-    }
-
-    *out = '\0';
-  }
-}
-
-void strip_material(const char *in, char *out, size_t max) {
-  assert(max > 0);
-  if (in != nullptr && out != nullptr) {
-    size_t i = 0;
-    while (*in != '\0' && i < max - 1) {
-      if (*in != '$' && *in != '{' && *in != '}') {
-        *out++ = *in;
-        ++i;
-      }
       ++in;
     }
 

@@ -50,6 +50,7 @@ build.bat
 - [GSC scripting](docs/gsc-scripting.md)
 - [Lua libraries](docs/lua/libraries.md)
 - [Replacing assets](docs/asset-override.md)
+- [Raising asset limits](docs/asset-pool.md)
 
 ## Licence
 

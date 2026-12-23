@@ -45,9 +45,8 @@ void Sys_Error_LogCaller(const char *fmt, ...) {
                         game::consoleLabel_e::DEFAULT,
                         "[Sys_Error] Called from 0x%p with message: \"%s\"",
                         game::derelocate(callerAddr), msg);
-  if (!game::is_server()) {
-    exception::show_fatal_error(msg);
-  }
+  exception::show_fatal_error(msg);
+
   Sys_Error_hook.invoke("%s", error_help::strip_colors(msg).c_str());
 }
 
@@ -84,7 +83,7 @@ void com_error_stub(const char *file, int32_t line, game::errorParm code,
     game::com::Com_Printf(game::consoleChannel_e::CHANNEL_DONT_FILTER,
                           game::consoleLabel_e::DEFAULT, "%s\n", log);
 
-    if (!game::is_server() && code == game::errorParm::FATAL) {
+    if (code == game::errorParm::FATAL) {
       exception::show_fatal_error(buffer);
     }
 #ifndef NDEBUG
@@ -400,21 +399,20 @@ struct component final : generic_component {
     utils::hook::nop(game::com::Com_Error_PrintErrorCall.get(), 5);
     utils::hook::nop(game::com::Com_ErrorCleanup_PrintErrorCall.get(), 5);
     utils::hook::nop(game::com::Com_ErrorCleanup_PrintDisconnectCall.get(), 5);
-    if (game::is_client()) {
-      active_network_mode_hook.create(
-          game::com::Com_SessionMode_GetActiveNetworkMode,
-          active_network_mode_stub);
-      to_active_network_mode_hook.create(
-          game::com::Com_SessionMode_ToActiveNetworkMode,
-          to_active_network_mode_stub);
-      read_client_stats_hook.create(
-          game::live::stats::LiveStats_ReadClientStats, read_client_stats_stub);
-      add_server_command_hook.create(game::sv::SV_AddServerCommand,
-                                     add_server_command_stub);
-      UI_DrawRoot_hook.create(game::lua::lui::UI_DrawRoot.get(),
-                              UI_DrawRoot_stub);
-      game_event::on_any(clear_sent_configstrings);
-    }
+    active_network_mode_hook.create(
+        game::com::Com_SessionMode_GetActiveNetworkMode,
+        active_network_mode_stub);
+    to_active_network_mode_hook.create(
+        game::com::Com_SessionMode_ToActiveNetworkMode,
+        to_active_network_mode_stub);
+    read_client_stats_hook.create(game::live::stats::LiveStats_ReadClientStats,
+                                  read_client_stats_stub);
+    add_server_command_hook.create(game::sv::SV_AddServerCommand,
+                                   add_server_command_stub);
+    UI_DrawRoot_hook.create(game::lua::lui::UI_DrawRoot.get(),
+                            UI_DrawRoot_stub);
+    game_event::on_any(clear_sent_configstrings);
+
     Sys_Error_hook.create(game::sys::Sys_Error, Sys_Error_LogCaller);
 
     // Havok AI starts its Visual Debugger with every local or dedicated server.
@@ -437,22 +435,20 @@ struct component final : generic_component {
         game::sys::Sys_WaitForSingleObject.get(), Sys_WaitForSingleObject_Safe);
 
     // print hexadecimal xuids in chat game log command
-    utils::hook::set<char>(game::select(0x142F5A332, 0x140E16FA2), 'x');
+    utils::hook::set<char>(0x142F5A332_g, 'x');
 
     // change 4 character min name limit to 3 characters
-    utils::hook::set<uint8_t>(game::select(0x1421f0f23, 0x140531143), 3);
-    utils::hook::set<uint8_t>(game::select(0x1421f1084, 0x1405312A8), 3);
-    utils::hook::set<uint8_t>(game::select(0x1421f145c, 0x1405316DC), 3);
+    utils::hook::set<uint8_t>(0x1421f0f23_g, 3);
+    utils::hook::set<uint8_t>(0x1421f1084_g, 3);
+    utils::hook::set<uint8_t>(0x1421f145c_g, 3);
 
     // make sure reliableAck is not negative or too big
-    utils::hook::call(game::select(0x1421F7D6C, 0x140537C4C),
-                      sv_execute_client_messages_stub);
+    utils::hook::call(0x1421F7D6C_g, sv_execute_client_messages_stub);
 
     lobby_min_players = game::register_dvar_int("lobby_min_players", 0, 0, 8,
                                                 game::dvarFlags_e::NONE, "");
 
-    utils::hook::jump(game::select(0x141A6F920, 0x1402CB900),
-                      scr_get_num_expected_players, true);
+    utils::hook::jump(0x141A6F920_g, scr_get_num_expected_players, true);
 
     patch_fs_functions();
 

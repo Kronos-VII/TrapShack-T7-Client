@@ -124,39 +124,8 @@ bool Live_LocalClient_StorageAndStats_Ready_PumpRequired(
 
 } // namespace live
 namespace lobby {
-namespace active {
-
-void clientinfo_activateallcontent(MutableClientInfo *clientInfo) {
-  clientInfo->dlcBits = ContentFlags::allContent();
-  clientInfo->easterEggBits = -1;
-  clientInfo->isStarterPack = false;
-  for (uint32_t i = 0; i < std::size(clientInfo->chunkStatuses); ++i) {
-    clientInfo->chunkStatuses[i] = 3;
-  }
-}
-utils::hook::detour LobbyActiveList_SetClientInfo_hook;
-void LobbyActiveList_SetClientInfo_ActivateAllContent(
-    ActiveClient *activeClient, MutableClientInfo *mutableClientInfo) {
-
-  LobbyActiveList_SetClientInfo_hook.invoke(activeClient, mutableClientInfo);
-  clientinfo_activateallcontent(&activeClient->mutableClientInfo);
-}
-} // namespace active
+namespace active {} // namespace active
 } // namespace lobby
-namespace lua {
-template <const hks::lua_Integer Value>
-void Lua_SetTableInt_Always(const char *key,
-                            [[maybe_unused]] hks::lua_Integer value,
-                            hks::lua_State *luaVM) {
-  return Lua_SetTableInt(key, Value, luaVM);
-}
-template <const bool Value>
-void Lua_SetTableBool_Always(const char *key, [[maybe_unused]] bool value,
-                             hks::lua_State *luaVM) {
-  return Lua_SetTableBool(key, Value, luaVM);
-}
-} // namespace lua
-
 } // namespace game
 
 namespace live {
@@ -164,10 +133,6 @@ void stub_func() { return; }
 bool return_true() { return true; }
 bool return_false() { return false; }
 uint32_t return_zero() { return 0; }
-
-game::ContentFlags return_all_content() {
-  return game::ContentFlags::allContent();
-}
 
 utils::hook::detour LiveUser_GetClientName_hook;
 utils::hook::detour LiveUser_GetLocalXuid_hook;
@@ -185,7 +150,7 @@ utils::hook::detour LiveAntiCheat_ConsoleDetailsReported_hook;
 
 utils::hook::detour LiveSteam_NotVacBanned_hook;
 
-class component final : public client_component {
+class component final : public generic_component {
   DEFINE_COMPONENT_NAME("live");
 
 public:

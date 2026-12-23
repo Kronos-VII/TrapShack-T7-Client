@@ -539,8 +539,7 @@ void load_script(const std::string &name, const std::string &data,
 }
 
 bool load_ui_scripts() {
-  static const bool enabled =
-      game::is_server() || !utils::flags::has_flag("nouiscripts");
+  static const bool enabled = !utils::flags::has_flag("nouiscripts");
   return enabled;
 }
 
@@ -608,10 +607,9 @@ void setup_lua_globals() {
   const table lua = get_globals();
   enable_globals();
 
-  if (!game::is_server()) {
-    lua["print"] =
-        function(convert_function(lua_print), HksObjectType::TCFUNCTION);
-  }
+  lua["print"] =
+      function(convert_function(lua_print), HksObjectType::TCFUNCTION);
+
   lua["table"]["unpack"] = lua["unpack"];
   lua["luiglobals"] = lua;
 
@@ -636,7 +634,7 @@ void start() {
   }
 
   const utils::nt::library host{};
-  const char *folder = game::is_server() ? "lobby_scripts/" : "ui_scripts/";
+  const char *folder = "ui_scripts/";
   load_scripts((game::get_data_path() / folder).string());
   load_scripts((game::get_trapshack_dir_path() / folder).string());
 }
@@ -689,7 +687,7 @@ std::atomic<bool> refresh_after_frontend_load = false;
 void ui_cod_init_stub(const bool frontend) {
   ui_cod_init_hook.invoke(frontend);
 
-  if (!game::is_server() && game::com::Com_IsRunningUILevel()) {
+  if (game::com::Com_IsRunningUILevel()) {
     // Fetch the names of the local files so file overrides are already handled
     globals = {};
     const utils::nt::library host{};
@@ -699,10 +697,11 @@ void ui_cod_init_stub(const bool frontend) {
       return;
     }
     load_local_script_files((game::get_data_path() / "ui_scripts/").string());
-    load_local_script_files((host.get_folder() / "trapshack/ui_scripts/").string());
+    load_local_script_files(
+        (host.get_folder() / "trapshack/ui_scripts/").string());
     return;
   }
-  if (!game::is_server() && !game::com::Com_IsInGame()) {
+  if (!game::com::Com_IsInGame()) {
     return;
   }
   try_start();
@@ -725,11 +724,6 @@ bool frontend_ready() {
 
 void ui_cod_lobbyui_init_stub() {
   ui_cod_lobbyui_init_hook.invoke();
-
-  if (game::is_server()) {
-    try_start();
-    return;
-  }
 
   const uint32_t generation =
       frontend_scripts_generation.fetch_add(1, std::memory_order_acq_rel) + 1;
@@ -884,8 +878,8 @@ void *hks_package_require_stub(lua_State *state) {
   void *result = hks_package_require_hook.invoke<void *>(state);
   if (is_loading) {
     std::string look;
-    if (utils::io::read_file(
-            game::get_data_path() / "lua" / "loading_look.lua", &look))
+    if (utils::io::read_file(game::get_data_path() / "lua" / "loading_look.lua",
+                             &look))
       execute_raw_lua(look, "loading_look");
     execute_raw_lua(std::string(LOADING_SCREEN_OVERRIDE), "loading_screen");
   }
@@ -1002,7 +996,7 @@ std::optional<std::string> external_url_host(const std::string_view &url) {
 luaReturnCount_e open_url_stub(lua_State *luaVM) {
   static std::unordered_set<std::string> declined;
   static std::atomic<bool> pending{false};
-  if (!game::is_client() || lua_gettop(luaVM) < 1 || !lua_isstring(luaVM, 1)) {
+  if (lua_gettop(luaVM) < 1 || !lua_isstring(luaVM, 1)) {
     return luaReturnCount_e::NONE;
   }
   const std::string url = lua_tostring(luaVM, 1);
@@ -1136,13 +1130,11 @@ const char *resolve_c_function_name(lua_CFunction *c_func_ptr) {
       }
     }
 
-    if (game::is_client()) {
-      for (LuaUIElementFunction *func =
-               *api::ui::element::LuaUIElementFunctionListTail;
-           func; func = func->next) {
-        if (func->func == c_func_ptr) {
-          return func->name;
-        }
+    for (LuaUIElementFunction *func =
+             *api::ui::element::LuaUIElementFunctionListTail;
+         func; func = func->next) {
+      if (func->func == c_func_ptr) {
+        return func->name;
       }
     }
   }
@@ -1582,7 +1574,8 @@ void lua_cod_luastatemanager_error_stub(const char *error, lua_State *luaVM) {
           utils::nt::library{}.get_path().parent_path();
       const std::filesystem::path logs_dir = root_path / "logs";
       std::filesystem::create_directories(logs_dir);
-      const std::string log_path = (logs_dir / "trapshack_lua_errors.log").string();
+      const std::string log_path =
+          (logs_dir / "trapshack_lua_errors.log").string();
 
       std::chrono::time_point now_sys = std::chrono::system_clock::now();
       time_t now = std::chrono::system_clock::to_time_t(now_sys);
@@ -1676,9 +1669,7 @@ find_installed_workshop_file(const std::filesystem::path &path) {
 }
 
 std::filesystem::path game_executable() {
-  return game::get_game_path() / (game::is_server()
-                                      ? "BlackOps3_UnrankedDedicatedServer.exe"
-                                      : "BlackOps3.exe");
+  return game::get_game_path() / "BlackOps3.exe";
 }
 
 template <typename Char>
@@ -2016,7 +2007,8 @@ inline void register_lui_commands() {
             reload_dir(dir);
 
             const utils::nt::library host{};
-            reload_dir((game::get_trapshack_dir_path() / "ui_scripts").string());
+            reload_dir(
+                (game::get_trapshack_dir_path() / "ui_scripts").string());
 
             game::com::Com_Printf(game::consoleChannel_e::CHANNEL_DONT_FILTER,
                                   game::consoleLabel_e::DEFAULT,
@@ -2232,7 +2224,7 @@ void R_CopyTextureRegionMips_Safe(void *a1, void *a2, uint32_t a3, int32_t a4,
                                   int32_t a5, void *a6, int32_t a7, int32_t a8,
                                   int32_t a9, int32_t a10, int32_t a11,
                                   int32_t a12, int32_t a13, int32_t a14) {
-  if (game::is_server() || a6 == nullptr || a2 == nullptr ||
+  if (a6 == nullptr || a2 == nullptr ||
       /*
         See note above `R_CopyTextureRegionMips`'s symbol definition.
         None of the data structures used in the function arguments are presently
@@ -2656,14 +2648,12 @@ public:
 #ifndef NDEBUG
     Lua_CoD_LuaCall_PrintInfo_hook.create(api::Lua_CoD_LuaCall_PrintInfo,
                                           Lua_CoD_LuaCall_PrintInfo_AllOutputs);
-    if (game::is_client()) {
-      Lua_CoD_LuaCall_PrintError_hook.create(
-          api::Lua_CoD_LuaCall_PrintError,
-          Lua_CoD_LuaCall_PrintError_AllOutputs);
-      Lua_CoD_LuaCall_PrintWarning_hook.create(
-          api::Lua_CoD_LuaCall_PrintWarning,
-          Lua_CoD_LuaCall_PrintWarning_AllOutputs);
-    }
+    Lua_CoD_LuaCall_PrintError_hook.create(
+        api::Lua_CoD_LuaCall_PrintError, Lua_CoD_LuaCall_PrintError_AllOutputs);
+    Lua_CoD_LuaCall_PrintWarning_hook.create(
+        api::Lua_CoD_LuaCall_PrintWarning,
+        Lua_CoD_LuaCall_PrintWarning_AllOutputs);
+
 #endif
     Lua_CoD_LuaCall_GetHeroName_hook.create(api::Lua_CoD_LuaCall_GetHeroName,
                                             Lua_CoD_LuaCall_GetHeroName_Safe);
@@ -2679,10 +2669,9 @@ public:
                       game::com::Com_GetBuildStringField_Impl);
     utils::hook::jump(api::Lua_CoD_LuaCall_Mods_SetMod,
                       Lua_CoD_LuaCall_Mods_SetMod_LoadImmediately);
-    if (game::is_client()) {
-      LobbyVM_Reload_hook.create(game::lua::lobby::vm::LobbyVM_Reload.get(),
-                                 LobbyVM_Reload_Locked);
-    }
+    LobbyVM_Reload_hook.create(game::lua::lobby::vm::LobbyVM_Reload.get(),
+                               LobbyVM_Reload_Locked);
+
     LobbyVM_CallFunc_hook.create(api::Lua_CoD_LuaCall_LobbyVM_CallFunc,
                                  LobbyVM_CallFunc_Redirect);
 
@@ -2690,7 +2679,7 @@ public:
                                         R_CopyTextureRegionMips_Safe);
     Lua_CoD_FFReader_hook.create(Lua_CoD_FFReader,
                                  Lua_CoD_FFReader_EnforceOverride);
-    utils::hook::call(game::select(0x141D3CD0A, 0x1403F233A), hks_load_stub);
+    utils::hook::call(0x141D3CD0A_g, hks_load_stub);
     load_dll_hook.create(load_dll, load_dll_skip_blacklisted);
     scheduler::once(register_t7overcharged_dvars, scheduler::pipeline::main);
 
@@ -2699,43 +2688,37 @@ public:
     ui_cod_init_hook.create(UI_CoD_Init, ui_cod_init_stub);
     ui_cod_lobbyui_init_hook.create(UI_CoD_LobbyUI_Init,
                                     ui_cod_lobbyui_init_stub);
-    // The dedicated server has no UI, but its lobby VM runs our Lua too
-    ui_shutdown_hook.create(
-        game::is_server() ? game::lua::lobby::vm::LobbyVM_OnErrorShutdown.get()
-                          : UI_Shutdown.get(),
-        ui_shutdown_stub);
+    ui_shutdown_hook.create(UI_Shutdown.get(), ui_shutdown_stub);
     lua_cod_getrawfile_hook.create(Lua_CoD_GetRawFile.get(),
                                    lua_cod_getrawfile_stub);
 
     hksi_lua_getinfo_detour.create(hksi_lua_getinfo.get(),
                                    hksi_lua_getinfo_stub);
 
-    if (game::is_client()) {
-      apply_ui_model_patches();
-      hks_traceback_hook.create(hksi_hks_traceback.get(), hks_traceback_stub);
-      hks_where_hook.create(hksi_luaL_where.get(), hks_where_stub);
-      ui_init_hook.create(UI_Init.get(), ui_init_stub);
-      cl_first_snapshot_hook.create(game::cl::CL_FirstSnapshot.get(),
-                                    cl_first_snapshot_stub);
+    apply_ui_model_patches();
+    hks_traceback_hook.create(hksi_hks_traceback.get(), hks_traceback_stub);
+    hks_where_hook.create(hksi_luaL_where.get(), hks_where_stub);
+    ui_init_hook.create(UI_Init.get(), ui_init_stub);
+    cl_first_snapshot_hook.create(game::cl::CL_FirstSnapshot.get(),
+                                  cl_first_snapshot_stub);
 
-      lua_error_hook.create(Lua_CoD_LuaStateManager_Error.get(),
-                            lua_cod_luastatemanager_error_stub);
+    lua_error_hook.create(Lua_CoD_LuaStateManager_Error.get(),
+                          lua_cod_luastatemanager_error_stub);
 
-      scheduler::once(
-          []() {
-            game::ui_error_callstack_ship->flags().clear();
-            game::ui_error_callstack_ship->set(true);
+    scheduler::once(
+        []() {
+          game::ui_error_callstack_ship->flags().clear();
+          game::ui_error_callstack_ship->set(true);
 
-            game::ui_error_report_delay->flags().clear();
-            game::ui_error_report_delay->set(1u);
-          },
-          scheduler::pipeline::renderer);
+          game::ui_error_report_delay->flags().clear();
+          game::ui_error_report_delay->set(1u);
+        },
+        scheduler::pipeline::renderer);
 
-      utils::hook::call(0x1420EC3E2_g, CL_KeyEvent_CustomKeymap());
+    utils::hook::call(0x1420EC3E2_g, CL_KeyEvent_CustomKeymap());
 
-      register_lui_commands();
-      patch_unsafe_lua_functions();
-    }
+    register_lui_commands();
+    patch_unsafe_lua_functions();
   }
 };
 } // namespace ui_scripting

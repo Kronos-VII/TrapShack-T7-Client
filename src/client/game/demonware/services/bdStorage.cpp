@@ -317,7 +317,6 @@ void bdStorage::get_files(service_server *server, byte_buffer *buffer) const {
 }
 
 void bdStorage::unk12(service_server *server, byte_buffer *buffer) const {
-  // TODO:
   service_reply reply = server->create_reply(this->task_id());
   reply.send();
 }

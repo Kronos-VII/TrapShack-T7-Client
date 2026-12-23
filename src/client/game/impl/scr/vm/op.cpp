@@ -13,8 +13,7 @@ void VM_OP_GetTime_Handler_Impl(scriptInstance_t inst,
   using namespace game::level::cl;
   using namespace game::cl;
 
-  const LocalClientNum_t localClientNum =
-      is_server() ? LocalClientNum_t::LOCAL_CLIENT_0 : *primaryLocalClientNum;
+  const LocalClientNum_t localClientNum = *primaryLocalClientNum;
   switch (inst) {
   case SCRIPTINSTANCE_SERVER: {
     fs->top[1].type = var::ScrVarType::INT;
@@ -22,7 +21,7 @@ void VM_OP_GetTime_Handler_Impl(scriptInstance_t inst,
     break;
   }
   case SCRIPTINSTANCE_CLIENT: {
-    if (is_server() || localClientNum < *cl_maxLocalClients) {
+    if (localClientNum < *cl_maxLocalClients) {
       fs->top[1].type = var::ScrVarType::INT;
       fs->top[1].u.intValue = game::cg::cgArray[localClientNum].time;
     } else {

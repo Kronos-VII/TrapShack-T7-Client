@@ -154,7 +154,7 @@ void draw_overlay() {
 void skip_engine_fps(game::LocalClientNum_t) {}
 } // namespace
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("perf_overlay");
 
   void post_unpack() override {

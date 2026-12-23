@@ -32,7 +32,8 @@ std::vector<pending_op> pending_ops;
 std::atomic<int> pending_version{0};
 constexpr int BATCH_THRESHOLD = 3;
 
-static constexpr std::string_view BINDS_PATH = "trapshack_players/user/binds.cfg";
+static constexpr std::string_view BINDS_PATH =
+    "trapshack_players/user/binds.cfg";
 
 std::string normalize_key(const std::string_view key) {
   if (key.size() == 1) {
@@ -277,7 +278,7 @@ void init_hooks_and_load() {
 }
 } // namespace
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("binds");
 
   void post_unpack() override {

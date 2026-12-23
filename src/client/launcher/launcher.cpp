@@ -3,18 +3,18 @@
 #include <trapshack/party_status.hpp>
 #include <trapshack/settings_file.hpp>
 #include <trapshack/steam_session.hpp>
-#include <utils/cryptography.hpp>
 #include <utils/compression.hpp>
+#include <utils/cryptography.hpp>
 #include <utils/http.hpp>
 #include <utils/io.hpp>
 #include <utils/nt.hpp>
 #include <utils/properties.hpp>
 #include <utils/string.hpp>
 
+#include "component/auth.hpp"
 #include "component/nat.hpp"
 #include "component/start_mode.hpp"
 #include "component/steam_transport.hpp"
-#include "component/auth.hpp"
 #include "component/workshop/workshop.hpp"
 #include "html/html_window.hpp"
 #include "launcher.hpp"
@@ -1247,8 +1247,7 @@ bool relaunch_with_launch_options(const std::vector<std::string> &options) {
 
     if (process_info.hProcess &&
         process_info.hProcess != INVALID_HANDLE_VALUE) {
-      if (const HANDLE previous =
-              started_game.exchange(process_info.hProcess))
+      if (const HANDLE previous = started_game.exchange(process_info.hProcess))
         CloseHandle(previous);
     }
 
@@ -1445,10 +1444,6 @@ bool is_game_process_running() {
 
       std::wstring name(pe.szExeFile);
 
-      // Skip dedicated servers (known names)
-      if (_wcsicmp(name.c_str(), L"BlackOps3_UnrankedDedicatedServer.exe") == 0)
-        continue;
-
       // Check for game process
       if (_wcsicmp(name.c_str(), L"BlackOps3.exe") == 0) {
         CloseHandle(snap);
@@ -1641,7 +1636,8 @@ bool run() {
           const std::filesystem::path folder =
               std::u8string(text.begin(), text.end());
           std::error_code error;
-          if (folder.is_absolute() && std::filesystem::is_directory(folder, error))
+          if (folder.is_absolute() &&
+              std::filesystem::is_directory(folder, error))
             ShellExecuteW(nullptr, L"explore", folder.c_str(), nullptr, nullptr,
                           SW_SHOWNORMAL);
           return {};
@@ -1650,9 +1646,8 @@ bool run() {
     window.get_html_frame()->register_callback(
         "openSteam",
         [](const std::vector<html_argument> &params) -> CComVariant {
-          trapshack::steam_session::open_steam(!params.empty() &&
-                                               params[0].is_bool() &&
-                                               params[0].get_bool());
+          trapshack::steam_session::open_steam(
+              !params.empty() && params[0].is_bool() && params[0].get_bool());
           return {};
         });
 
@@ -1720,8 +1715,8 @@ bool run() {
 
     window.get_html_frame()->register_callback(
         "restartToUpdate",
-        [&window, restart](const std::vector<html_argument> & /*params*/)
-            -> CComVariant {
+        [&window, restart](
+            const std::vector<html_argument> & /*params*/) -> CComVariant {
           *restart = true;
           window.get_window()->close();
           return {};
@@ -1812,9 +1807,7 @@ bool run() {
               const std::filesystem::path sel(selected);
               const bool has_client =
                   std::filesystem::exists(sel / "BlackOps3.exe");
-              const bool has_server = std::filesystem::exists(
-                  sel / "BlackOps3_UnrankedDedicatedServer.exe");
-              if (!has_client && !has_server) {
+              if (!has_client) {
                 std::lock_guard lock(folder_picker_mutex);
                 folder_picker_result = "invalid";
               } else {
@@ -2053,8 +2046,7 @@ bool run() {
             w.String(f.c_str());
           w.EndArray();
           w.EndObject();
-          return page_text(
-              std::string(buf.GetString(), buf.GetSize()));
+          return page_text(std::string(buf.GetString(), buf.GetSize()));
         });
 
     window.get_html_frame()->register_callback(
@@ -2080,8 +2072,7 @@ bool run() {
           w.Key("running");
           w.Bool(remove_running.load());
           w.EndObject();
-          return page_text(
-              std::string(buf.GetString(), buf.GetSize()));
+          return page_text(std::string(buf.GetString(), buf.GetSize()));
         });
 
     window.get_html_frame()->register_callback(
@@ -2338,7 +2329,6 @@ bool run() {
               w.Key("networkpassword");
               w.String(pw.c_str());
 
-
               const std::string retry = extract_dvar("workshop_retry_attempts");
               w.Key("workshop_retry_attempts");
               w.String(retry.empty() ? "30" : retry.c_str());
@@ -2417,8 +2407,7 @@ bool run() {
           }
 
           w.EndObject();
-          return page_text(
-              std::string(buf.GetString(), buf.GetSize()));
+          return page_text(std::string(buf.GetString(), buf.GetSize()));
         });
 
     window.get_html_frame()->register_callback(
@@ -2482,8 +2471,8 @@ bool run() {
             return CComVariant("ok");
           }
 
-          if (key == "networkpassword" ||
-              key == "workshop_retry_attempts" || key == "workshop_timeout") {
+          if (key == "networkpassword" || key == "workshop_retry_attempts" ||
+              key == "workshop_timeout") {
             // Map setting key to dvar name
             std::string dvar_name;
             if (key == "networkpassword")
@@ -2492,8 +2481,8 @@ bool run() {
               dvar_name = key; // workshop_retry_attempts, workshop_timeout
 
             const std::filesystem::path cfg_path = std::filesystem::path(cwd) /
-                                                   "trapshack_players" / "user" /
-                                                   "config.cfg";
+                                                   "trapshack_players" /
+                                                   "user" / "config.cfg";
             std::string cfg_data;
             // Writing without the old text would lose the game's settings.
             if (std::filesystem::exists(cfg_path) &&
@@ -2849,8 +2838,7 @@ bool run() {
 
           writer.EndArray();
           writer.EndObject();
-          return page_text(
-              std::string(buffer.GetString(), buffer.GetSize()));
+          return page_text(std::string(buffer.GetString(), buffer.GetSize()));
         });
 
     window.get_html_frame()->register_callback(
@@ -2967,8 +2955,7 @@ bool run() {
           }
           writer.EndArray();
           writer.EndObject();
-          return page_text(
-              std::string(buffer.GetString(), buffer.GetSize()));
+          return page_text(std::string(buffer.GetString(), buffer.GetSize()));
         });
 
     window.get_html_frame()->register_callback(
@@ -3030,8 +3017,7 @@ bool run() {
             writer.EndObject();
           }
           writer.EndArray();
-          return page_text(
-              std::string(buffer.GetString(), buffer.GetSize()));
+          return page_text(std::string(buffer.GetString(), buffer.GetSize()));
         });
 
     window.get_html_frame()->register_callback(
@@ -3104,9 +3090,8 @@ bool run() {
           }
 
           bool started = false;
-          steam_transport::pass_invite_to_child([&] {
-            return started = relaunch_with_launch_options(opts);
-          });
+          steam_transport::pass_invite_to_child(
+              [&] { return started = relaunch_with_launch_options(opts); });
           if (!started)
             return CComVariant("error");
           // Two sessions would compete for friends' packets. friends_state()

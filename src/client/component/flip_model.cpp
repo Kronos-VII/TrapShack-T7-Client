@@ -141,7 +141,7 @@ void hook_create_swap_chain() {
 }
 } // namespace
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("flip_model");
 
   void post_unpack() override { hook_create_swap_chain(); }

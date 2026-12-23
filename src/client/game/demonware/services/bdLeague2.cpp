@@ -12,28 +12,24 @@ bdLeague2::bdLeague2() : service(82, "bdLeague") {
 
 void bdLeague2::writeStats(service_server *server,
                            byte_buffer * /*buffer*/) const {
-  // TODO:
   auto reply = server->create_reply(this->task_id());
   reply.send();
 }
 
 void bdLeague2::readStatsByTeamID(service_server *server,
                                   byte_buffer * /*buffer*/) const {
-  // TODO:
   auto reply = server->create_reply(this->task_id());
   reply.send();
 }
 
 void bdLeague2::readStatsByRank(service_server *server,
                                 byte_buffer * /*buffer*/) const {
-  // TODO:
   auto reply = server->create_reply(this->task_id());
   reply.send();
 }
 
 void bdLeague2::readStatsByPivot(service_server *server,
                                  byte_buffer * /*buffer*/) const {
-  // TODO:
   auto reply = server->create_reply(this->task_id());
   reply.send();
 }

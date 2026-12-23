@@ -7,10 +7,6 @@
 namespace lua_state {
 using namespace game::lua;
 using namespace game::lua::hks;
-using lua_state_cb = fastcallPtr_t<void(lua_State *luaVM)>;
-
-void on_state_init(const lua_state_cb callback);
-void on_state_openlibs(const lua_state_cb callback);
 
 typedef std::unordered_map<const char *, const luaL_Reg *> libmap_t;
 extern utils::concurrency::container<libmap_t> custom_libs;
@@ -37,8 +33,7 @@ inline void register_library(const char *name, const luaL_Reg *lib) {
 
 template <lua_CFunction &func>
 luaReturnCount_e unsafe_function(lua_State *luaVM) {
-  if (game::is_server() ||
-      ui_scripting::unsafe_lua_approved_for_session.load(
+  if (ui_scripting::unsafe_lua_approved_for_session.load(
           std::memory_order_acquire) ||
       ui_scripting::show_unsafe_lua_dialog()) {
     return func(luaVM);

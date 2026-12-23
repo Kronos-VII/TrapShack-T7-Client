@@ -8,25 +8,17 @@ namespace component_loader {
 using registration_functor =
     std::function<std::unique_ptr<generic_component>()>;
 
-void register_component(registration_functor functor, component_type type);
+void register_component(registration_functor functor);
 
-bool activate(bool server);
+bool activate();
 bool post_load();
 void post_unpack();
 void pre_destroy();
 
-[[noreturn]] void trigger_premature_shutdown();
-
-class premature_shutdown_trigger final : public std::exception {
-  [[nodiscard]] const char *what() const noexcept override {
-    return "Premature shutdown requested";
-  }
-};
-
 template <BasedOn<generic_component> T> class installer final {
 public:
   installer() {
-    register_component([] { return std::make_unique<T>(); }, T::type);
+    register_component([] { return std::make_unique<T>(); });
   }
 };
 }; // namespace component_loader

@@ -63,22 +63,12 @@ uint32_t UGC_GetCount_Impl(ZoneType zoneType) {
   }
 }
 
-bool UGC_VerifyModVersion(const char *publisherId, uint32_t version) {
-  OptionalUGCItemRef mod = UGC_GetModByPublisherId(publisherId);
-  return mod.has_value() && mod->get().version == version;
-}
-bool UGC_VerifyUsermapVersion(const char *publisherId, uint32_t version) {
-  OptionalUGCItemRef usermap = UGC_GetUsermapByPublisherId(publisherId);
-  return usermap.has_value() && usermap->get().version == version;
-}
-
 bool UGC_VerifyVersion_Impl(ZoneType zoneType, const char *publisherId,
                             uint32_t version) {
   UGCItem *ugc = UGC_GetByPublisherId_Impl(zoneType, publisherId);
   return ugc != nullptr && ugc->version == version;
 }
 
-constexpr UGCHash UGC_HASH_NULLPTR = 0;
 constexpr UGCHash UGC_HASH_DJB2_INITIAL_SEED = 0x1505;
 constexpr UGCHash UGC_HASH_DJB2_CONSTANT = 0x21;
 UGCHash UGC_Hash(const char *str) {
@@ -158,12 +148,10 @@ void UGC_LoadPool_Impl(ExtendedUGCPool *pool, ZoneType zoneType) {
     entry->type = zoneType;
   }
   fs::FS_FreeFileList(fileList);
-  if (game::is_client()) {
-    for (ControllerIndex_t controllerIndex = game::CONTROLLER_INDEX_0;
-         controllerIndex <= game::CONTROLLER_INDEX_COUNT; ++controllerIndex) {
+  for (ControllerIndex_t controllerIndex = game::CONTROLLER_INDEX_0;
+       controllerIndex <= game::CONTROLLER_INDEX_COUNT; ++controllerIndex) {
 
-      ui::UI_Model_ForceNotify(pool->listModels[controllerIndex]);
-    }
+    ui::UI_Model_ForceNotify(pool->listModels[controllerIndex]);
   }
 
   UGC_LoadPool_Patches(pool, zoneType);
@@ -177,84 +165,62 @@ void UGC_LoadPool_Impl(ExtendedUGCPool *pool, ZoneType zoneType) {
 
 void UGC_LoadModsPool_Impl() {
 
-  bool is_client = game::is_client();
-
-  if (is_client) {
-    for (game::ControllerIndex_t controllerIndex = game::CONTROLLER_INDEX_0;
-         controllerIndex < game::CONTROLLER_INDEX_COUNT; ++controllerIndex) {
-      ui::UIModelIndex modelForController =
-          ui::UI_Model_GetModelForController(controllerIndex);
-      if (modelForController != 0u) {
-        modsPool.listModels[controllerIndex] =
-            ui::UI_Model_CreatePersistentModelFromPath(modelForController,
-                                                       "ModsLoadEntry.update");
-      }
+  for (game::ControllerIndex_t controllerIndex = game::CONTROLLER_INDEX_0;
+       controllerIndex < game::CONTROLLER_INDEX_COUNT; ++controllerIndex) {
+    ui::UIModelIndex modelForController =
+        ui::UI_Model_GetModelForController(controllerIndex);
+    if (modelForController != 0u) {
+      modsPool.listModels[controllerIndex] =
+          ui::UI_Model_CreatePersistentModelFromPath(modelForController,
+                                                     "ModsLoadEntry.update");
     }
   }
 
   modsPool.clear();
 
-  if (!is_client) {
-    steam::PublishedFileId_t downloadedModPublisherId =
-        UGC_DownloadedModPublisherId();
-    UGC_LoadManifest_Impl(false, true, downloadedModPublisherId);
-  }
-
   UGC_LoadManifests(false, true);
   UGC_LoadPool_Impl(&modsPool, ZoneType::MOD);
 
-  if (is_client) {
-    if (ui::UI_Model_GetGlobalModel()) {
-      ui::UIModelIndex globalModel = ui::UI_Model_GetGlobalModel();
-      ui::UIModelIndex persistentModel =
-          ui::UI_Model_CreatePersistentModelFromPath(globalModel,
-                                                     "ModsGlobal.update");
-      *ugc_last_created_persistent_model = persistentModel;
-      if (persistentModel != 0u) {
-        ui::UI_Model_ForceNotify(persistentModel);
-      }
+  if (ui::UI_Model_GetGlobalModel()) {
+    ui::UIModelIndex globalModel = ui::UI_Model_GetGlobalModel();
+    ui::UIModelIndex persistentModel =
+        ui::UI_Model_CreatePersistentModelFromPath(globalModel,
+                                                   "ModsGlobal.update");
+    *ugc_last_created_persistent_model = persistentModel;
+    if (persistentModel != 0u) {
+      ui::UI_Model_ForceNotify(persistentModel);
     }
   }
 }
 
 void UGC_LoadUsermapsPool_Impl() {
 
-  bool is_client = game::is_client();
-
-  if (is_client) {
-    for (game::ControllerIndex_t controllerIndex = game::CONTROLLER_INDEX_0;
-         controllerIndex != game::CONTROLLER_INDEX_COUNT;
-         controllerIndex = static_cast<game::ControllerIndex_t>(
-             static_cast<int32_t>(controllerIndex) + 1)) {
-      ui::UIModelIndex modelForController =
-          ui::UI_Model_GetModelForController(controllerIndex);
-      if (modelForController != 0u) {
-        usermapsPool.listModels[controllerIndex] =
-            ui::UI_Model_CreatePersistentModelFromPath(
-                modelForController, "UsermapsEntries.update");
-      }
+  for (game::ControllerIndex_t controllerIndex = game::CONTROLLER_INDEX_0;
+       controllerIndex != game::CONTROLLER_INDEX_COUNT;
+       controllerIndex = static_cast<game::ControllerIndex_t>(
+           static_cast<int32_t>(controllerIndex) + 1)) {
+    ui::UIModelIndex modelForController =
+        ui::UI_Model_GetModelForController(controllerIndex);
+    if (modelForController != 0u) {
+      usermapsPool.listModels[controllerIndex] =
+          ui::UI_Model_CreatePersistentModelFromPath(modelForController,
+                                                     "UsermapsEntries.update");
     }
   }
 
   usermapsPool.clear();
 
-  if (!is_client) {
-    UGC_LoadPlaylistUsermapManifests();
-  }
-
   UGC_LoadManifests(true, false);
   UGC_LoadPool_Impl(&usermapsPool, ZoneType::USERMAP);
 
-  if (is_client) {
-    if (ui::UI_Model_GetGlobalModel() != 0u) {
-      ui::UIModelIndex globalModel = ui::UI_Model_GetGlobalModel();
-      ui::UIModelIndex persistentModel =
-          ui::UI_Model_CreatePersistentModelFromPath(globalModel,
-                                                     "ModsGlobal.update");
-      *ugc_last_created_persistent_model = persistentModel;
-      if (persistentModel != 0u) {
-        ui::UI_Model_ForceNotify(persistentModel);
-      }
+  if (ui::UI_Model_GetGlobalModel() != 0u) {
+    ui::UIModelIndex globalModel = ui::UI_Model_GetGlobalModel();
+    ui::UIModelIndex persistentModel =
+        ui::UI_Model_CreatePersistentModelFromPath(globalModel,
+                                                   "ModsGlobal.update");
+    *ugc_last_created_persistent_model = persistentModel;
+    if (persistentModel != 0u) {
+      ui::UI_Model_ForceNotify(persistentModel);
     }
   }
 }
@@ -347,16 +313,13 @@ void UGC_SetMapPreviewImageByPublisherId_Impl(const char *publisherId) {
       gfx::GfxTexture texture = gfx::Gfx_LoadTextureFromPng(utils::string::va(
           "%s/previewimage.png", usermap->get().absolutePathZoneFiles));
 
-      const bool is_client = game::is_client();
-      if (is_client) {
-        gfx::Gfx_TexturePool_ReleaseRef(previewImage->texture, 0);
-      }
+      gfx::Gfx_TexturePool_ReleaseRef(previewImage->texture, 0);
+
       previewImage->texture.basemap->release();
       if (texture.basemap == nullptr) {
         texture = (*gfx::loadedGfxImage.get())->texture;
-        if (is_client) {
-          gfx::Gfx_TexturePool_AddRef(texture, 0);
-        }
+        gfx::Gfx_TexturePool_AddRef(texture, 0);
+
         texture.basemap->add_ref();
       }
       previewImage->texture = texture;
@@ -397,9 +360,7 @@ void UGC_SetMapLoadingImage_Impl() {
 }
 
 inline void *GetPrimaryHSteamPipe() {
-  if (game::is_server()) {
-    return ::steam::SteamGameServer_GetHSteamPipe();
-  }
+
   return ::steam::SteamAPI_GetHSteamPipe();
 }
 
@@ -419,8 +380,7 @@ public:
                                SteamAPICall_t hApiCall, UGCItem * result)>
         SetFunc;
 
-    SetFunc setImpl =
-        reinterpret_cast<SetFunc>(game::select(0x1420C8840, 0x1404E11A0));
+    SetFunc setImpl = reinterpret_cast<SetFunc>(0x1420C8840_g);
     setImpl(this, hApiCall, result);
   };
   uint8_t _unknown[8];

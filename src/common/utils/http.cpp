@@ -278,9 +278,4 @@ int get_data_stream(const std::string_view &url, const headers &headers,
   return CURLE_OPERATION_TIMEDOUT;
 }
 
-std::future<std::optional<std::string>>
-get_data_async(const std::string_view &url, const headers &headers) {
-  return std::async(std::launch::async,
-                    [url, headers]() { return get_data(url, headers); });
-}
 } // namespace utils::http

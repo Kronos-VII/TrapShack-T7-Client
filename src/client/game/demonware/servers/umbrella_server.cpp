@@ -3,7 +3,5 @@
 #include "umbrella_server.hpp"
 
 namespace demonware {
-void umbrella_server::handle(const std::string &packet) {
-  // TODO:
-}
+void umbrella_server::handle(const std::string &packet) {}
 } // namespace demonware

@@ -27,7 +27,6 @@ bool are_addresses_equal(const game::net::netadr_t &a,
 bool is_ip_address(const game::net::netadr_t &addr);
 bool is_connectable_address(const game::net::netadr_t &addr);
 std::string address_to_string(const game::net::netadr_t &addr);
-uint16_t get_bound_port();
 } // namespace network
 
 namespace std {

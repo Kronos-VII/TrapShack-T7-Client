@@ -12,7 +12,6 @@ public:
   bool read_bool(bool *output);
   bool read_byte(char *output);
   bool read_ubyte(unsigned char *output);
-  bool read_int16(short *output);
   bool read_uint16(unsigned short *output);
   bool read_int32(int *output);
   bool read_uint32(uint32_t *output);
@@ -26,13 +25,9 @@ public:
   bool read_blob(std::string *output);
   bool read_data_type(char expected);
 
-  bool read_array_header(unsigned char expected, uint32_t *element_count,
-                         uint32_t *element_size = nullptr);
-
   bool write_bool(bool data);
   bool write_byte(char data);
   bool write_ubyte(unsigned char data);
-  bool write_int16(short data);
   bool write_uint16(unsigned short data);
   bool write_int32(int data);
   bool write_uint32(uint32_t data);
@@ -44,9 +39,6 @@ public:
   bool write_string(const std::string &data);
   bool write_blob(const char *data, int length);
   bool write_blob(const std::string &data);
-
-  bool write_array_header(unsigned char type, uint32_t element_count,
-                          uint32_t element_size);
 
   bool read(int bytes, void *output);
   bool write(int bytes, const void *data);

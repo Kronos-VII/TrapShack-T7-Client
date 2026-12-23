@@ -7,7 +7,6 @@ void set_title(const std::string &title);
 void print(const std::string &message);
 void set_interceptor(std::function<void(const std::string &message)> callback);
 void remove_interceptor();
-bool is_ready();
 
 struct scoped_interceptor {
   scoped_interceptor(std::function<void(const std::string &message)> callback) {

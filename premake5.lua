@@ -264,8 +264,7 @@ local function generate_buildinfo(wks)
   -- generate version.hpp with a revision number if not equal
   local gitDescribeOutputQuoted = cstrquote(gitDescribeOutput)
   if oldVersion ~= gitDescribeOutputQuoted then
-    -- get current git hash and write to version.txt (used by the preliminary updater)
-    -- TODO - remove once proper updater and release versioning exists
+    -- get current git hash
     proc = assert(io.popen("git rev-parse HEAD", "r"))
     local gitCommitHash = assert(proc:read("*a")):gsub("%s+", "")
     proc:close()
@@ -308,12 +307,6 @@ local function generate_buildinfo(wks)
     local revNumber = assert(proc:read("*a")):gsub("%s+", "")
 
     print("Update " .. oldVersion .. " -> " .. gitDescribeOutputQuoted)
-
-    -- write to version.txt for preliminary updater
-    -- NOTE - remove this once we have a proper updater and proper release versioning
-    local versionFile = assert(io.open(wks.location .. "/version.txt", "w"))
-    versionFile:write(gitCommitHash)
-    versionFile:close()
 
     local defines = {
       "GIT_DESCRIBE",
@@ -797,10 +790,17 @@ filter("toolset:not msc*")
 linkoptions({ "-Wl,/subsystem:console" })
 filter({})
 
-files({ "./src/tests/**.cpp", "./src/common/trapshack/**.hpp", "./src/common/trapshack/**.cpp" })
+files({
+  "./src/tests/**.cpp",
+  "./src/common/trapshack/**.hpp",
+  "./src/common/trapshack/**.cpp",
+  "./src/common/utils/memory.cpp",
+  "./src/common/utils/nt.cpp",
+  "./src/common/utils/string.cpp",
+})
 includedirs({ "./src/common", "./src" })
 rapidjson.import()
-links({ "advapi32", "shell32" })
+links({ "advapi32", "shell32", "user32" })
 
 local tlsdll_proj = project("tlsdll")
 kind("SharedLib")

@@ -36,7 +36,7 @@ void set(const std::string &mode) {
   SetEnvironmentVariableA(VARIABLE, is_mode(mode) ? mode.c_str() : nullptr);
 }
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("start_mode");
 
   void post_unpack() override {

@@ -10,10 +10,10 @@
 #include "nat.hpp"
 #include "network.hpp"
 #include "network_password.hpp"
-#include "steam_transport.hpp"
 #include "party.hpp"
 #include "profile_infos.hpp"
 #include "scheduler.hpp"
+#include "steam_transport.hpp"
 #include "toast.hpp"
 #include "workshop/workshop.hpp"
 
@@ -275,7 +275,7 @@ template <utils::hook::detour *Hook> void sv_map_in_mode_stub() {
   bool leave_match = false;
   {
     const command::params_sv params{};
-    if (params.size() > 1 && game::is_client()) {
+    if (params.size() > 1) {
       leave_match = game::com::Com_IsInGame() && needs_usermaps_mod(params[1]);
       if (!game::com::Com_IsInGame() || leave_match) {
         mode = get_default_gamemode_config_for_map(params[1]);
@@ -625,7 +625,6 @@ void handle_connect_query_response(const bool success,
   const std::string playmode = info.get("playmode");
   const game::eModes mode =
       static_cast<game::eModes>(std::atoi(playmode.data()));
-  // const game::XUID xuid = strtoull(info.get("xuid").data(), nullptr, 16);
 
   // Stock maps have no usermap entry, so the id stays empty
   const game::ugc::OptionalUGCItemRef usermap_item =
@@ -635,9 +634,6 @@ void handle_connect_query_response(const bool success,
   const std::string addr_str = target.toString();
   scheduler::once(
       [=] {
-        // Always save latest address for mod reconnect (mod unload/reload)
-        workshop::set_pending_mod_reconnect(addr_str);
-
         if (mapname == "core_frontend" ||
             (workshop::check_valid_usermap_id(mapname, usermap_id, workshop_id,
                                               base_uri) &&
@@ -833,11 +829,6 @@ bool is_host(const game::net::netadr_t &addr) {
          network::are_addresses_equal(connect_host, addr);
 }
 
-uint16_t get_local_port() {
-  const uint16_t port = network::get_bound_port();
-  return port == 0 ? game::port() : port;
-}
-
 std::string get_server_hostname() {
   std::scoped_lock lock(hostname_mutex);
   return cached_server_hostname;
@@ -885,7 +876,7 @@ float live_get_gun_xp_scale_stub(
 }
 } // namespace
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("party");
 
   void post_unpack() override {
@@ -898,7 +889,7 @@ struct component final : client_component {
     live_get_gun_xp_scale_hook.create(game::live::Live_GetGunXPScale.get(),
                                       live_get_gun_xp_scale_stub);
 
-    utils::hook::jump(game::select(0x141ED9670, 0x0), &connect_stub);
+    utils::hook::jump(0x141ED9670_g, &connect_stub);
 
     network::on("infoResponse", handle_info_response);
 

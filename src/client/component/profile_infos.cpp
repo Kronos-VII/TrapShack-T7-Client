@@ -220,15 +220,13 @@ void add_profile_info(const game::XUID xuid, const profile_info &info) {
 
   profile_mapping.access([&](profile_map &profiles) { profiles[xuid] = info; });
 
-  if (game::is_client()) {
-    refresh_cached_profile(xuid);
-  }
+  refresh_cached_profile(xuid);
 }
 
 void request_profile_infos(std::vector<game::XUID> &xuids) {
   const game::XUID own_xuid = steam::SteamUser()->GetSteamID().bits;
   std::erase(xuids, own_xuid);
-  if (!xuids.empty() && game::is_client()) {
+  if (!xuids.empty()) {
     // Each profile is sent once when its player joins, so one lost on the way
     // never arrives. Ask the server again for the ones the game is missing.
     scheduler::once(
@@ -263,12 +261,10 @@ void distribute_profile_infos_to_user(const game::net::netadr_t &addr) {
     }
   });
 
-  if (!game::is_server()) {
-    const std::optional<profile_info> info = get_profile_info();
-    if (info) {
-      distribute_profile_info_to_user(
-          addr, steam::SteamUser()->GetSteamID().bits, *info);
-    }
+  const std::optional<profile_info> info = get_profile_info();
+  if (info) {
+    distribute_profile_info_to_user(addr, steam::SteamUser()->GetSteamID().bits,
+                                    *info);
   }
 }
 
@@ -337,16 +333,14 @@ struct component final : generic_component {
   void post_unpack() override {
     scheduler::loop(clean_cached_profile_infos, scheduler::pipeline::main, 5s);
 
-    if (game::is_client()) {
-      PCache_GetPublicProfilesSuccess_hook.create(
-          game::pcache::PCache_GetPublicProfilesSuccess.get(),
-          PCache_GetPublicProfilesSuccess_RefreshMissing);
-      PCache_GetPublicProfilesFailure_hook.create(
-          game::pcache::PCache_GetPublicProfilesFailure.get(),
-          PCache_GetPublicProfilesFailure_RefreshMissing);
-      PCache_Update_hook.create(game::pcache::PCache_Update.get(),
-                                PCache_Update_AlwaysInMatch);
-    }
+    PCache_GetPublicProfilesSuccess_hook.create(
+        game::pcache::PCache_GetPublicProfilesSuccess.get(),
+        PCache_GetPublicProfilesSuccess_RefreshMissing);
+    PCache_GetPublicProfilesFailure_hook.create(
+        game::pcache::PCache_GetPublicProfilesFailure.get(),
+        PCache_GetPublicProfilesFailure_RefreshMissing);
+    PCache_Update_hook.create(game::pcache::PCache_Update.get(),
+                              PCache_Update_AlwaysInMatch);
 
     network::on("profileInfoRequest", [](const game::net::netadr_t &address,
                                          const network::data_view &data,
@@ -369,34 +363,32 @@ struct component final : generic_component {
       }
     });
 
-    if (game::is_client()) {
-      network::on("profileInfo", [](const game::net::netadr_t &server,
-                                    const network::data_view &data,
-                                    game::LocalClientNum_t clientNum) {
-        const bool from_lobby_peer = nat::is_lobby_peer(server);
-        if (!from_lobby_peer && !party::is_host(server)) {
-          return;
-        }
+    network::on("profileInfo", [](const game::net::netadr_t &server,
+                                  const network::data_view &data,
+                                  game::LocalClientNum_t clientNum) {
+      const bool from_lobby_peer = nat::is_lobby_peer(server);
+      if (!from_lobby_peer && !party::is_host(server)) {
+        return;
+      }
 
-        utils::byte_buffer buffer(data);
+      utils::byte_buffer buffer(data);
 
-        std::string final_packet{};
-        if (game::fragment_handler::handle(server, buffer, final_packet)) {
-          buffer = utils::byte_buffer(final_packet);
-          const game::XUID xuid = buffer.read<game::XUID>();
-          const profile_info info(buffer);
+      std::string final_packet{};
+      if (game::fragment_handler::handle(server, buffer, final_packet)) {
+        buffer = utils::byte_buffer(final_packet);
+        const game::XUID xuid = buffer.read<game::XUID>();
+        const profile_info info(buffer);
 
-          add_profile_info(xuid, info);
-          if (from_lobby_peer) {
-            for (const game::net::netadr_t &peer : nat::get_lobby_peers()) {
-              if (!network::are_addresses_equal(peer, server)) {
-                distribute_profile_info_to_user(peer, xuid, info);
-              }
+        add_profile_info(xuid, info);
+        if (from_lobby_peer) {
+          for (const game::net::netadr_t &peer : nat::get_lobby_peers()) {
+            if (!network::are_addresses_equal(peer, server)) {
+              distribute_profile_info_to_user(peer, xuid, info);
             }
           }
         }
-      });
-    }
+      }
+    });
   }
 };
 } // namespace profile_infos

@@ -165,26 +165,24 @@ public:
         "db_logMissingAssets", false, game::dvarFlags_e::NONE,
         "Print every asset that couldn't be found");
 
-    if (game::is_client()) {
-      command::add("DB_FreeUnusedResources", [](const command::params &params) {
-        if (!workshop::are_xzones_loading()) {
-          game::db::load::DB_FreeUnusedResources(std::atoi(params.get(1)) != 0,
-                                                 std::atoi(params.get(2)) != 0);
-        }
-      });
+    command::add("DB_FreeUnusedResources", [](const command::params &params) {
+      if (!workshop::are_xzones_loading()) {
+        game::db::load::DB_FreeUnusedResources(std::atoi(params.get(1)) != 0,
+                                               std::atoi(params.get(2)) != 0);
+      }
+    });
 
-      scheduler::schedule(
-          [] {
-            if (com::Com_IsRunningUILevel()) {
-              utils::thread::create_named_thread("Mode Preload",
-                                                 preload_mode_files)
-                  .detach();
-              return scheduler::COND_END;
-            }
-            return scheduler::COND_CONTINUE;
-          },
-          scheduler::pipeline::main, 1s);
-    }
+    scheduler::schedule(
+        [] {
+          if (com::Com_IsRunningUILevel()) {
+            utils::thread::create_named_thread("Mode Preload",
+                                               preload_mode_files)
+                .detach();
+            return scheduler::COND_END;
+          }
+          return scheduler::COND_CONTINUE;
+        },
+        scheduler::pipeline::main, 1s);
   }
 };
 } // namespace db

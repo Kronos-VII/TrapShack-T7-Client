@@ -133,11 +133,4 @@ content_info usermap_content(const std::string_view &mapname) {
              : content_info{};
 }
 
-content_info loaded_mod_content() {
-  return mod_content(get_mod_publisher_id());
-}
-
-content_info loaded_usermap_content() {
-  return zone_content(game::ugc::active_usermap->absolutePathZoneFiles);
-}
 } // namespace workshop

@@ -250,9 +250,9 @@ void request_lobby(const game::net::netadr_t &host, const std::string &token,
                  to_hex(own->serializedAdr.addrBuff,
                         sizeof(own->serializedAdr.addrBuff)) +
                  " " + network_password::get_password_hash_string(),
-      .expires = now + (steam_transport::steam_id_of(host)
-                            ? STEAM_JOIN_TIMEOUT
-                            : DIRECT_JOIN_TIMEOUT),
+      .expires =
+          now + (steam_transport::steam_id_of(host) ? STEAM_JOIN_TIMEOUT
+                                                    : DIRECT_JOIN_TIMEOUT),
       .next_send = now + 1s,
       .fallback = std::move(fallback),
   };
@@ -485,19 +485,18 @@ std::string current_party_status() {
                      lobby, game::lobby::LobbyClientType::LOCAL) +
                      game::lobby::LobbyHost_GetClientCount(
                          lobby, game::lobby::LobbyClientType::REMOTE));
-  const int32_t limit =
-      game::get_dvar_int("party_maxplayers").value_or(0);
+  const int32_t limit = game::get_dvar_int("party_maxplayers").value_or(0);
   const game::eModes mode = game::com::Com_SessionMode_GetMode();
   return trapshack::make_party_status({
       .mode = mode == game::eModes::ZOMBIES    ? "zm"
               : mode == game::eModes::CAMPAIGN ? "cp"
                                                : "mp",
-      .map = std::string(
-          game::get_dvar_string(in_match ? "mapname" : "ui_mapname")
-              .value_or("")),
+      .map =
+          std::string(game::get_dvar_string(in_match ? "mapname" : "ui_mapname")
+                          .value_or("")),
       .players = players,
-      .max_players = std::max(players, static_cast<uint32_t>(
-                                           std::max(limit, 0))),
+      .max_players =
+          std::max(players, static_cast<uint32_t>(std::max(limit, 0))),
       .in_match = in_match,
   });
 }
@@ -530,8 +529,7 @@ void send_planned_invites() {
     return;
   }
   // The menus may still be switching lobbies right after the start.
-  const auto settle =
-      lobby_host_info(game::lobby::LobbyType::GAME) ? 4s : 15s;
+  const auto settle = lobby_host_info(game::lobby::LobbyType::GAME) ? 4s : 15s;
   if (lobby_since == std::chrono::steady_clock::time_point{})
     lobby_since = now;
   if (now - lobby_since < settle)
@@ -594,17 +592,16 @@ void receive_lobby_join(const game::net::netadr_t &sender,
     if (joinable_lobby().empty())
       return;
   } else {
-    const auto answer = trapshack::check_door(
-        {open_token, invite_token,
-         network_password::get_password_hash_string()},
-        parts[0], parts[2]);
+    const auto answer =
+        trapshack::check_door({open_token, invite_token,
+                               network_password::get_password_hash_string()},
+                              parts[0], parts[2]);
     if (answer != trapshack::lobby_answer::allowed) {
       if (valid_token(parts[0])) {
-        const char *reason = answer == trapshack::lobby_answer::closed
-                                 ? " closed"
-                             : answer == trapshack::lobby_answer::wrong_password
-                                 ? " password"
-                                 : " expired";
+        const char *reason =
+            answer == trapshack::lobby_answer::closed           ? " closed"
+            : answer == trapshack::lobby_answer::wrong_password ? " password"
+                                                                : " expired";
         network::send(sender, "lobbyDenied", parts[0] + reason);
       }
       return;
@@ -651,9 +648,8 @@ void receive_lobby_join(const game::net::netadr_t &sender,
                                    sizeof(host->serializedAdr.addrBuff)),
                             to_hex(&host->secId, sizeof(host->secId)),
                             to_hex(&host->secKey, sizeof(host->secKey)),
-                            game_lobby ? "game" : "party",
-                            content.mod, content.map,
-                            content.usermap_id, host->name));
+                            game_lobby ? "game" : "party", content.mod,
+                            content.map, content.usermap_id, host->name));
 }
 
 bool from_lobby_request(const game::net::netadr_t &sender,
@@ -727,8 +723,8 @@ void receive_lobby_denied(const game::net::netadr_t &sender,
                           const network::data_view &data,
                           game::LocalClientNum_t) {
   const std::vector<std::string> parts = fields(payload_string(data));
-  if (parts.size() != 2 || !network::are_addresses_equal(
-                               sender, lobby_joining.host) ||
+  if (parts.size() != 2 ||
+      !network::are_addresses_equal(sender, lobby_joining.host) ||
       !from_lobby_request(sender, parts[0]))
     return;
   game_join_fallback = {};
@@ -832,7 +828,8 @@ void begin_join(const trapshack::invite &target) {
 }
 
 bool rejoin_friend(const uint64_t steam_id) {
-  // A closed party has no public token, but the invite we came with still works.
+  // A closed party has no public token, but the invite we came with still
+  // works.
   if (joined && steam_id && steam_id == joining_friend) {
     begin_join({.host_id = steam_id, .token = joined->token});
     return true;
@@ -845,7 +842,7 @@ bool is_joined_host(const game::net::netadr_t &address) {
 }
 
 std::string joinable_lobby() {
-  if (hosting_match() || game::is_server()) {
+  if (hosting_match()) {
     return lobby_host_info(game::lobby::LobbyType::GAME) ? "game" : "";
   }
   const bool joinable = open_to_friends || !invite_token.empty();
@@ -970,10 +967,6 @@ public:
     dw_get_connection_status_hook.create(game::dw::dwGetConnectionStatus.get(),
                                          dw_get_connection_status_stub);
     network::on("lobbyJoin", receive_lobby_join);
-
-    if (game::is_server()) {
-      return;
-    }
 
     scheduler::once(
         [] {

@@ -16,7 +16,6 @@ extern std::atomic<bool> launcher_downloading;
 
 bool is_any_download_active();
 
-bool is_xzone_loaded(const char *zone_name);
 bool are_xzones_loading();
 
 int get_workshop_retry_attempts();
@@ -39,8 +38,6 @@ struct content_info {
 };
 content_info mod_content(const std::string_view &id);
 content_info usermap_content(const std::string_view &mapname);
-content_info loaded_mod_content();
-content_info loaded_usermap_content();
 bool mod_switch_requires_fs_reinitialization(
     const std::string_view &current_mod, const std::string_view &new_mod);
 bool mod_load_requires_fs_reinitialization(std::string_view &mod_name);
@@ -48,9 +45,6 @@ void setup_same_mod_as_host(game::LocalClientNum_t localClientNum,
                             const std::string_view &usermap,
                             const std::string_view &mod,
                             bool force_fs_reinit = false);
-
-void set_pending_mod_reconnect(const std::string_view &address);
-std::string get_pending_mod_reconnect();
 
 void set_pending_download_reconnect(const std::string_view &address);
 std::string get_pending_download_reconnect();

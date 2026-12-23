@@ -21,16 +21,8 @@ std::mutex &get_command_map_mutex() {
 }
 
 using command_map = std::unordered_map<std::string, command_param_function>;
-using sv_command_map =
-    std::unordered_map<std::string, sv_command_param_function>;
-
 command_map &get_command_map() {
   static command_map command_map{};
-  return command_map;
-}
-
-sv_command_map &get_sv_command_map() {
-  static sv_command_map command_map{};
   return command_map;
 }
 
@@ -39,17 +31,6 @@ void execute_custom_command() {
   const std::string command = utils::string::to_lower(params[0]);
 
   command_map &map = get_command_map();
-
-  if (map.contains(command)) {
-    map[command](params);
-  }
-}
-
-void execute_custom_sv_command() {
-  const params_sv params{};
-  const std::string command = utils::string::to_lower(params[0]);
-
-  sv_command_map &map = get_sv_command_map();
 
   if (map.contains(command)) {
     map[command](params);
@@ -181,29 +162,6 @@ void add(const std::string &command, command_param_function function) {
   cmd_function->autoComplete = 1;
 }
 
-void add_sv(const std::string &command, sv_command_param_function function) {
-  const std::string lower_command = utils::string::to_lower(command);
-
-  sv_command_map &map = get_sv_command_map();
-  const bool is_registered = map.contains(lower_command);
-
-  map[lower_command] = std::move(function);
-
-  if (is_registered) {
-    return;
-  }
-
-  utils::memory::allocator &allocator = *utils::memory::get_allocator();
-  const char *cmd_string = allocator.duplicate_string(command);
-
-  game::cmd::Cmd_AddCommandInternal(
-      cmd_string, game::cmd::Stub,
-      allocator.allocate<game::cmd::cmd_function_s>());
-  game::cmd::Cmd_AddServerCommandInternal(
-      cmd_string, execute_custom_sv_command,
-      allocator.allocate<game::cmd::cmd_function_s>());
-}
-
 std::vector<std::string> get_registered_command_names() {
   std::scoped_lock lock(get_command_map_mutex());
 
@@ -256,17 +214,14 @@ struct component final : generic_component {
 
   void post_unpack() override {
     // Disable whitelist
-    utils::hook::jump(game::select(0x1420E20E0, 0x1404F9CD0),
-                      update_whitelist_stub);
+    utils::hook::jump(0x1420E20E0_g, update_whitelist_stub);
 
     handle_missing_command_hook.create(
         game::cmd::Cmd_HandleMissingCommand.get(), handle_missing_command_stub);
 
     add("savegamerprofilestats", [] {});
 
-    if (!game::is_server()) {
-      register_client_compatibility_commands();
-    }
+    register_client_compatibility_commands();
   }
 };
 } // namespace command

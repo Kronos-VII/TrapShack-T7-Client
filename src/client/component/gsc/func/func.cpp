@@ -144,22 +144,6 @@ CScr_GetMethodReverseLookup_SearchCustom(BuiltinMethod method) {
   return CScr_GetMethodReverseLookup_hook.invoke<ScrVarCanonicalName_t>(method);
 }
 
-void PlayerCmd_IsHost_DelegateToFirstClient(scriptInstance_t inst,
-                                            scr_entref_t *entref) {
-  if (entref->classnum == 0) {
-    const level::gentity_t *ent = level::entity(entref->u.entnum);
-    if (ent && ent->client) {
-      push(inst, ent->client->sess.cs.clientIndex == game::CLIENT_INDEX_0);
-    } else {
-      Scr_ObjectError(
-          SCRIPTINSTANCE_SERVER,
-          utils::string::va("entity %i is not a player", entref->u.entnum));
-    }
-  } else {
-    Scr_ObjectError(SCRIPTINSTANCE_SERVER, "not an entity");
-  }
-}
-
 } // namespace
 
 void Scr_StubFunc([[maybe_unused]] scriptInstance_t inst) {}
@@ -223,25 +207,6 @@ struct component final : generic_component {
 
     apply_bgb_hooks();
     apply_set_dvar_hook();
-
-    /*
-      In dedicated server, there is no host player.
-
-      This breaks custom maps and mods that require the host player to configure
-      the game using an options menu before any clients are permitted to leave
-      the menu and begin the game.
-
-      This is generally fixed via map-specific GSC scripts that automatically
-      configure the game and close configuration menus.
-
-      To ensure these maps allow game configuration by _one_ player by default,
-      the following hook modifies the `ishost` builtin function to return
-      \`true\` if the player has `clientIndex` `0`, and false otherwise.
-    */
-    if (game::is_server()) {
-      game::scr::builtin::table::player_methods->IsHost.actionFunc =
-          PlayerCmd_IsHost_DelegateToFirstClient;
-    }
   }
 };
 } // namespace func

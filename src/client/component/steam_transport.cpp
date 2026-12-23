@@ -59,10 +59,8 @@ void start() {
   trapshack::steam_session::start({
       .invite = [](uint64_t, const std::string &text) { accept_invite(text); },
       .allow_session = allow_session,
-      .message =
-          [](const uint64_t from, const uint8_t *data, const size_t size) {
-            incoming.push(from, data, size);
-          },
+      .message = [](const uint64_t from, const uint8_t *data,
+                    const size_t size) { incoming.push(from, data, size); },
   });
 }
 
@@ -70,8 +68,7 @@ void stop() { trapshack::steam_session::stop(); }
 
 bool owns(const sockaddr_in &address) {
   return address.sin_family == AF_INET &&
-         trapshack::address_table::is_virtual(
-             ntohl(address.sin_addr.s_addr));
+         trapshack::address_table::is_virtual(ntohl(address.sin_addr.s_addr));
 }
 
 int send(const char *data, const int size, const sockaddr_in &to) {
@@ -149,7 +146,7 @@ void pass_invite_to_child(const std::function<bool()> &start_child) {
     join(*value);
 }
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("steam_transport");
 
   void post_unpack() override {

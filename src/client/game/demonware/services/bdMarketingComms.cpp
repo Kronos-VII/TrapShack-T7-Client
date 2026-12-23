@@ -10,14 +10,12 @@ bdMarketingComms::bdMarketingComms() : service(104, "bdMarketingComms") {
 
 void bdMarketingComms::getMessages(service_server *server,
                                    [[maybe_unused]] byte_buffer *buffer) const {
-  // TODO:
   service_reply reply = server->create_reply(this->task_id());
   reply.send();
 }
 
 void bdMarketingComms::reportFullMessagesViewed(
     service_server *server, [[maybe_unused]] byte_buffer *buffer) const {
-  // TODO:
   service_reply reply = server->create_reply(this->task_id());
   reply.send();
 }

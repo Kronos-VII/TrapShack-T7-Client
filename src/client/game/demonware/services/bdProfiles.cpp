@@ -67,42 +67,36 @@ void bdProfiles::setPublicInfo(service_server *server,
 
 void bdProfiles::getPrivateInfo(service_server *server,
                                 byte_buffer * /*buffer*/) const {
-  // TODO:
   service_reply reply = server->create_reply(this->task_id());
   reply.send();
 }
 
 void bdProfiles::setPrivateInfo(service_server *server,
                                 byte_buffer * /*buffer*/) const {
-  // TODO:
   service_reply reply = server->create_reply(this->task_id());
   reply.send();
 }
 
 void bdProfiles::deleteProfile(service_server *server,
                                byte_buffer * /*buffer*/) const {
-  // TODO:
   service_reply reply = server->create_reply(this->task_id());
   reply.send();
 }
 
 void bdProfiles::setPrivateInfoByUserID(service_server *server,
                                         byte_buffer * /*buffer*/) const {
-  // TODO:
   service_reply reply = server->create_reply(this->task_id());
   reply.send();
 }
 
 void bdProfiles::getPrivateInfoByUserID(service_server *server,
                                         byte_buffer * /*buffer*/) const {
-  // TODO:
   service_reply reply = server->create_reply(this->task_id());
   reply.send();
 }
 
 void bdProfiles::setPublicInfoByUserID(service_server *server,
                                        byte_buffer * /*buffer*/) const {
-  // TODO:
   service_reply reply = server->create_reply(this->task_id());
   reply.send();
 }

@@ -29,20 +29,6 @@
 #include <game/utils.hpp>
 
 namespace getinfo {
-template <typename T> int get_client_count(T *client_states) {
-  if (client_states == nullptr) {
-    return 0;
-  }
-
-  int32_t count = 0;
-  for (int32_t i = 0; i < game::get_com_maxclients(); ++i) {
-    if (client_states[i].client_state > 0) {
-      ++count;
-    }
-  }
-
-  return count;
-}
 
 bool is_host() { return game::server_running(); }
 
@@ -100,10 +86,7 @@ struct component final : generic_component {
         we should register a new `sv_motd` dvar.
       */
       // info.set("sv_motd", get_dvar_string("sv_motd"));
-      info.set("description",
-               game::is_server()
-                   ? game::get_live_steam_server_description().value_or("")
-                   : "");
+      info.set("description", "");
       info.set("xuid", utils::string::va("%llX", auth::get_guid()));
       info.set("mapname", game::get_mapname().value_or(""));
       info.set("isPrivate", game::password().value_or("").empty() ? "0" : "1");
@@ -119,7 +102,7 @@ struct component final : generic_component {
       info.set("sv_running", game::server_running() ? "1" : "0");
       info.set("xpscale", std::format("{}", game::xp_scale()));
       info.set("gunxpscale", std::format("{}", game::gun_xp_scale()));
-      info.set("dedicated", game::is_server() ? "1" : "0");
+      info.set("dedicated", "0");
       info.set("lobby", nat::joinable_lobby());
       info.set("hc",
                std::to_string(game::com::gts::Com_GametypeSettings_GetUInt(

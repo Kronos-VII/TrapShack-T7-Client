@@ -685,24 +685,11 @@ void show_error_popup(const std::string &text) {
       scheduler::pipeline::main);
 }
 
-void notify_players(const std::string &message) {
-  if (!game::is_server() || !game::log_script_errors()) {
-    return;
-  }
-  game::foreach_connected_client([&](game::sv::client_s &client) {
-    network::send(client.address, "serverError", message);
-  });
-}
-
 namespace {
 void drop_with_report(const char *file, const int32_t line,
                       const report &report) {
   print_report(report, {});
-  const std::string reason =
-      !game::is_server() || game::script_debug()
-          ? report_text(report, {})
-          : "The server stopped because of a script error.";
-  notify_players(reason);
+  const std::string reason = report_text(report, {});
   game::com::Com_Error_(file, line, game::errorParm::DROP, "\x15%s",
                         reason.c_str());
 }
@@ -765,10 +752,7 @@ void Com_Error_ScriptRuntime(const char *file, const int32_t line,
                              const char *source, const int32_t source_line) {
   const report runtime =
       build_runtime_report(active_instance, error, detail, extra, source);
-  if (game::is_server()) {
-    drop_with_report(file, line, runtime);
-    return;
-  }
+
   print_report(runtime, {});
   if (game::com::Com_IsInGame()) {
     show_error_popup(runtime.text);
@@ -854,19 +838,16 @@ struct component final : generic_component {
 
     ReportObjLinkError_hook.create(ReportObjLinkError,
                                    ReportObjLinkError_Report);
-    if (game::is_client()) {
-      ReportObjLinkError2_hook.create(ReportObjLinkError2,
-                                      ReportObjLinkError_Report);
-      network::on(
-          "serverError",
-          [](const game::net::netadr_t &from, const network::data_view &data,
-             const game::LocalClientNum_t localClientNum) {
-            if (network::are_addresses_equal(
-                    from, party::get_connected_server(localClientNum))) {
-              show_error_popup(std::string(data.begin(), data.end()));
-            }
-          });
-    }
+    ReportObjLinkError2_hook.create(ReportObjLinkError2,
+                                    ReportObjLinkError_Report);
+    network::on("serverError", [](const game::net::netadr_t &from,
+                                  const network::data_view &data,
+                                  const game::LocalClientNum_t localClientNum) {
+      if (network::are_addresses_equal(
+              from, party::get_connected_server(localClientNum))) {
+        show_error_popup(std::string(data.begin(), data.end()));
+      }
+    });
   }
 };
 } // namespace script_error

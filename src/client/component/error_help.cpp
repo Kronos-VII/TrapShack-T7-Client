@@ -207,7 +207,8 @@ constexpr char HELP_GAME_MISMATCH[] =
 constexpr char HELP_CONFIGSTRING_MISMATCH[] =
     "^1Your game and the server disagree about the match data (models, "
     "effects or settings).\n^3Fix: ^7Your game and the server are probably "
-    "not on the same TrapShack version or mod files. Update TrapShack, load the same "
+    "not on the same TrapShack version or mod files. Update TrapShack, load "
+    "the same "
     "mod as the server, or join another server.";
 constexpr char HELP_RELIABLE_CYCLED_OUT[] =
     "^1The server sent updates faster than your game could confirm them, so "
@@ -254,10 +255,8 @@ void Sys_Error_WithHelp(const char *fmt, const Args... args) {
 }
 
 template <typename Stub>
-void hook_calls(const std::initializer_list<uintptr_t> client_sites,
-                const std::initializer_list<uintptr_t> server_sites,
-                Stub *stub) {
-  for (const uintptr_t site : game::is_server() ? server_sites : client_sites) {
+void hook_calls(const std::initializer_list<uintptr_t> sites, Stub *stub) {
+  for (const uintptr_t site : sites) {
     utils::hook::call(game::relocate(site), stub);
   }
 }
@@ -558,111 +557,84 @@ struct component final : generic_component {
   DEFINE_COMPONENT_NAME("error_help");
 
   void post_unpack() override {
-    if (game::is_client()) {
-      utils::hook::set<uint8_t>(0x1420EBA93_g, 0xEB);
-      utils::hook::jump(0x14135CAB9_g, Com_Error_ServerTimeout);
-      utils::hook::jump(0x142245108_g,
-                        static_cast<void (*)(const char *, int32_t,
-                                             game::errorParm, const char *)>(
-                            Com_Error_WithHelp<HELP_CONFIGSTRING_MISMATCH>));
-      hook_calls({0x14131FCBD}, {},
-                 Com_Error_WithHelp<HELP_RELIABLE_CYCLED_OUT>);
-      hook_calls({0x14134CAE2}, {}, Com_Error_ServerDisconnected);
-      ui_error_popup_hook.create(game::ui::UI_OpenErrorPopupWithMessage,
-                                 ui_error_popup_stub);
-      cl_check_clientfield_checksum_hook.create(
-          game::cl::CL_CheckClientFieldChecksum.get(),
-          cl_check_clientfield_checksum_stub);
-      utils::hook::call(
-          game::bg::BG_PrintClientFieldMismatches_PrintfCall.get(),
-          clientfield_mismatches_printf);
-    }
+    utils::hook::set<uint8_t>(0x1420EBA93_g, 0xEB);
+    utils::hook::jump(0x14135CAB9_g, Com_Error_ServerTimeout);
+    utils::hook::jump(0x142245108_g,
+                      static_cast<void (*)(const char *, int32_t,
+                                           game::errorParm, const char *)>(
+                          Com_Error_WithHelp<HELP_CONFIGSTRING_MISMATCH>));
+    hook_calls({0x14131FCBD}, Com_Error_WithHelp<HELP_RELIABLE_CYCLED_OUT>);
+    hook_calls({0x14134CAE2}, Com_Error_ServerDisconnected);
+    ui_error_popup_hook.create(game::ui::UI_OpenErrorPopupWithMessage,
+                               ui_error_popup_stub);
+    cl_check_clientfield_checksum_hook.create(
+        game::cl::CL_CheckClientFieldChecksum.get(),
+        cl_check_clientfield_checksum_stub);
+    utils::hook::call(game::bg::BG_PrintClientFieldMismatches_PrintfCall.get(),
+                      clientfield_mismatches_printf);
 
-    hook_calls({0x1414251A9}, {0x1401DA2BE}, Com_Error_ZoneNotFound);
-    hook_calls({0x141C46B19}, {0x140338B8E}, Com_Error_DirectX);
-    hook_calls({0x14141F84B}, {0x1401D48E0}, Com_Error_AssetLimit);
-    hook_calls({0x14141FF0A}, {0x1401D4FC2}, Com_Error_DefaultAsset);
-    hook_calls({0x141425CA3}, {0x1401DAE9C}, Sys_Error_DefaultAsset);
-    hook_calls({0x1413653DD}, {0x140195DD7}, Com_Error_GameSettings);
-    hook_calls({0x1420E08C5}, {}, Com_Error_MissingConfig);
-    hook_calls({0x14141FEC2}, {}, Com_Error_MissingBsp);
+    hook_calls({0x1414251A9}, Com_Error_ZoneNotFound);
+    hook_calls({0x141C46B19}, Com_Error_DirectX);
+    hook_calls({0x14141F84B}, Com_Error_AssetLimit);
+    hook_calls({0x14141FF0A}, Com_Error_DefaultAsset);
+    hook_calls({0x141425CA3}, Sys_Error_DefaultAsset);
+    hook_calls({0x1413653DD}, Com_Error_GameSettings);
+    hook_calls({0x1420E08C5}, Com_Error_MissingConfig);
+    hook_calls({0x14141FEC2}, Com_Error_MissingBsp);
     hook_calls(
         {0x141B68E31, 0x141B755A3, 0x141B75A53, 0x141B75C53},
-        {0x140305CDE, 0x140308AB6, 0x140308F76, 0x140309176},
         Com_Error_WithHelp<HELP_CONFIGSTRING_OVERFLOW, int32_t, const char *>);
-    hook_calls({0x141B750D2}, {0x1403085F7},
-               Com_Error_WithHelp<HELP_NO_FREE_ENTITIES>);
-    hook_calls({0x141B752B5}, {0x1403087D8},
-               Com_Error_WithHelp<HELP_NO_FREE_ENTITIES>);
-    hook_calls({0x141062C74}, {0x14012422A},
-               Com_Error_WithHelp<HELP_NO_FREE_ENTITIES>);
-    hook_calls({0x1420F561B, 0x1420F5C26}, {0x1405087A1, 0x140508D7B},
+    hook_calls({0x141B750D2}, Com_Error_WithHelp<HELP_NO_FREE_ENTITIES>);
+    hook_calls({0x141B752B5}, Com_Error_WithHelp<HELP_NO_FREE_ENTITIES>);
+    hook_calls({0x141062C74}, Com_Error_WithHelp<HELP_NO_FREE_ENTITIES>);
+    hook_calls({0x1420F561B, 0x1420F5C26},
                Com_Error_WithHelp<HELP_NO_FREE_ENTITIES>);
     hook_calls({0x1400A482C, 0x1400A493C, 0x1400A4A5A, 0x1400A4B5C, 0x1400A4C6C,
                 0x1400A4D7C, 0x1400A4E8C, 0x1400A4F9C, 0x1400A50AC, 0x1400A6419,
                 0x1400A6569, 0x1400A66B9, 0x1400A6809, 0x1400A6959, 0x1400A6AA9,
                 0x1400A6BF9, 0x1400A6D49, 0x1400A6F43},
-               {0x1400431EF, 0x1400432F5, 0x14004377E, 0x140043988},
                Com_Error_WithHelp<HELP_ITEM_LIMIT, const char *, int32_t,
                                   const char *>);
     hook_calls({0x1412E953F, 0x1412E9691, 0x1412E9711, 0x1412E97C2, 0x1412E9842,
                 0x1412E98D1, 0x1412E9A12, 0x1412E9A92, 0x1412E9D82, 0x1412E9DFA,
                 0x1412E9E6C, 0x1412E9FE4, 0x1412EA07C, 0x1412EC8A4},
-               {0x14016ED9F, 0x14016EEF1, 0x14016F092, 0x14016F112, 0x14016F1A1,
-                0x14016F2E2, 0x14016F362, 0x14016F652, 0x14016F6CA, 0x14016F73C,
-                0x14016F8B4, 0x14016F94C, 0x140172254},
                Sys_Error_WithHelp<HELP_SCRIPT_STACK_OVERFLOW>);
-    hook_calls({0x1412D8A82, 0x1412D8B7A}, {0x140164EDE, 0x140164FDC},
+    hook_calls({0x1412D8A82, 0x1412D8B7A},
                Com_Error_WithHelp<HELP_SCRIPT_STRINGS>);
-    hook_calls(
-        {0x140093DF6, 0x141AA144B, 0x141AA1563, 0x141AA15E4, 0x141AA1665,
-         0x141AA16E6, 0x141AA1767, 0x141AA17E8, 0x141AA1869, 0x141AA18EA,
-         0x141AA196B, 0x141AA19EC, 0x141AA1A6D, 0x141AA1AEE, 0x141AA1B6F,
-         0x141AA1BF0, 0x141AA1C71, 0x141AA1CF2, 0x141AA1D73, 0x141AA1DF4,
-         0x141AA1EBD, 0x141AA1F3E, 0x141AA2513, 0x141AA25EF, 0x141AA2683,
-         0x141AA2717, 0x141AA27AB, 0x141AA285B, 0x141AA28F6, 0x141AA2993,
-         0x141AA2A27, 0x141AA2ABB, 0x141AA2B4F, 0x141AA2BE3, 0x141AA2C77,
-         0x141AA2D0B, 0x141AA2D9F, 0x141AA2E33, 0x141AA2EC7, 0x141AA2F5B,
-         0x141AA359E},
-        {0x140039219, 0x1402D710E, 0x1402D7226, 0x1402D72AA, 0x1402D732E,
-         0x1402D73B2, 0x1402D7436, 0x1402D74BA, 0x1402D753E, 0x1402D75C2,
-         0x1402D7646, 0x1402D76CA, 0x1402D774E, 0x1402D77D2, 0x1402D7856,
-         0x1402D78DA, 0x1402D795E, 0x1402D79E2, 0x1402D7A66, 0x1402D7AEA,
-         0x1402D7BB6, 0x1402D81A6, 0x1402D8292, 0x1402D8329, 0x1402D83C0,
-         0x1402D8457, 0x1402D850A, 0x1402D85A8, 0x1402D8648, 0x1402D86DF,
-         0x1402D8776, 0x1402D880D, 0x1402D88A4, 0x1402D893B, 0x1402D89D2,
-         0x1402D8A69, 0x1402D8B00, 0x1402D8B97, 0x1402D8C2E, 0x1402D9261},
-        Com_Error_WithHelp<HELP_MISSING_SCRIPT_FUNCTION, const char *,
-                           const char *>);
-    hook_calls({0x1416466F2}, {0x14026CCA7},
+    hook_calls({0x140093DF6, 0x141AA144B, 0x141AA1563, 0x141AA15E4, 0x141AA1665,
+                0x141AA16E6, 0x141AA1767, 0x141AA17E8, 0x141AA1869, 0x141AA18EA,
+                0x141AA196B, 0x141AA19EC, 0x141AA1A6D, 0x141AA1AEE, 0x141AA1B6F,
+                0x141AA1BF0, 0x141AA1C71, 0x141AA1CF2, 0x141AA1D73, 0x141AA1DF4,
+                0x141AA1EBD, 0x141AA1F3E, 0x141AA2513, 0x141AA25EF, 0x141AA2683,
+                0x141AA2717, 0x141AA27AB, 0x141AA285B, 0x141AA28F6, 0x141AA2993,
+                0x141AA2A27, 0x141AA2ABB, 0x141AA2B4F, 0x141AA2BE3, 0x141AA2C77,
+                0x141AA2D0B, 0x141AA2D9F, 0x141AA2E33, 0x141AA2EC7, 0x141AA2F5B,
+                0x141AA359E},
                Com_Error_WithHelp<HELP_MISSING_SCRIPT_FUNCTION, const char *,
                                   const char *>);
+    hook_calls({0x1416466F2}, Com_Error_WithHelp<HELP_MISSING_SCRIPT_FUNCTION,
+                                                 const char *, const char *>);
     hook_calls(
-        {0x1408F2BF4}, {0x1400E2AD9},
+        {0x1408F2BF4},
         Com_Error_WithHelp<HELP_GAME_MISMATCH, const char *, const char *>);
-    hook_calls({0x14135A241, 0x1421E9AA1}, {0x14017D7B4, 0x14052BCF6},
+    hook_calls({0x14135A241, 0x1421E9AA1},
                Com_Error_WithHelp<HELP_MISSING_MAP>);
-    hook_calls({0x14135CDC1}, {0x140191907},
-               Com_Error_WithHelp<HELP_MISSING_MOD>);
-    hook_calls({0x141423AA5}, {0x1401D8B2E},
-               Com_Error_WithHelp<HELP_ZONE_LIMIT>);
+    hook_calls({0x14135CDC1}, Com_Error_WithHelp<HELP_MISSING_MOD>);
+    hook_calls({0x141423AA5}, Com_Error_WithHelp<HELP_ZONE_LIMIT>);
     hook_calls({0x1425F2F25, 0x1425F3049, 0x1425F3455, 0x1425F357E, 0x1425F3BFA,
                 0x1426705E7},
-               {0x1406EAFFC},
                Com_Error_WithHelp<HELP_INVALID_FILE, const char *>);
     hook_calls(
-        {0x1420F2DF7}, {0x140507AE7},
+        {0x1420F2DF7},
         Sys_Error_WithHelp<HELP_DAMAGED_FASTFILE, const char *, const char *>);
-    hook_calls({0x1413F0009, 0x1413F05C5}, {0x1401A5340, 0x1401A58D7},
+    hook_calls({0x1413F0009, 0x1413F05C5},
                Com_Error_WithHelp<HELP_DAMAGED_FASTFILE, const char *>);
-    hook_calls({0x14224F266}, {},
-               Com_Error_WithHelp<HELP_OUT_OF_MEMORY, int64_t, int64_t, int64_t,
-                                  int64_t>);
-    hook_calls({0x14224F400}, {},
-               Com_Error_WithHelp<HELP_OUT_OF_MEMORY, int64_t, int64_t, int64_t,
-                                  int64_t>);
+    hook_calls({0x14224F266}, Com_Error_WithHelp<HELP_OUT_OF_MEMORY, int64_t,
+                                                 int64_t, int64_t, int64_t>);
+    hook_calls({0x14224F400}, Com_Error_WithHelp<HELP_OUT_OF_MEMORY, int64_t,
+                                                 int64_t, int64_t, int64_t>);
     hook_calls(
-        {0x1408F321B}, {0x1400E3185},
+        {0x1408F321B},
         Com_Error_WithHelp<HELP_LOCAL_ENTITY_LIMIT, int32_t, int32_t, int32_t>);
   }
 };

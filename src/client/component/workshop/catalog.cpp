@@ -511,7 +511,7 @@ void set_preview_cover(const std::string_view &id) {
   cover_id = id;
 }
 
-class catalog final : public client_component {
+class catalog final : public generic_component {
   DEFINE_COMPONENT_NAME("workshop_catalog");
 
 public:

@@ -158,7 +158,7 @@ bool transaction(const transactionBody_t &body) {
   return committed;
 }
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("local_db");
 
   void pre_destroy() override {

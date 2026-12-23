@@ -21,9 +21,8 @@ std::vector<std::unique_ptr<generic_component>> &get_components() {
   return *components;
 }
 
-std::vector<std::pair<registration_functor, component_type>> &
-get_registration_functors() {
-  static std::vector<std::pair<registration_functor, component_type>> functors;
+std::vector<registration_functor> &get_registration_functors() {
+  static std::vector<registration_functor> functors;
   return functors;
 }
 
@@ -40,26 +39,20 @@ void activate_component(std::unique_ptr<generic_component> component) {
 }
 } // namespace
 
-void register_component(registration_functor functor, component_type type) {
+void register_component(registration_functor functor) {
   if (!get_components().empty()) {
     throw std::runtime_error("Registration is too late");
   }
 
-  get_registration_functors().emplace_back(std::move(functor), type);
+  get_registration_functors().emplace_back(std::move(functor));
 }
 
-bool activate(bool server) {
-  static const bool res = [server] {
+bool activate() {
+  static const bool res = [] {
     try {
-      for (std::pair<registration_functor, component_type> &functor :
-           get_registration_functors()) {
-        if (functor.second == component_type::any ||
-            server == (functor.second == component_type::server)) {
-          activate_component(functor.first());
-        }
+      for (const registration_functor &functor : get_registration_functors()) {
+        activate_component(functor());
       }
-    } catch (premature_shutdown_trigger &) {
-      return false;
     } catch (const std::exception &e) {
       game::show_error(e.what());
       return false;
@@ -92,8 +85,6 @@ bool post_load() {
             component->name());
 #endif
       }
-    } catch (premature_shutdown_trigger &) {
-      return false;
     } catch (const std::exception &e) {
       game::show_error(e.what());
 #ifndef NDEBUG
@@ -195,5 +186,4 @@ void pre_destroy() {
   }
 }
 
-void trigger_premature_shutdown() { throw premature_shutdown_trigger(); }
 } // namespace component_loader

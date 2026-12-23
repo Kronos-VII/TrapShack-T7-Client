@@ -34,8 +34,6 @@ UGCItem *UGC_GetByPublisherId_Impl(ZoneType zoneType, const char *publisherId);
 inline uint32_t UGC_GetModCount() { return modsPool.count; }
 inline uint32_t UGC_GetUsermapCount() { return usermapsPool.count; }
 uint32_t UGC_GetCount_Impl(ZoneType zoneType);
-bool UGC_VerifyModVersion(const char *publisherId, uint32_t version);
-bool UGC_VerifyUsermapVersion(const char *publisherId, uint32_t version);
 bool UGC_VerifyVersion_Impl(ZoneType zoneType, const char *publisherId,
                             uint32_t version);
 UGCHash UGC_Hash(const char *str);

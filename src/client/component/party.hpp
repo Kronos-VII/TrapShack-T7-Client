@@ -21,11 +21,6 @@ game::net::netadr_t get_connected_server(
 
 bool is_host(const game::net::netadr_t &addr);
 
-void join_session(const game::net::netadr_t &addr, const std::string &hostname,
-                  uint64_t xuid, game::eModes mode);
-
-uint16_t get_local_port();
-
 std::string get_server_hostname();
 int get_server_max_clients();
 void clear_server_info();

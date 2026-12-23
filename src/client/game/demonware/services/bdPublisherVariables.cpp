@@ -10,7 +10,6 @@ bdPublisherVariables::bdPublisherVariables()
 
 void bdPublisherVariables::retrievePublisherVariables(
     service_server *server, byte_buffer * /*buffer*/) const {
-  // TODO:
   service_reply reply = server->create_reply(this->task_id());
   reply.send();
 }

@@ -71,9 +71,6 @@ bool execute_lua(const std::string &code) {
 
 void show_as(const std::string &state, const std::string &title,
              const std::string &description, const std::string &icon) {
-  if (game::is_server())
-    return;
-
   const auto escaped_state = escape_lua_string(state);
   const auto escaped_title = escape_lua_string(title);
   const auto escaped_description = escape_lua_string(description);
@@ -137,18 +134,6 @@ end
 } // namespace
 
 void patch_hud() { execute_lua(zombie_toast_patch); }
-
-void precache_icon(const std::string &material) {
-  const auto escaped = escape_lua_string(material);
-  const std::string code =
-      utils::string::va("pcall(function()\n"
-                        "  if Engine.PrecacheImage then\n"
-                        "    Engine.PrecacheImage(\"%s\")\n"
-                        "  end\n"
-                        "end)\n",
-                        escaped.c_str());
-  scheduler::once([code] { execute_lua(code); }, scheduler::pipeline::main);
-}
 
 void show(const std::string &title, const std::string &description,
           const std::string &icon) {

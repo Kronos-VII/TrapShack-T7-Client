@@ -3,7 +3,6 @@
 #include <utils/nt.hpp>
 
 namespace steam_proxy {
-const utils::nt::library &get_overlay_module();
 const char *get_player_name();
 
 struct subscribed_item {
@@ -23,14 +22,6 @@ void update_subscribed_items();
 void access_subscribed_items(
     const std::function<void(const subscribed_item_map &)> &callback);
 
-// friends
-void access_steam_friends(
-    const std::function<
-        void(const std::vector<std::pair<uint64_t, std::string>> &)> &callback);
 std::string get_pending_game_invite();
 std::string get_pending_game_invite(uint64_t *out_friend_id);
-bool set_rich_presence(const std::string &key, const std::string &value);
-void clear_rich_presence();
-uint64_t get_own_steam_id();
-void clear_invite_presence();
 } // namespace steam_proxy

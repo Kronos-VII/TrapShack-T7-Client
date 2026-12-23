@@ -31,7 +31,6 @@ public:
     return active_object_ ? active_object_->TranslateAccelerator(message)
                           : E_NOTIMPL;
   }
-  IOleInPlaceActiveObject *get_active_object() const { return active_object_; }
 
 private:
   CComPtr<IOleInPlaceActiveObject> active_object_;

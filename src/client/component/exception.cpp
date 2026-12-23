@@ -310,8 +310,7 @@ const char *thread_role() {
 
 std::string describe_scripts() {
   const std::string_view role = thread_role();
-  const bool server_thread =
-      role == "server" || (game::is_server() && role == "main");
+  const bool server_thread = role == "server";
 
   std::string report;
   for (const game::scr::scriptInstance_t inst :
@@ -323,8 +322,7 @@ std::string describe_scripts() {
 
     const bool client = inst == game::scr::SCRIPTINSTANCE_CLIENT;
     const char *name = client ? "CSC" : "GSC";
-    const bool crashing_thread =
-        client ? role == "main" && !game::is_server() : server_thread;
+    const bool crashing_thread = client ? role == "main" : server_thread;
     if (crashing_thread && state.executing) {
       report += std::format(
           "\nThe {} script{} was running when the game crashed, so a script "
@@ -421,12 +419,12 @@ bool ask_restart(const std::string &text,
 void display_error_dialog() {
   const std::string minidumps_out =
       (game::get_appdata_path() / "minidumps").string();
-  const std::string error_str = std::format(
-      "{}\n\nDetails: {} (0x{:08X}) at {:p} on the {} thread.\n\n"
-      "Crash dump saved in:\n{}",
-      crash_reason(), get_exception_string(exception_data.code),
-      exception_data.code, game::derelocate(exception_data.address),
-      thread_role(), minidumps_out);
+  const std::string error_str =
+      std::format("{}\n\nDetails: {} (0x{:08X}) at {:p} on the {} thread.\n\n"
+                  "Crash dump saved in:\n{}",
+                  crash_reason(), get_exception_string(exception_data.code),
+                  exception_data.code, game::derelocate(exception_data.address),
+                  thread_role(), minidumps_out);
 
   utils::thread::suspend_other_threads();
   show_mouse_cursor();
@@ -444,24 +442,7 @@ void display_error_dialog() {
   TerminateProcess(GetCurrentProcess(), exception_data.code);
 }
 
-void reset_state() {
-  if (game::is_server()) {
-    if (!is_game_thread()) {
-      display_error_dialog();
-    }
-
-    game::com::Com_Printf(
-        game::consoleChannel_e::CHANNEL_DONT_FILTER,
-        game::consoleLabel_e::DEFAULT, "Server crash: %s (0x%08X) at %s\n",
-        get_exception_string(exception_data.code), exception_data.code,
-        get_crash_module_info(exception_data.address).c_str());
-    script_error::notify_players("The server crashed.");
-    game::com::Com_Error(game::errorParm::DROP, "Server crashed");
-  } else {
-
-    display_error_dialog();
-  }
-}
+void reset_state() { display_error_dialog(); }
 
 size_t get_reset_state_stub() {
   static void *stub = utils::hook::assemble([](utils::hook::assembler &a) {
@@ -686,9 +667,6 @@ void write_minidump(const LPEXCEPTION_POINTERS exceptioninfo) {
   }
 }
 
-// Empty string used as fallback for null localization pointers
-char ui_localize_fallback[4] = "";
-
 std::string find_culprit(const std::vector<resolved_frame> &frames) {
   if (exception_data.code == EXCEPTION_IN_PAGE_ERROR) {
     return "Windows could not read part of the game from the disk.\nFix: "
@@ -702,8 +680,10 @@ std::string find_culprit(const std::vector<resolved_frame> &frames) {
   const utils::nt::library crashed =
       utils::nt::library::get_by_address(exception_data.address);
   if (crashed.get_ptr() == own.get_ptr()) {
-    return "This is a bug in the TrapShack client, not a problem with your PC or "
-           "game files.\nFix: Send the crash dump to whoever gave you TrapShack.";
+    return "This is a bug in the TrapShack client, not a problem with your PC "
+           "or "
+           "game files.\nFix: Send the crash dump to whoever gave you "
+           "TrapShack.";
   }
 
   std::vector<const void *> addresses{exception_data.address};
@@ -904,10 +884,11 @@ void show_fatal_error(const std::string &message) {
   if (!game::quiet_crash() && !game::is_headless()) {
     utils::thread::suspend_other_threads();
     show_mouse_cursor();
-    if (ask_restart(error_help::strip_colors(message) +
-                        "\n\nIf this keeps happening, restart your PC and verify "
-                        "the game files in TrapShack.",
-                    L"The game hit an error and has to close.")) {
+    if (ask_restart(
+            error_help::strip_colors(message) +
+                "\n\nIf this keeps happening, restart your PC and verify "
+                "the game files in TrapShack.",
+            L"The game hit an error and has to close.")) {
       restart_game();
     }
   }

@@ -335,7 +335,7 @@ void evaluate_ownership_state(const ownership_state state) {
 }
 } // namespace
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("steam_proxy");
 
   void post_load() override {
@@ -373,41 +373,6 @@ struct component final : client_component {
     return component_priority::steam_proxy;
   }
 };
-
-const utils::nt::library &get_overlay_module() { return steam_overlay_module; }
-
-bool set_rich_presence(const std::string &key, const std::string &value) {
-  if (steam_friends_real) {
-    try {
-      return steam_friends_real.invoke<bool>(43, key.c_str(), value.c_str());
-    } catch (...) {
-    }
-  }
-  if (client_friends) {
-    try {
-      return client_friends.invoke<bool>("SetRichPresence", launch_app_id,
-                                         key.c_str(), value.c_str());
-    } catch (...) {
-    }
-  }
-  return false;
-}
-
-void clear_rich_presence() {
-  if (steam_friends_real) {
-    try {
-      steam_friends_real.invoke<void>(44);
-      return;
-    } catch (...) {
-    }
-  }
-  if (client_friends) {
-    try {
-      client_friends.invoke<void>("ClearRichPresence", launch_app_id);
-    } catch (...) {
-    }
-  }
-}
 
 const char *get_player_name() {
   if (client_friends) {
@@ -532,44 +497,6 @@ void access_subscribed_items(
   subscribed_items.access(callback);
 }
 
-void access_steam_friends(
-    const std::function<void(
-        const std::vector<std::pair<uint64_t, std::string>> &)> &callback) {
-  std::vector<std::pair<uint64_t, std::string>> result;
-  try {
-    if (!client_friends) {
-      callback(result);
-      return;
-    }
-
-    const int count = client_friends.invoke<int>("GetFriendCount", 0x04);
-    if (count <= 0) {
-      callback(result);
-      return;
-    }
-
-    for (int i = 0; i < count; ++i) {
-      const unsigned long long id =
-          client_friends.invoke<uint64_t>("GetFriendByIndex", i, 0x04);
-      if (id == 0)
-        continue;
-
-      steam::steam_id sid{};
-      sid.bits = id;
-      const int state =
-          client_friends.invoke<int>("GetFriendPersonaState", sid);
-      if (state == 0)
-        continue;
-
-      const char *name =
-          client_friends.invoke<const char *>("GetFriendPersonaName", sid);
-      result.emplace_back(id, name ? name : "Unknown");
-    }
-  } catch (...) {
-  }
-  callback(result);
-}
-
 std::string get_pending_game_invite(uint64_t *out_friend_id) {
   if (out_friend_id)
     *out_friend_id = 0;
@@ -622,100 +549,6 @@ std::string get_pending_game_invite() {
   return get_pending_game_invite(nullptr);
 }
 
-uint64_t get_own_steam_id() {
-  const auto valid_individual_id = [](const uint64_t id) {
-    return (id >> 56) == 1 && ((id >> 52) & 0xF) == 1 &&
-           ((id >> 32) & 0xFFFFF) == 1 && (id & 0xFFFFFFFF) != 0;
-  };
-  const auto accept = [&](const uint64_t id) {
-    return valid_individual_id(id) ? id : uint64_t{};
-  };
-
-  // Prefer the active Steam client identity.
-  if (client_user) {
-    try {
-      unsigned long long id = client_user.invoke<uint64_t>("GetSteamID");
-      if (const uint64_t accepted = accept(id))
-        return accepted;
-    } catch (...) {
-    }
-  }
-
-  // Try SteamClient017 path
-  if (steam_client && global_user && steam_pipe) {
-    try {
-      steam::interface rc(static_cast<void *>(steam_client));
-      void *user_iface =
-          rc.invoke<void *>(5, global_user, steam_pipe, "SteamUser021");
-      if (user_iface) {
-        steam::interface su(user_iface);
-        // ISteamUser021: GetHSteamUser=0, BLoggedOn=1, GetSteamID=2.
-        const unsigned long long id = su.invoke<uint64_t>(2);
-        if (const uint64_t accepted = accept(id))
-          return accepted;
-      }
-    } catch (...) {
-    }
-  }
-
-  // Steam's ActiveUser registry value is the same identity displayed by the
-  // launcher as the Friend Code. It is safer than accepting an arbitrary
-  // value returned by a mismatched Steam interface revision.
-  HKEY key{};
-  if (RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Valve\\Steam\\ActiveProcess",
-                    0, KEY_READ, &key) == ERROR_SUCCESS) {
-    DWORD account_id{};
-    DWORD type{};
-    DWORD size = sizeof(account_id);
-    const LSTATUS result =
-        RegQueryValueExW(key, L"ActiveUser", nullptr, &type,
-                         reinterpret_cast<BYTE *>(&account_id), &size);
-    RegCloseKey(key);
-    if (result == ERROR_SUCCESS && type == REG_DWORD && account_id != 0) {
-      const unsigned long long id = 76561197960265728ULL + account_id;
-      if (const uint64_t accepted = accept(id))
-        return accepted;
-    }
-  }
-
-  // ActiveUser can be zero while Steam is starting or in offline mode.
-  try {
-    const std::filesystem::path path =
-        std::filesystem::path(steam::SteamAPI_GetSteamInstallPath()) /
-        "config" / "loginusers.vdf";
-    std::ifstream file(path, std::ios::binary);
-    if (file) {
-      const std::string data((std::istreambuf_iterator<char>(file)), {});
-      const std::regex account_block(
-          R"steam("([0-9]{17})"\s*\{([\s\S]*?)\})steam", std::regex::icase);
-      const std::regex most_recent(R"steam("MostRecent"\s*"1")steam",
-                                   std::regex::icase);
-      uint64_t first_valid{};
-      for (std::sregex_iterator it =
-               std::sregex_iterator(data.begin(), data.end(), account_block);
-           it != std::sregex_iterator(); ++it) {
-        const unsigned long long id =
-            std::strtoull((*it)[1].str().c_str(), nullptr, 10);
-        if (!valid_individual_id(id))
-          continue;
-        if (!first_valid)
-          first_valid = id;
-        if (std::regex_search((*it)[2].str(), most_recent))
-          return accept(id);
-      }
-      if (first_valid)
-        return accept(first_valid);
-    }
-  } catch (...) {
-  }
-
-  // Last resort: accept the emulated identity only if it is a real SteamID64.
-  const uint64_t emulated =
-      steam::SteamUser() ? steam::SteamUser()->GetSteamID().bits : 0;
-  return accept(emulated);
-}
-
-void clear_invite_presence() { set_rich_presence("trapshack_invite", ""); }
 } // namespace steam_proxy
 
 REGISTER_COMPONENT(steam_proxy::component)

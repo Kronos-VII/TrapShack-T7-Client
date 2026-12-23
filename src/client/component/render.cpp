@@ -65,13 +65,8 @@ public:
         game::r::R_StoreWindowSettings,
         R_StoreWindowSettings_AllowPositiveViewScale);
 
-    if (game::is_client()) {
-      ScrPlace_Init_hook.create(game::scr::place::ScrPlace_Init,
-                                ScrPlace_Init_FlaggedHook);
-    } else if (game::ultrawide()) {
-      scheduler::once(game::scr::place::ScrPlace_Init_Impl,
-                      scheduler::pipeline::main);
-    }
+    ScrPlace_Init_hook.create(game::scr::place::ScrPlace_Init,
+                              ScrPlace_Init_FlaggedHook);
   }
 };
 } // namespace render

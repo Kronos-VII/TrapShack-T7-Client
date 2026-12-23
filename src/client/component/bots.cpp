@@ -76,8 +76,8 @@ std::vector<BotName> load_bots_names() {
 
   std::string buffer;
   std::vector<BotName> bot_names;
-  if (utils::io::read_file(utils::nt::library{}.get_folder() / "trapshack/bots.txt",
-                           &buffer) &&
+  if (utils::io::read_file(
+          utils::nt::library{}.get_folder() / "trapshack/bots.txt", &buffer) &&
       !buffer.empty()) {
     std::vector<std::string> data = utils::string::split(buffer, '\n');
     for (std::string &entry : data) {
@@ -167,14 +167,11 @@ struct component final : generic_component {
   DEFINE_COMPONENT_NAME("bots");
 
   void post_unpack() override {
-    utils::hook::jump(game::select(0x141653B90, 0x1402732E0), get_bot_name);
-    utils::hook::call(game::select(0x1421EC547, 0x14052E53A),
-                      format_bot_string);
+    utils::hook::jump(0x141653B90_g, get_bot_name);
+    utils::hook::call(0x1421EC547_g, format_bot_string);
 
-    if (game::is_client()) {
-      utils::hook::jump(game::select(0x1416542A0, 0x0),
-                        get_bot_name); // SV_ZombieNameRandom
-    }
+    utils::hook::jump(0x1416542A0_g,
+                      get_bot_name); // SV_ZombieNameRandom
 
     command::add("spawnBot", [](const command::params &params) {
       game::trace("[Bot][spawnBot] called with argc: {}, getinfo::is_host: {}",

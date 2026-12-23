@@ -57,10 +57,8 @@ typedef game::vec4<uint8_t> int_color_t;
 template <size_t index>
 void patch_color(const uint8_t r, const uint8_t g, const uint8_t b,
                  const uint8_t a = 255) {
-  int_color_t *color_table =
-      reinterpret_cast<int_color_t *>(game::select(0x142F70E00, 0x0));
-  game::vec4_t *g_color_table =
-      reinterpret_cast<game::vec4_t *>(game::select(0x142F36D10, 0x0));
+  int_color_t *color_table = reinterpret_cast<int_color_t *>(0x142F70E00_g);
+  game::vec4_t *g_color_table = reinterpret_cast<game::vec4_t *>(0x142F36D10_g);
 
   color_table[index] = {.r = r, .g = g, .b = b, .a = a};
   g_color_table[index] = {
@@ -116,8 +114,7 @@ bool cl_get_client_name_stub(const game::LocalClientNum_t localClientNum,
   const std::string decoded = decode_backtick_colors(effective_name);
   utils::string::copy(buf, size, decoded.c_str());
 
-  if (_ReturnAddress() ==
-      reinterpret_cast<void *>(game::select(0x1406A7B56, 0x0))) {
+  if (_ReturnAddress() == reinterpret_cast<void *>(0x1406A7B56_g)) {
     return res;
   }
 
@@ -133,7 +130,7 @@ bool cl_get_client_name_stub(const game::LocalClientNum_t localClientNum,
 }
 } // namespace
 
-struct component final : client_component {
+struct component final : generic_component {
   DEFINE_COMPONENT_NAME("colors");
 
   void post_unpack() override {

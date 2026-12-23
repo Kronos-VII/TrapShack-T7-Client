@@ -275,7 +275,6 @@ def camos(n=1024):
     folds = 1 - np.abs(2 * swirl(n, 23, 0.7) - 1)
     smoke = stretch(s, 25, 99.7) ** 1.7 * 0.8 + stretch(folds, 55, 99.9) ** 3 * stretch(s, 15, 95) * 0.7
     made['matter_e.png'] = picture(np.repeat((smoke * 225)[..., None], 3, -1))
-    made['sparks_e.png'] = picture(np.repeat((stars(n, 520, 5) * 90)[..., None], 3, -1))
 
     # Red Nebula
     a, b = stretch(swirl(n, 31, 0.55), 1, 97), stretch(swirl(n, 47, 0.75, 4), 25, 99.5)

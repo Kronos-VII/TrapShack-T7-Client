@@ -55,12 +55,9 @@ private:
 
 using command_function = std::function<void()>;
 using command_param_function = std::function<void(const params &)>;
-using sv_command_param_function = std::function<void(const params_sv &)>;
 
 void add(const std::string &command, command_function function);
 void add(const std::string &command, command_param_function function);
-
-void add_sv(const std::string &command, sv_command_param_function function);
 
 std::vector<std::string> get_registered_command_names();
 size_t get_registered_command_count();

@@ -346,10 +346,6 @@ void *DB_AssetPoolAlloc_Impl(XAssetType type) {
   std::scoped_lock<std::mutex> asset_alloc_lock(asset_alloc_mutex);
 
   XAssetPool *pool = &s_assetPools->pools[+type];
-  if (game::is_server() && type == XAssetType::IMAGE) {
-    ++pool->itemAllocCount;
-    return pool->freeHead;
-  }
   if (pool->isSingleton) {
     return pool->pool;
   }
