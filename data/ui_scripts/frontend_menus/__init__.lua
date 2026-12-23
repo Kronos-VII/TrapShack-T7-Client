@@ -33,8 +33,19 @@ local function removePublicButtons(buttonTable)
     "CP_DOA_CREATE_PUBLIC_GAME",
     "CPZM_FIND_MATCH",
     "ZM_FIND_MATCH",
+    -- Ranked play, rankings and recorded films live on the official servers
+    "MP_ARENA",
+    "MP_ARENA_LEADERBOARD",
+    "THEATER_MP",
+    "THEATER_ZM",
   }) do
     utils.RemoveButton(buttonTable, CoD.LobbyButtons[name])
+  end
+  for index = #buttonTable, 1, -1 do
+    local id = buttonTable[index].customId
+    if id == "btnLeaderboards" or id == "btnLobbyLeaderboard" then
+      table.remove(buttonTable, index)
+    end
   end
 end
 
@@ -241,9 +252,9 @@ end
 local addCustomButtons = function(controller, menuId, buttonTable, isLeader)
   if menuId == LobbyData.UITargets.UI_MPLOBBYMAIN.id then
     utils.RemoveSpaces(buttonTable)
-    local theaterIndex = utils.GetButtonIndex(buttonTable, CoD.LobbyButtons.THEATER_MP)
-    if theaterIndex ~= nil then
-      utils.AddSpacer(buttonTable, theaterIndex - 1)
+    local storeIndex = utils.GetButtonIndex(buttonTable, CoD.LobbyButtons.STEAM_STORE)
+    if storeIndex ~= nil and storeIndex > 1 then
+      utils.AddSpacer(buttonTable, storeIndex - 1)
     end
   end
 
@@ -305,9 +316,6 @@ local addCustomButtons = function(controller, menuId, buttonTable, isLeader)
   end
 
   if menuId == LobbyData.UITargets.UI_ZMLOBBYONLINE.id then
-    utils.RemoveButton(buttonTable, CoD.LobbyButtons.THEATER_ZM)
-    utils.AddLargeButton(controller, buttonTable, CoD.LobbyButtons.THEATER_ZM)
-
     utils.RemoveSpaces(buttonTable)
     local bgbIndex = utils.GetButtonIndex(buttonTable, CoD.LobbyButtons.ZM_BUBBLEGUM_BUFFS)
     if bgbIndex ~= nil then

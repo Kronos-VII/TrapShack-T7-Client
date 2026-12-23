@@ -69,13 +69,15 @@ end
 local function modeTitle()
   if CoD.isCampaign then
     return "CAMPAIGN"
+  elseif CoD.isZombie then
+    return "ZOMBIES"
   end
   local mode = Engine.DvarString(nil, "ui_gametype")
   local ok, name = pcall(Engine.StructTableLookupString, "game_types", "name", mode, "name_ref_caps")
   if ok and name and name ~= "" then
     return upper(Engine.Localize(name))
   end
-  return CoD.isZombie and "ZOMBIES" or "MULTIPLAYER"
+  return "MULTIPLAYER"
 end
 
 -- The card at the start of the match says the same.
@@ -132,7 +134,43 @@ local function dressOverlay(menu, overlay)
   end)
 end
 
+-- Zombies and Campaign have the bar in the menu itself.
+local function placeContainer(container, above)
+  container:completeAnimation()
+  container:setLeftRight(true, true, LEFT, -LEFT)
+  container:setTopBottom(false, true, -46, -42)
+  container:setAlpha(1)
+  container:setPriority(above:getPriority() + 1)
+  container.setAlpha, container.beginAnimation = nothing, nothing
+  container.setLeftRight, container.setTopBottom = nothing, nothing
+  local seen = false
+  each(container, function(part)
+    if imageOf(part) == "uie_wipe" and not seen then
+      seen = true
+      part:setLeftRight(true, true, 0, 0)
+      part:setTopBottom(true, true, 0, 0)
+      part:setRGB(RED[1], RED[2], RED[3])
+      part.setLeftRight, part.setTopBottom, part.setRGB = nothing, nothing, nothing
+    else
+      hide(part)
+    end
+  end)
+end
+
 local function dress(menu, controller)
+  TrapShackMatchInfo.loading, TrapShackMatchInfo.shown = true, false
+  LUI.OverrideFunction_CallOriginalSecond(menu, "close", function()
+    TrapShackMatchInfo.loading = false
+  end)
+  -- A cinematic is a loading screen of its own.
+  local movie = false
+  each(menu, function(_, id)
+    movie = movie or id == "MovieSubtitles"
+  end)
+  if movie then
+    return
+  end
+
   local card = LUI.UIElement.new()
   card:setLeftRight(true, true, 0, 0)
   card:setTopBottom(true, true, 0, 0)
@@ -172,6 +210,10 @@ local function dress(menu, controller)
 
   local function settle()
     each(menu, function(child, id)
+      if id == "loadingBarContainer" and not child.tsPlaced and (CoD.isZombie or CoD.isCampaign) then
+        child.tsPlaced = true
+        placeContainer(child, card)
+      end
       if string.find(id, "^LoadingScreenOverlay") and not child.tsDressed then
         dressOverlay(menu, child)
         child:setPriority(card:getPriority() + 1)
@@ -180,11 +222,6 @@ local function dress(menu, controller)
   end
   settle()
   menu:addElement(LUI.UITimer.newElementTimer(16, false, settle))
-
-  TrapShackMatchInfo.loading, TrapShackMatchInfo.shown = true, false
-  LUI.OverrideFunction_CallOriginalSecond(menu, "close", function()
-    TrapShackMatchInfo.loading = false
-  end)
 end
 
 TrapShackLoadingLook = function(menu, controller)

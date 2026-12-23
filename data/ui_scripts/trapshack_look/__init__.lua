@@ -1,6 +1,9 @@
 -- The TrapShack menus: moving backgrounds, buttons, headings and hints.
 -- Loaded after the scripts that add buttons, so that it sees all of them.
 if not CoD.isFrontend or not CoD.LobbyButtons or not game or not game.showmenuscene then
+  if CoD.isFrontend then
+    print("TrapShack menus not shown: lobby buttons " .. tostring(CoD.LobbyButtons) .. ", game " .. tostring(game))
+  end
   return
 end
 if not Engine.DvarBool(nil, "trapshack_menuLook") then
@@ -41,7 +44,7 @@ local LAYOUTS = {
     logo = { 92, 78, 628, 362 },
   },
   -- Private lobbies have more buttons and no big logo.
-  lobby = { left = 40, top = 196, width = 300, pitch = 40, text = 26, bottom = 474 },
+  lobby = { left = 40, top = 196, width = 300, pitch = 40, text = 26, bottom = 436 },
 }
 
 local ICONS = {
@@ -279,7 +282,7 @@ local function optionsButton()
   }
 end
 
--- Not part of this menu: the client has no store, and playing offline needs no
+-- Not part of this menu: the store is under Multiplayer, and playing offline needs no
 -- lobby of its own. Bonus modes are with the campaign.
 local MAIN_WITHOUT = { "btnSteamStore", "btnStore", "btnPlayLocal", "btnBonusModes" }
 
@@ -556,6 +559,10 @@ local function styleFooter(menu)
   end
   menu.tsNat = childNamed(footer, "fe_NAT")
   raise(menu.tsNat)
+  if footer then
+    menu.tsFooter = footer
+    menu.tsFooterTop = select(3, footer:getLocalTopBottom())
+  end
   raise(childNamed(menu, "ChatClientContainer"))
   hideForGood(childNamed(footer, "fe_InspectionViewButton"))
 end
@@ -580,6 +587,11 @@ local function showPeople(menu)
     menu.tsNat,
   }) do
     element:setAlpha(alpha)
+  end
+  -- When a match starts the footer slides out below the screen. The network
+  -- type sits higher than the rest of it and would not quite get there.
+  if menu.tsFooter and menu.tsNat and select(3, menu.tsFooter:getLocalTopBottom()) > menu.tsFooterTop + 4 then
+    menu.tsNat:setAlpha(0)
   end
 end
 
@@ -623,7 +635,12 @@ refresh = function()
   if menu.tsMap then
     menu.tsMap:setScale(0.8)
     menu.tsMap:setLeftRight(true, false, 8, 363)
-    menu.tsMap:setTopBottom(true, false, 462, 642)
+    menu.tsMap:setTopBottom(true, false, 466, 646)
+  end
+  -- Keeps the line under the buttons clear of the countdown above the map.
+  local help = childNamed(menu.tsList, "FE_ListHelp")
+  if help then
+    help:setTopBottom(true, false, 0, layout == LAYOUTS.lobby and 20 or 32)
   end
   placeHeading(menu)
   showPeople(menu)
