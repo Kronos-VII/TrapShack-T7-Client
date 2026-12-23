@@ -48,6 +48,7 @@ void hks_object::assign(const HksObject &value) {
 
   lua_State *state = *primary_luaVM;
   if (state) {
+    const lua_lock lock;
     const detail::api_stack_guard stack_guard{state};
 
     push_value(this->value_);
@@ -58,6 +59,7 @@ void hks_object::assign(const HksObject &value) {
 void hks_object::release() {
   lua_State *state = *primary_luaVM;
   if (this->ref_ && state) {
+    const lua_lock lock;
     hksi_luaL_unref(state, game::lua::LUA_REGISTRYINDEX, this->ref_);
     this->value_.t = HksObjectType::TNONE;
     this->ref_ = 0;

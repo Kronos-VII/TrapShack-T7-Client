@@ -14,6 +14,7 @@
 #include "ui_scripting.hpp"
 
 #include <component/command.hpp>
+#include <component/exception.hpp>
 #include <component/getinfo.hpp>
 #include <component/imgui_overlay.hpp>
 #include <component/scheduler.hpp>
@@ -61,6 +62,8 @@ bool show_unsafe_lua_dialog() {
     return unsafe_lua_approved_for_session.load(std::memory_order_acquire);
   }
 
+  // Waiting for an answer is not a freeze.
+  exception::known_blocking_call.fetch_add(1, std::memory_order_acquire);
   const int32_t result = MessageBoxA(
       nullptr,
       "The map/mod you are playing tried to run code that can be "
@@ -80,6 +83,7 @@ bool show_unsafe_lua_dialog() {
       "this mod).",
       "Unsafe Lua Function Called",
       MB_YESNO | MB_ICONWARNING | MB_TOPMOST | MB_SETFOREGROUND);
+  exception::known_blocking_call.fetch_sub(1, std::memory_order_acquire);
 
   if (result == IDYES) {
     unsafe_lua_approved_for_session.store(true, std::memory_order_release);
@@ -511,6 +515,7 @@ int load_buffer(const std::string &name, const std::string &data) {
 
 void load_script(const std::string &name, const std::string &data,
                  const std::string &display_name = "") {
+  const lua_lock lock;
   globals.loaded_scripts[name] = name;
   const std::string &chunk = display_name.empty() ? name : display_name;
   if (!display_name.empty() && display_name != name) {
@@ -2495,6 +2500,18 @@ constexpr frozen::unordered_map<frozen::string, LobbyVM_CallFunc_Handler,
                                    std::size(LOBBYVM_CALLFUNC_HANDLER_ARRAY)>(
             LOBBYVM_CALLFUNC_HANDLER_ARRAY);
 
+// The lobby has a Lua machine of its own, which a helper thread cleans up while
+// it holds this lock. The game replaces the machine without taking the lock, so
+// on a busy PC the helper could still be working on the old one.
+constexpr auto LOBBY_VM_LOCK = static_cast<game::sys::CriticalSection>(0x3E);
+utils::hook::detour LobbyVM_Reload_hook;
+void LobbyVM_Reload_Locked() {
+  const game::sys::ScopedCriticalSection lock(
+      LOBBY_VM_LOCK,
+      game::sys::ScopedCriticalSection::ScopedCriticalSectionType::NORMAL);
+  LobbyVM_Reload_hook.invoke<void>();
+}
+
 utils::hook::detour LobbyVM_CallFunc_hook;
 luaReturnCount_e LobbyVM_CallFunc_Redirect(lua_State *luaVM) {
   if (lua_gettop(luaVM) > 0 && lua_isstring(luaVM, 1)) {
@@ -2634,6 +2651,10 @@ public:
                       game::com::Com_GetBuildStringField_Impl);
     utils::hook::jump(api::Lua_CoD_LuaCall_Mods_SetMod,
                       Lua_CoD_LuaCall_Mods_SetMod_LoadImmediately);
+    if (game::is_client()) {
+      LobbyVM_Reload_hook.create(game::lua::lobby::vm::LobbyVM_Reload.get(),
+                                 LobbyVM_Reload_Locked);
+    }
     LobbyVM_CallFunc_hook.create(api::Lua_CoD_LuaCall_LobbyVM_CallFunc,
                                  LobbyVM_CallFunc_Redirect);
 

@@ -57,6 +57,7 @@ void userdata::add() {
 
   lua_State *state = *primary_luaVM;
   if (state) {
+    const lua_lock lock;
     const detail::api_stack_guard stack_guard{state};
 
     push_value(value);
@@ -68,6 +69,7 @@ void userdata::add() {
 void userdata::release() {
   lua_State *state = *primary_luaVM;
   if (this->ref && state) {
+    const lua_lock lock;
     hksi_luaL_unref(state, -10000, this->ref);
     this->ref = 0;
   }
@@ -150,6 +152,7 @@ void table::add() {
 
   lua_State *state = *primary_luaVM;
   if (state) {
+    const lua_lock lock;
     const detail::api_stack_guard stack_guard{state};
 
     push_value(value);
@@ -161,6 +164,7 @@ void table::add() {
 void table::release() {
   lua_State *state = *primary_luaVM;
   if (this->ref && state) {
+    const lua_lock lock;
     hksi_luaL_unref(state, -10000, this->ref);
     this->ref = 0;
   }
@@ -272,6 +276,7 @@ void function::add() {
 
   lua_State *state = *primary_luaVM;
   if (state) {
+    const lua_lock lock;
     const detail::api_stack_guard stack_guard{state};
 
     push_value(value);
@@ -283,6 +288,7 @@ void function::add() {
 void function::release() {
   lua_State *state = *primary_luaVM;
   if (this->ref && state) {
+    const lua_lock lock;
     hksi_luaL_unref(state, -10000, this->ref);
     this->ref = 0;
   }

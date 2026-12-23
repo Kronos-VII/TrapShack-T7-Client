@@ -117,12 +117,15 @@ void set_preference(const int preference) {
       preferences.c_str(),
       static_cast<DWORD>((preferences.size() + 1) * sizeof(wchar_t)));
 
-  if (MessageBoxA(nullptr,
-                  "The game needs to restart to switch graphics cards.\n\n"
-                  "Restart now?",
-                  "Graphics Card",
-                  MB_OKCANCEL | MB_ICONQUESTION | MB_TOPMOST |
-                      MB_SETFOREGROUND) == IDOK) {
+  exception::known_blocking_call.fetch_add(1, std::memory_order_acquire);
+  const int answer = MessageBoxA(
+      nullptr,
+      "The game needs to restart to switch graphics cards.\n\n"
+      "Restart now?",
+      "Graphics Card",
+      MB_OKCANCEL | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND);
+  exception::known_blocking_call.fetch_sub(1, std::memory_order_acquire);
+  if (answer == IDOK) {
     exception::restart_game();
   }
 }

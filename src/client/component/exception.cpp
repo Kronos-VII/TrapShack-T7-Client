@@ -38,7 +38,7 @@
 
 namespace exception {
 
-static std::atomic_size_t known_blocking_call = 0;
+std::atomic_size_t known_blocking_call = 0;
 
 namespace {
 void exception_log(bool err, const char *fmt, ...) {
