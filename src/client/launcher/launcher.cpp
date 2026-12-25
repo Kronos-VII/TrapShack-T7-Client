@@ -2140,6 +2140,39 @@ bool run() {
               std::strtoull(params[0].get_string().c_str(), nullptr, 10)));
         });
 
+    // What the main monitor can show: {"1920x1080": [144, 60], ...}
+    window.get_html_frame()->register_callback(
+        "displayModes",
+        [](const std::vector<html_argument> & /*params*/) -> CComVariant {
+          std::map<std::pair<DWORD, DWORD>, std::set<DWORD, std::greater<>>,
+                   std::greater<>>
+              modes{};
+          DEVMODEW mode{};
+          mode.dmSize = sizeof(mode);
+          for (DWORD i = 0; EnumDisplaySettingsW(nullptr, i, &mode); ++i) {
+            if (mode.dmBitsPerPel == 32 && mode.dmPelsWidth >= 1024 &&
+                mode.dmPelsHeight >= 720 && mode.dmDisplayFrequency >= 50) {
+              modes[{mode.dmPelsWidth, mode.dmPelsHeight}].insert(
+                  mode.dmDisplayFrequency);
+            }
+          }
+
+          rapidjson::StringBuffer buffer{};
+          rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
+          writer.StartObject();
+          for (const auto &[size, rates] : modes) {
+            writer.Key(
+                std::format("{}x{}", size.first, size.second).c_str());
+            writer.StartArray();
+            for (const DWORD rate : rates) {
+              writer.Uint(rate);
+            }
+            writer.EndArray();
+          }
+          writer.EndObject();
+          return page_text(buffer.GetString());
+        });
+
     window.get_html_frame()->register_callback(
         "getGameSettings",
         [](const std::vector<html_argument> & /*params*/) -> CComVariant {

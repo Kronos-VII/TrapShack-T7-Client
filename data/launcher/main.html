@@ -330,46 +330,30 @@
         </div>
 
         <div id="settingsPage" class="page">
-          <header class="page-head"><div class="page-art" aria-hidden="true"></div><h1><i class="slashes" aria-hidden="true"></i>Settings</h1><p>Configure the launcher, game, and client options.</p></header>
+          <header class="page-head"><div class="page-art" aria-hidden="true"></div><h1><i class="slashes" aria-hidden="true"></i>Settings</h1><p>Everything about TrapShack and the game, in one place.</p></header>
           <div class="settings-layout">
             <nav class="panel settings-tabs" aria-label="Settings">
-            <button type="button" class="settings-tab active" data-stab="general" data-title="Launcher" data-desc="General launcher settings and behavior." data-icon="rocket"><svg class="i" aria-hidden="true"><use href="#i-rocket" /></svg><span>Launcher</span></button>
-            <button type="button" class="settings-tab" data-stab="match" data-title="Private Match" data-desc="Who can join the games you host." data-icon="users"><svg class="i" aria-hidden="true"><use href="#i-users" /></svg><span>Private Match</span></button>
+            <label class="field settings-search"><svg class="i" aria-hidden="true"><use href="#i-search" /></svg><input type="text" id="settingsSearch" placeholder="Find a setting" autocomplete="off" spellcheck="false" aria-label="Find a setting" /></label>
+            <button type="button" class="settings-tab active" data-stab="general" data-title="General" data-desc="Your game, your name and what Play does." data-icon="gear"><svg class="i" aria-hidden="true"><use href="#i-gear" /></svg><span>General</span></button>
+            <button type="button" class="settings-tab" data-stab="match" data-title="Playing Together" data-desc="Who can join, and what to download for it." data-icon="users"><svg class="i" aria-hidden="true"><use href="#i-users" /></svg><span>Playing Together</span></button>
             <button type="button" class="settings-tab" data-stab="graphics" data-title="Graphics" data-desc="How Black Ops III looks and runs." data-icon="monitor"><svg class="i" aria-hidden="true"><use href="#i-monitor" /></svg><span>Graphics</span></button>
-            <button type="button" class="settings-tab" data-stab="game" data-title="Game" data-desc="Intros, limits and smoothness in the game." data-icon="padplus"><svg class="i" aria-hidden="true"><use href="#i-padplus" /></svg><span>Game</span></button>
-            <button type="button" class="settings-tab" data-stab="info" data-title="Game Info" data-desc="The Black Ops III that TrapShack starts." data-icon="doc"><svg class="i" aria-hidden="true"><use href="#i-doc" /></svg><span>Game Info</span></button>
-            <button type="button" class="settings-tab" data-stab="binds" data-title="Key Binds" data-desc="Your own keys for game commands." data-icon="keyboard"><svg class="i" aria-hidden="true"><use href="#i-keyboard" /></svg><span>Key Binds</span></button>
-            <button type="button" class="settings-tab" data-stab="assetpools" data-title="Asset Pools" data-desc="Memory limits for heavy maps and mods." data-icon="layers"><svg class="i" aria-hidden="true"><use href="#i-layers" /></svg><span>Asset Pools</span></button>
-            <button type="button" class="settings-tab" data-stab="diagnostics" data-title="Repair" data-desc="Check, verify, back up and clean." data-icon="wrench"><svg class="i" aria-hidden="true"><use href="#i-wrench" /></svg><span>Repair</span></button>
+            <button type="button" class="settings-tab" data-stab="binds" data-title="Controls" data-desc="Your own keys for game commands." data-icon="keyboard"><svg class="i" aria-hidden="true"><use href="#i-keyboard" /></svg><span>Controls</span></button>
+            <button type="button" class="settings-tab" data-stab="diagnostics" data-title="Fix a Problem" data-desc="Check, repair, back up and clean." data-icon="wrench"><svg class="i" aria-hidden="true"><use href="#i-wrench" /></svg><span>Fix a Problem</span></button>
+            <button type="button" class="settings-tab" data-stab="advanced" data-title="Advanced" data-desc="For testing, modding and fine-tuning." data-icon="sliders"><svg class="i" aria-hidden="true"><use href="#i-sliders" /></svg><span>Advanced</span></button>
             </nav>
             <section class="panel settings-panel">
-              <header class="settings-head"><svg class="i" id="settingsTabIcon" aria-hidden="true"><use href="#i-rocket" /></svg><div><h2 id="settingsTabTitle">Launcher</h2><p id="settingsTabDesc">General launcher settings and behavior.</p></div><button type="button" class="btn" id="settingsResetBtn"><svg class="i" aria-hidden="true"><use href="#i-reset" /></svg>Reset to Default</button></header>
+              <header class="settings-head"><svg class="i" id="settingsTabIcon" aria-hidden="true"><use href="#i-gear" /></svg><div><h2 id="settingsTabTitle">General</h2><p id="settingsTabDesc">Your game, your name and what Play does.</p></div><button type="button" class="btn" id="settingsResetBtn"><svg class="i" aria-hidden="true"><use href="#i-reset" /></svg>Reset to Default</button></header>
               <div class="settings-body">
+            <div class="settings-none" id="settingsNone" role="status" hidden></div>
             <div class="settings-tab-content active" id="settingsTabGeneral" data-stab="general">
               <div class="settings-section update-card" id="updateCard">
                 <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>
                 <div aria-live="polite"><h3 id="updateTitle">TrapShack T7</h3><p id="updateDetail">Press the button to look for a new version.</p></div>
                 <button type="button" class="btn" id="updateBtn"><svg class="i" aria-hidden="true"><use href="#i-sync" /></svg><span id="updateBtnLabel">Check for Updates</span></button>
               </div>
-              <div class="settings-columns">
-              <div class="settings-column">
+              <div class="settings-flow">
                 <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-gear" /></svg><div><h3>General</h3><p>Core launcher behavior and startup options.</p></div></header>
-                  <div class="settings-row">
-                    <div><div class="settings-row-label">Close Launcher on Play</div><div class="settings-row-desc">Close this window when the game starts.</div></div>
-                    <button type="button" class="settings-toggle active" id="settingsCloseLauncher" data-setting="closeLauncher"></button>
-                  </div>
-                  <div class="settings-row">
-                    <div><div class="settings-row-label">Auto-refresh Library</div><div class="settings-row-desc">Refresh the library after a Workshop download.</div></div>
-                    <button type="button" class="settings-toggle active" id="settingsAutoRefresh" data-setting="autoRefresh"></button>
-                  </div>
-                  <div class="settings-row">
-                    <div><div class="settings-row-label">Show Console Window</div><div class="settings-row-desc">Keep the log window minimized on the taskbar.</div></div>
-                    <button type="button" class="settings-toggle" data-mirror="!noconsole" aria-label="Show Console Window"></button>
-                  </div>
-                </div>
-                <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-folder" /></svg><div><h3>Game Directory</h3><p>Set your Black Ops III installation path.</p></div></header>
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-pad" /></svg><div><h3>Black Ops III</h3><p>Where the game is on this PC.</p></div></header>
                   <div class="path-row">
                     <div class="field path-value" id="settingsPathDisplay">Not set</div>
                     <button type="button" class="btn btn-square" id="settingsChangePathBtn" title="Choose another folder" aria-label="Choose another folder"><svg class="i" aria-hidden="true"><use href="#i-folder" /></svg></button>
@@ -378,67 +362,57 @@
                     <span class="ring"><svg class="i" aria-hidden="true"><use href="#i-check" /></svg></span>
                     <div><strong id="installTitle">Checking the game folder</strong><span id="installDetail">One moment.</span></div>
                   </div>
+                  <div class="settings-row" data-find="disk space">
+                    <div><div class="settings-row-label">Install Size</div><div class="settings-row-desc">Multiplayer, Zombies and Campaign together.</div></div>
+                    <span class="settings-value" id="infoSize">Checking</span>
+                  </div>
                 </div>
                 <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-user" /></svg><div><h3>Player Name</h3><p>Set the in-game player name for Black Ops III.</p></div></header>
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-user" /></svg><div><h3>Your Name</h3><p>What your friends see in the game.</p></div></header>
                   <div class="field name-field">
                     <input type="text" id="playerName" placeholder="Enter your name" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Player name" />
                     <span id="nameCount">0 / 16</span>
                   </div>
                 </div>
-              </div>
-              <div class="settings-column">
                 <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-playline" /></svg><div><h3>Launch Options</h3><p>Configure how the game launches.</p></div></header>
-                  <div class="settings-row">
-                    <div><div class="settings-row-label">Default Launch Mode</div><div class="settings-row-desc">The game mode to launch by default.</div></div>
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-playline" /></svg><div><h3>Starting the Game</h3><p>What happens when you press Play.</p></div></header>
+                  <div class="settings-row" data-find="default launch mode zombies multiplayer campaign">
+                    <div><div class="settings-row-label">Start In</div><div class="settings-row-desc">The mode that is picked when you open TrapShack.</div></div>
                     <select class="settings-select" id="settingsLaunchMode" aria-label="Default launch mode"><option value="">Last Played</option><option value="zm">Zombies</option><option value="mp">Multiplayer</option><option value="cp">Campaign</option></select>
                   </div>
-                  <div class="settings-row">
-                    <div><div class="settings-row-label">Launch Arguments</div><div class="settings-row-desc">Additional command line arguments (advanced).</div></div>
-                    <input type="text" class="settings-input" id="settingsLaunchArgs" placeholder="None" autocomplete="off" spellcheck="false" aria-label="Launch arguments" />
-                  </div>
-                  <div class="settings-row">
-                    <div><div class="settings-row-label">Developer Mode</div><div class="settings-row-desc">Open the console in the game with the key under Escape.</div></div>
-                    <button type="button" class="settings-toggle" data-mirror="console" aria-label="Developer Mode"></button>
-                  </div>
-                  <div class="settings-row">
-                    <div><div class="settings-row-label">Enable Mods</div><div class="settings-row-desc">Load your installed mods. Off starts the game in safe mode.</div></div>
+                  <div class="settings-row" data-find="safe mode workshop">
+                    <div><div class="settings-row-label">Enable Mods</div><div class="settings-row-desc">Load your maps and mods. Turn it off to play the plain game.</div></div>
                     <button type="button" class="settings-toggle" data-mirror="!safe-mode" aria-label="Enable Mods"></button>
+                  </div>
+                  <div class="settings-row" data-find="video logo">
+                    <div><div class="settings-row-label">Skip Game Intro</div><div class="settings-row-desc">Go past the logo video when the game starts.</div></div>
+                    <button type="button" class="settings-toggle" id="settingsSkipIntro" data-setting="skipIntro" aria-label="Skip Game Intro"></button>
+                  </div>
+                  <div class="settings-row" data-find="video cutscene">
+                    <div><div class="settings-row-label">Skip All Intros</div><div class="settings-row-desc">Go past every intro video, also in Campaign and Zombies.</div></div>
+                    <button type="button" class="settings-toggle" id="settingsSkipAllIntros" data-setting="skipAllIntros" aria-label="Skip All Intros"></button>
+                  </div>
+                  <div class="settings-row" data-find="launcher window">
+                    <div><div class="settings-row-label">Close TrapShack on Play</div><div class="settings-row-desc">Close this window when the game starts.</div></div>
+                    <button type="button" class="settings-toggle active" id="settingsCloseLauncher" data-setting="closeLauncher" aria-label="Close TrapShack on Play"></button>
                   </div>
                 </div>
                 <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-sliders" /></svg><div><h3>Performance</h3><p>Launcher performance and resource usage.</p></div></header>
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-sparkles" /></svg><div><h3>Look and Motion</h3><p>How this window looks and moves.</p></div></header>
                   <div class="settings-row">
-                    <div><div class="settings-row-label">UI Animation Speed</div><div class="settings-row-desc">Speed of interface animations and transitions.</div></div>
+                    <div><div class="settings-row-label">Animation Speed</div><div class="settings-row-desc">How fast pages and buttons move.</div></div>
                     <div class="slider"><input type="range" id="settingsAnimSpeed" min="50" max="150" step="10" value="100" aria-label="UI animation speed" /><output id="settingsAnimSpeedValue">100%</output></div>
                   </div>
                   <div class="settings-row">
-                    <div><div class="settings-row-label">Background Quality</div><div class="settings-row-desc">Quality of header and background visuals.</div></div>
+                    <div><div class="settings-row-label">Background Quality</div><div class="settings-row-desc">Low is lighter on older PCs.</div></div>
                     <select class="settings-select" id="settingsBackgroundQuality" aria-label="Background quality"><option value="high">High</option><option value="low">Low</option></select>
                   </div>
                   <div class="settings-row">
                     <div><div class="settings-row-label">Reduce Motion</div><div class="settings-row-desc">Keep pages and artwork still.</div></div>
-                    <button type="button" class="settings-toggle" id="settingsReducedMotion" data-setting="reducedMotion"></button>
+                    <button type="button" class="settings-toggle" id="settingsReducedMotion" data-setting="reducedMotion" aria-label="Reduce Motion"></button>
                   </div>
                   <div class="notice-warn" id="restartNotice" hidden><svg class="i" aria-hidden="true"><use href="#i-warn" /></svg><div><strong>Restart Required</strong><span>Some changes will take effect after restarting the launcher.</span></div></div>
                 </div>
-                <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-download" /></svg><div><h3>Workshop Downloads</h3><p>What to download, and how hard to try.</p></div></header>
-                  <div class="settings-row">
-                    <div><div class="settings-row-label">Missing Maps and Mods</div><div class="settings-row-desc">When the host picks one you don't have. Joining always asks first.</div></div>
-                    <select class="settings-select" id="settingsHostDownloads" aria-label="Missing maps and mods"><option value="ask">Ask first</option><option value="2">Download up to 2 GB</option><option value="5">Download up to 5 GB</option><option value="any">Download any size</option><option value="off">Do nothing</option></select>
-                  </div>
-                  <div class="settings-row">
-                    <div><div class="settings-row-label">Retry Attempts</div><div class="settings-row-desc">Connection retries for each download (1–1000).</div></div>
-                    <input type="number" class="settings-input" id="settingsWorkshopRetry" min="1" max="1000" value="30" autocomplete="off" style="width: 9rem" />
-                  </div>
-                  <div class="settings-row">
-                    <div><div class="settings-row-label">Timeout (Seconds)</div><div class="settings-row-desc">Give up on a stuck download after (60–3600).</div></div>
-                    <input type="number" class="settings-input" id="settingsWorkshopTimeout" min="60" max="3600" value="300" autocomplete="off" style="width: 9rem" />
-                  </div>
-                </div>
-              </div>
               </div>
               <div class="settings-section about-card">
                 <img class="t7" src="img/logo.webp" alt="" draggable="false" />
@@ -448,345 +422,98 @@
               </div>
             </div>
             <div class="settings-tab-content" id="settingsTabMatch" data-stab="match">
+              <div class="settings-flow">
                 <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-lock" /></svg><div><h3>Joining Your Games</h3><p>Who can get into your private matches.</p></div></header>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">Party Password</div>
-                      <div class="settings-row-desc">
-                        Friends need the same password to join your open party.
-                        Friends you invite get in without it.
-                      </div>
-                    </div>
-                    <input
-                      type="text"
-                      class="settings-input"
-                      id="settingsNetPassword"
-                      placeholder="No password"
-                      autocomplete="off"
-                      maxlength="32"
-                      style="width: 16rem"
-                    />
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-lock" /></svg><div><h3>Your Party</h3><p>Who can join the games you host.</p></div></header>
+                  <div class="settings-row" data-find="t7 network patch password">
+                    <div><div class="settings-row-label">Party Password</div><div class="settings-row-desc">Friends need the same one to join your open party. Friends you invite get in without it.</div></div>
+                    <input type="text" class="settings-input" id="settingsNetPassword" placeholder="No password" autocomplete="off" spellcheck="false" maxlength="32" style="width: 16rem" aria-label="Party password" />
                   </div>
                   <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">Game Password</div>
-                      <div class="settings-row-desc">
-                        Password required to join your hosted game (g_password,
-                        leave empty to disable)
-                      </div>
-                    </div>
-                    <input
-                      type="text"
-                      class="settings-input"
-                      id="settingsNetworkPassword"
-                      placeholder="No password"
-                      autocomplete="off"
-                      maxlength="32"
-                      style="width: 16rem"
-                    />
+                    <div><div class="settings-row-label">Allow Cheats</div><div class="settings-row-desc">Cheats and console commands for everybody in games you host.</div></div>
+                    <button type="button" class="settings-toggle" data-mirror="cheats" aria-label="Allow Cheats"></button>
                   </div>
                 </div>
+                <div class="settings-section">
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-download" /></svg><div><h3>Maps and Mods You Are Missing</h3><p>When the host picks one you do not have.</p></div></header>
+                  <div class="settings-row" data-find="workshop missing host downloads">
+                    <div><div class="settings-row-label">Download Them</div><div class="settings-row-desc">TrapShack always asks first when you join from here.</div></div>
+                    <select class="settings-select" id="settingsHostDownloads" aria-label="Missing maps and mods"><option value="ask">Ask first</option><option value="2">Download up to 2 GB</option><option value="5">Download up to 5 GB</option><option value="any">Download any size</option><option value="off">Do nothing</option></select>
+                  </div>
+                </div>
+                <div class="settings-section">
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-users" /></svg><div><h3>New to This?</h3><p>Hosting, joining and inviting in six steps.</p></div></header>
+                  <div class="settings-row" data-find="help guide invite join host">
+                    <div><div class="settings-row-label">Playing with Friends</div><div class="settings-row-desc">How it works, step by step.</div></div>
+                    <button type="button" class="btn" id="guideAgainBtn">Show Me</button>
+                  </div>
+                </div>
+              </div>
             </div>
             <div class="settings-tab-content" id="settingsTabGraphics" data-stab="graphics">
+              <div class="settings-flow">
                 <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-sparkles" /></svg><div><h3>Graphics Preset</h3><p>One-click setups for the game.</p></div></header>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">Quick Preset</div>
-                      <div class="settings-row-desc">
-                        Apply a predefined graphics configuration
-                      </div>
-                    </div>
-                    <div style="display: flex; gap: 0.8rem; align-items: center">
-                      <select
-                        class="settings-select"
-                        id="settingsGraphicsPreset"
-                      >
-                        <option value="">Select...</option>
-                        <option value="smooth">Smooth</option>
-                        <option value="lowlatency">Low-Latency</option>
-                      </select>
-                      <button
-                        type="button"
-                        class="btn btn-primary"
-                        id="settingsApplyPresetBtn"
-                        style="padding: 0.6rem 1.4rem"
-                      >
-                        Apply
-                      </button>
-                    </div>
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-sparkles" /></svg><div><h3>One-Click Setup</h3><p>Sets the options below for you.</p></div></header>
+                  <div class="settings-row" data-find="fps performance">
+                    <div><div class="settings-row-label">Preset</div><div class="settings-row-desc">Smooth keeps the picture even. Low-Latency reacts fastest.</div></div>
+                    <div class="preset"><select class="settings-select" id="settingsGraphicsPreset" aria-label="Graphics preset"><option value="">Select</option><option value="smooth">Smooth</option><option value="lowlatency">Low-Latency</option></select><button type="button" class="btn btn-primary" id="settingsApplyPresetBtn">Apply</button></div>
                   </div>
                 </div>
                 <div class="settings-section">
                   <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-monitor" /></svg><div><h3>Display</h3><p>Window, resolution and refresh rate.</p></div></header>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">Display Mode</div>
-                      <div class="settings-row-desc">
-                        Windowed, Fullscreen, or Borderless
-                      </div>
-                    </div>
-                    <select class="settings-select" id="settingsDisplayMode">
-                      <option value="0">Windowed</option>
-                      <option value="1" selected>Fullscreen</option>
-                      <option value="2">Borderless</option>
-                    </select>
+                  <div class="settings-row" data-find="window alt tab">
+                    <div><div class="settings-row-label">Display Mode</div><div class="settings-row-desc">Borderless is the easiest to switch windows with.</div></div>
+                    <select class="settings-select" id="settingsDisplayMode" aria-label="Display mode"><option value="0">Windowed</option><option value="1" selected>Fullscreen</option><option value="2">Borderless</option></select>
                   </div>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">Resolution</div>
-                      <div class="settings-row-desc">
-                        Game render resolution (e.g. 1920x1080)
-                      </div>
-                    </div>
-                    <input
-                      type="text"
-                      class="settings-input"
-                      id="settingsResolution"
-                      placeholder="1920x1080"
-                      autocomplete="off"
-                      maxlength="11"
-                      style="width: 12rem"
-                    />
+                  <div class="settings-row" data-find="1080p 1440p 4k">
+                    <div><div class="settings-row-label">Resolution</div><div class="settings-row-desc">The highest one your monitor has is the sharpest.</div></div>
+                    <select class="settings-select" id="settingsResolution" aria-label="Resolution"></select>
                   </div>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">Refresh Rate</div>
-                      <div class="settings-row-desc">
-                        Monitor refresh rate in Hz
-                      </div>
-                    </div>
-                    <input
-                      type="text"
-                      class="settings-input"
-                      id="settingsRefreshRate"
-                      placeholder="60"
-                      autocomplete="off"
-                      maxlength="4"
-                      style="width: 7rem"
-                    />
+                  <div class="settings-row" data-find="hz hertz monitor">
+                    <div><div class="settings-row-label">Refresh Rate</div><div class="settings-row-desc">Pick the highest one for the smoothest picture.</div></div>
+                    <select class="settings-select" id="settingsRefreshRate" aria-label="Refresh rate"></select>
                   </div>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">V-Sync</div>
-                      <div class="settings-row-desc">
-                        Enable vertical sync to prevent screen tearing
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      class="settings-toggle"
-                      id="settingsVsync"
-                      data-setting="vsync"
-                    ></button>
+                  <div class="settings-row" data-find="vertical sync">
+                    <div><div class="settings-row-label">V-Sync</div><div class="settings-row-desc">Stops the picture from tearing. Adds a little delay.</div></div>
+                    <button type="button" class="settings-toggle" id="settingsVsync" data-setting="vsync" aria-label="V-Sync"></button>
                   </div>
                 </div>
                 <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-gauge" /></svg><div><h3>Performance</h3><p>Frame rate and smoothness.</p></div></header>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">FPS Limit</div>
-                      <div class="settings-row-desc">
-                        Maximum frames per second (0 = unlimited)
-                      </div>
-                    </div>
-                    <input
-                      type="text"
-                      class="settings-input"
-                      id="settingsFpsLimit"
-                      placeholder="0"
-                      autocomplete="off"
-                      maxlength="4"
-                      style="width: 7rem"
-                    />
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-gauge" /></svg><div><h3>Smoothness</h3><p>Frame rate and what you see of it.</p></div></header>
+                  <div class="settings-row" data-find="fps max">
+                    <div><div class="settings-row-label">Frame Limit</div><div class="settings-row-desc">The most frames per second. 0 means no limit.</div></div>
+                    <input type="text" class="settings-input" id="settingsFpsLimit" placeholder="0" autocomplete="off" spellcheck="false" maxlength="4" style="width: 7rem" aria-label="Frame limit" />
                   </div>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">FOV</div>
-                      <div class="settings-row-desc">
-                        Field of view (65-120)
-                      </div>
-                    </div>
-                    <input
-                      type="text"
-                      class="settings-input"
-                      id="settingsFov"
-                      placeholder="80"
-                      autocomplete="off"
-                      maxlength="3"
-                      style="width: 7rem"
-                    />
+                  <div class="settings-row" data-find="fps counter">
+                    <div><div class="settings-row-label">Show Frame Rate</div><div class="settings-row-desc">A small FPS number in the corner of the game.</div></div>
+                    <button type="button" class="settings-toggle" id="settingsDrawFps" data-setting="drawFps" aria-label="Show Frame Rate"></button>
                   </div>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">Show FPS Counter</div>
-                      <div class="settings-row-desc">
-                        Display an in-game FPS counter
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      class="settings-toggle"
-                      id="settingsDrawFps"
-                      data-setting="drawFps"
-                    ></button>
+                  <div class="settings-row" data-find="smooth framerate">
+                    <div><div class="settings-row-label">Even Out Frames</div><div class="settings-row-desc">Spreads frames evenly, so movement looks steadier.</div></div>
+                    <button type="button" class="settings-toggle" id="settingsSmoothFramerate" data-setting="smoothFramerate" aria-label="Even Out Frames"></button>
                   </div>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">Smooth Framerate</div>
-                      <div class="settings-row-desc">
-                        Enable frame smoothing for consistent frame pacing
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      class="settings-toggle"
-                      id="settingsSmoothFramerate"
-                      data-setting="smoothFramerate"
-                    ></button>
+                  <div class="settings-row" data-find="d3dcompiler lag">
+                    <div><div class="settings-row-label">Reduce Stuttering</div><div class="settings-row-desc">Uses the newer shader compiler of Windows. Fewer hitches the first time you see something.</div></div>
+                    <button type="button" class="settings-toggle" id="settingsReduceStutter" data-setting="reduceStutter" aria-label="Reduce Stuttering"></button>
                   </div>
                 </div>
                 <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-cpu" /></svg><div><h3>Advanced</h3><p>For fine-tuning. The defaults are safe.</p></div></header>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">Unlock All Graphics Options</div>
-                      <div class="settings-row-desc">
-                        Remove graphics restrictions for advanced settings
-                        access
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      class="settings-toggle"
-                      id="settingsUnlockGfx"
-                      data-setting="unlockGfx"
-                    ></button>
-                  </div>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">Max Frame Latency</div>
-                      <div class="settings-row-desc">
-                        Max queued frames (1=low latency, 4=smooth)
-                      </div>
-                    </div>
-                    <input
-                      type="text"
-                      class="settings-input"
-                      id="settingsMaxLatency"
-                      placeholder="1"
-                      autocomplete="off"
-                      maxlength="1"
-                      style="width: 5rem"
-                    />
-                  </div>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">Full VRAM Usage</div>
-                      <div class="settings-row-desc">
-                        Target all available VRAM to reduce texture streaming
-                        stutter
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      class="settings-toggle"
-                      id="settingsFullVram"
-                      data-setting="fullVram"
-                    ></button>
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-eye" /></svg><div><h3>View</h3><p>How much you see around you.</p></div></header>
+                  <div class="settings-row" data-find="fov">
+                    <div><div class="settings-row-label">Field of View</div><div class="settings-row-desc">Higher shows more at the sides. 80 is the standard here.</div></div>
+                    <div class="slider"><input type="range" id="settingsFov" min="65" max="120" step="1" value="80" aria-label="Field of view" /><output id="settingsFovValue">80</output></div>
                   </div>
                 </div>
+              </div>
             </div>
-            <div class="settings-tab-content" id="settingsTabGame" data-stab="game">
-                <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-film" /></svg><div><h3>Intro Videos</h3><p>Which videos play before the menu.</p></div></header>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">Skip Game Intro</div>
-                      <div class="settings-row-desc">
-                        Skip the BO3 logo intro video on startup
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      class="settings-toggle"
-                      id="settingsSkipIntro"
-                      data-setting="skipIntro"
-                    ></button>
-                  </div>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">Skip All Intros</div>
-                      <div class="settings-row-desc">
-                        Skip all cinematic intro videos (campaign, zombies,
-                        etc.)
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      class="settings-toggle"
-                      id="settingsSkipAllIntros"
-                      data-setting="skipAllIntros"
-                    ></button>
-                  </div>
-                </div><div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-gauge" /></svg><div><h3>Performance</h3><p>Frame rate and smoothness.</p></div></header>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">Extended Asset Pools</div>
-                      <div class="settings-row-desc">
-                        Increase model, image, and material pool limits for
-                        heavy mods (requires restart)
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      class="settings-toggle active"
-                      id="settingsAssetLimits"
-                      data-setting="assetLimits"
-                    ></button>
-                  </div>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">Reduce Stuttering</div>
-                      <div class="settings-row-desc">
-                        Rename d3dcompiler_46.dll to use latest compiler and
-                        reduce shader stutter
-                      </div>
-                    </div>
-                    <button
-                      type="button"
-                      class="settings-toggle"
-                      id="settingsReduceStutter"
-                      data-setting="reduceStutter"
-                    ></button>
-                  </div>
-                </div>
-            </div>
-            <div class="settings-tab-content" id="settingsTabInfo" data-stab="info">
-                <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-pad" /></svg><div><h3>Your Game</h3><p>What TrapShack found on this PC.</p></div></header>
-                  <div class="settings-row">
-                    <div><div class="settings-row-label">Game</div><div class="settings-row-desc">The game TrapShack plays.</div></div>
-                    <span class="settings-value">Call of Duty: Black Ops III</span>
-                  </div>
-                  <div class="settings-row">
-                    <div><div class="settings-row-label">Mode</div><div class="settings-row-desc">What Play starts right now.</div></div>
-                    <span class="settings-value" id="infoMode">Zombies</span>
-                  </div>
-                  <div class="settings-row">
-                    <div><div class="settings-row-label">Platform</div><div class="settings-row-desc">Where your copy comes from.</div></div>
-                    <span class="settings-value">Steam</span>
-                  </div>
-                  <div class="settings-row">
-                    <div><div class="settings-row-label">Install Size</div><div class="settings-row-desc">Multiplayer, Zombies and Campaign together.</div></div>
-                    <span class="settings-value" id="infoSize">Checking</span>
-                  </div>
-                </div>
-            </div>
-
             <div class="settings-tab-content" id="settingsTabBinds" data-stab="binds">
+                <div class="settings-section">
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-pad" /></svg><div><h3>Mouse and Controller</h3><p>These are in the game itself.</p></div></header>
+                  <div class="settings-row" data-find="mouse controller gamepad">
+                    <div><div class="settings-row-label">Sensitivity, Buttons and Vibration</div><div class="settings-row-desc">In the game, open Options and then Controls. Xbox and PlayStation controllers work in TrapShack too.</div></div>
+                    <span class="settings-value">In the Game</span>
+                  </div>
+                </div>
                 <div class="settings-section">
                   <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-keyboard" /></svg><div><h3>Custom Key Binds</h3><p>Run any game command with one key.</p></div></header>
                   <div class="bind-editor">
@@ -819,35 +546,173 @@
                   <div class="bind-list" id="bindList"></div>
                 </div>
             </div>
-            <div class="settings-tab-content" id="settingsTabAssetPools" data-stab="assetpools">
+            <div class="settings-tab-content" id="settingsTabDiagnostics" data-stab="diagnostics">
                 <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-layers" /></svg><div><h3>Asset Pool Expansion</h3><p>Turn the extended limits on or off.</p></div></header>
-                  <div class="settings-row">
-                    <div>
-                      <div class="settings-row-label">Disable Asset Pools Patches</div>
-                      <div class="settings-row-desc">
-                        Turn off all asset pool patches and use the game's
-                        original limits (requires restart)
-                      </div>
-                    </div>
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-wrench" /></svg><div><h3>Repair Tools</h3><p>Check the installation and fix problems.</p></div><span class="diagnostics-state" id="diagnosticsState" >Ready</span ></header>
+                  <div class="diagnostic-actions">
                     <button
                       type="button"
-                      class="settings-toggle"
-                      id="settingsDisableAssetPools"
-                      data-setting="disableAssetPools"
-                    ></button>
+                      class="btn btn-primary"
+                      id="diagnosticsRunBtn"
+                    >
+                      Run check
+                    </button>
+                    <button
+                      type="button"
+                      class="btn"
+                      id="diagnosticsRepairWorkshopBtn"
+                    >
+                      Repair Workshop folders
+                    </button>
+                    <button type="button" class="btn" id="diagnosticsVerifyBtn">
+                      Verify game files
+                    </button>
+                    <button
+                      type="button"
+                      class="btn btn-danger"
+                      id="diagnosticsClearProfileBtn"
+                    >
+                      Clear profile data
+                    </button>
+                  </div>
+                  <div class="settings-row-desc diagnostics-warning">
+                    Clearing profile data removes trapshack_players, including
+                    settings, saves, and binds. A backup is saved first, see
+                    Profile Backups below.
                   </div>
                 </div>
-                <div class="asset-pools-warning">
-                  <span class="asset-pools-warning-icon"><svg class="i" aria-hidden="true"><use href="#i-warn" /></svg></span>
-                  <span
-                    >These settings control memory allocation for game assets.
-                    Setting values too high can cause crashes or excessive
-                    memory usage. Only change these if you know what you're
-                    doing.</span
-                  >
+                <div
+                  class="settings-section diagnostics-results"
+                  id="diagnosticsResults"
+                >
+                  <div class="diagnostics-empty">
+                    Run a check to see whether the installation is healthy.
+                  </div>
                 </div>
-                <div id="assetPoolsFieldset">
+                <div class="settings-section">
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-shield" /></svg><div><h3>Game Version</h3><p>How TrapShack keeps the game compatible.</p></div></header>
+                  <p class="settings-note">
+                    TrapShack needs one exact version of BlackOps3.exe. If Steam
+                    updates the game, TrapShack notices when you press Play and
+                    offers to repair it. The download is checked before it
+                    replaces anything.
+                  </p>
+                </div>
+<div class="settings-section">
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-drive" /></svg><div><h3>Storage</h3><p>See what uses disk space.</p></div></header>
+                  <div class="diagnostic-actions">
+                    <button
+                      type="button"
+                      class="btn btn-primary"
+                      id="storageCheckBtn"
+                    >
+                      Check storage
+                    </button>
+                    <button type="button" class="btn" id="storageCleanBtn">
+                      Delete crash reports older than 7 days
+                    </button>
+                    <button type="button" class="btn btn-danger" id="deleteAllModsBtn">Remove all maps and mods</button>
+                  </div>
+                  <div class="settings-row-desc">
+                    Each crash report can take several hundred MB.
+                  </div>
+                  <div class="diagnostics-results" id="storageResults">
+                    <div class="diagnostics-empty">
+                      Check storage to see what is using disk space.
+                    </div>
+                  </div>
+                </div>
+                <div class="settings-section">
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-save" /></svg><div><h3>Profile Backups</h3><p>Save and restore stats, settings and binds.</p></div></header>
+                  <div class="diagnostic-actions">
+                    <button
+                      type="button"
+                      class="btn btn-primary"
+                      id="profileBackupBtn"
+                    >
+                      Back up profile
+                    </button>
+                    <button
+                      type="button"
+                      class="btn"
+                      id="profileBackupsFolderBtn"
+                    >
+                      Open backups folder
+                    </button>
+                  </div>
+                  <div class="settings-row-desc">
+                    Backs up trapshack_players: stats, settings, binds and friends.
+                    Clearing or restoring a profile backs up the current one
+                    first.
+                  </div>
+                  <div class="diagnostics-results" id="profileBackupList">
+                    <div class="diagnostics-empty">No backups yet.</div>
+                  </div>
+                </div>
+            </div>
+            <div class="settings-tab-content" id="settingsTabAdvanced" data-stab="advanced">
+              <div class="settings-flow">
+                <div class="settings-section">
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-gear" /></svg><div><h3>For Testing and Modding</h3><p>Nobody needs these to play.</p></div></header>
+                  <div class="settings-row" data-find="console">
+                    <div><div class="settings-row-label">Developer Mode</div><div class="settings-row-desc">Open the console in the game with the key under Escape.</div></div>
+                    <button type="button" class="settings-toggle" data-mirror="console" aria-label="Developer Mode"></button>
+                  </div>
+                  <div class="settings-row" data-find="log">
+                    <div><div class="settings-row-label">Show Console Window</div><div class="settings-row-desc">Keep the log window minimized on the taskbar.</div></div>
+                    <button type="button" class="settings-toggle" data-mirror="!noconsole" aria-label="Show Console Window"></button>
+                  </div>
+                  <div class="settings-row" data-find="command line parameters">
+                    <div><div class="settings-row-label">Launch Arguments</div><div class="settings-row-desc">Extra words for the command line of the game.</div></div>
+                    <input type="text" class="settings-input" id="settingsLaunchArgs" placeholder="None" autocomplete="off" spellcheck="false" maxlength="400" style="width: 16rem" aria-label="Launch arguments" />
+                  </div>
+                  <div class="settings-row">
+                    <div><div class="settings-row-label">Game Password</div><div class="settings-row-desc">A second password that the match itself asks for (g_password).</div></div>
+                    <input type="text" class="settings-input" id="settingsNetworkPassword" placeholder="No password" autocomplete="off" spellcheck="false" maxlength="32" style="width: 16rem" aria-label="Game password" />
+                  </div>
+                </div>
+                <div class="settings-section">
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-download" /></svg><div><h3>Workshop Downloads</h3><p>For slow or unstable connections.</p></div></header>
+                  <div class="settings-row">
+                    <div><div class="settings-row-label">Retry Attempts</div><div class="settings-row-desc">How often a download tries again (1–1000).</div></div>
+                    <input type="number" class="settings-input" id="settingsWorkshopRetry" min="1" max="1000" value="30" autocomplete="off" style="width: 9rem" aria-label="Retry attempts" />
+                  </div>
+                  <div class="settings-row">
+                    <div><div class="settings-row-label">Timeout</div><div class="settings-row-desc">Seconds before a stuck download gives up (60–3600).</div></div>
+                    <input type="number" class="settings-input" id="settingsWorkshopTimeout" min="60" max="3600" value="300" autocomplete="off" style="width: 9rem" aria-label="Timeout in seconds" />
+                  </div>
+                  <div class="settings-row">
+                    <div><div class="settings-row-label">Refresh the Library</div><div class="settings-row-desc">By itself, after every download.</div></div>
+                    <button type="button" class="settings-toggle active" id="settingsAutoRefresh" data-setting="autoRefresh" aria-label="Refresh the library after a download"></button>
+                  </div>
+                </div>
+                <div class="settings-section">
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-cpu" /></svg><div><h3>Graphics Fine-Tuning</h3><p>The defaults are safe.</p></div></header>
+                  <div class="settings-row">
+                    <div><div class="settings-row-label">Unlock All Graphics Options</div><div class="settings-row-desc">Lets the game offer options it thinks your PC is too slow for.</div></div>
+                    <button type="button" class="settings-toggle" id="settingsUnlockGfx" data-setting="unlockGfx" aria-label="Unlock All Graphics Options"></button>
+                  </div>
+                  <div class="settings-row" data-find="max frame latency">
+                    <div><div class="settings-row-label">Frames in the Queue</div><div class="settings-row-desc">1 reacts fastest, 4 is the smoothest.</div></div>
+                    <input type="text" class="settings-input" id="settingsMaxLatency" placeholder="1" autocomplete="off" spellcheck="false" maxlength="1" style="width: 5rem" aria-label="Frames in the queue" />
+                  </div>
+                  <div class="settings-row" data-find="vram video memory textures">
+                    <div><div class="settings-row-label">Use All Graphics Memory</div><div class="settings-row-desc">Keeps more textures ready, for fewer hitches.</div></div>
+                    <button type="button" class="settings-toggle" id="settingsFullVram" data-setting="fullVram" aria-label="Use All Graphics Memory"></button>
+                  </div>
+                </div>
+              </div>
+                <div class="settings-section">
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-layers" /></svg><div><h3>Heavy Maps</h3><p>Room for maps and mods that are bigger than the game expects.</p></div></header>
+                  <div class="settings-row" data-find="asset pools">
+                    <div><div class="settings-row-label">Bigger Limits for Heavy Maps</div><div class="settings-row-desc">Leave this on. Without it many Workshop maps do not start. Restart the game after a change.</div></div>
+                    <button type="button" class="settings-toggle active" id="settingsAssetLimits" data-setting="assetLimits" aria-label="Bigger limits for heavy maps"></button>
+                  </div>
+                </div>
+                <details class="settings-section pool-sizes" id="assetPoolsFieldset">
+                  <summary>Size of every limit<svg class="i" aria-hidden="true"><use href="#i-down" /></svg></summary>
+                  <p class="settings-note">Too high can crash the game or use too much memory. The defaults are fine for nearly every map.</p>
+                  <div class="pool-list">
                   <div class="settings-section">
                     <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-box" /></svg><div><h3>Physics &amp; Models</h3><p>Physics presets and 3D models.</p></div></header>
                     <div class="settings-row">
@@ -2431,111 +2296,8 @@
                       Reset Asset Pool Sizes to Default
                     </button>
                   </div>
-                </div>
-            </div>
-            <div class="settings-tab-content" id="settingsTabDiagnostics" data-stab="diagnostics">
-                <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-wrench" /></svg><div><h3>Repair Tools</h3><p>Check the installation and fix problems.</p></div><span class="diagnostics-state" id="diagnosticsState" >Ready</span ></header>
-                  <div class="diagnostic-actions">
-                    <button
-                      type="button"
-                      class="btn btn-primary"
-                      id="diagnosticsRunBtn"
-                    >
-                      Run check
-                    </button>
-                    <button
-                      type="button"
-                      class="btn"
-                      id="diagnosticsRepairWorkshopBtn"
-                    >
-                      Repair Workshop folders
-                    </button>
-                    <button type="button" class="btn" id="diagnosticsVerifyBtn">
-                      Verify game files
-                    </button>
-                    <button
-                      type="button"
-                      class="btn btn-danger"
-                      id="diagnosticsClearProfileBtn"
-                    >
-                      Clear profile data
-                    </button>
                   </div>
-                  <div class="settings-row-desc diagnostics-warning">
-                    Clearing profile data removes trapshack_players, including
-                    settings, saves, and binds. A backup is saved first, see
-                    Profile Backups below.
-                  </div>
-                </div>
-                <div
-                  class="settings-section diagnostics-results"
-                  id="diagnosticsResults"
-                >
-                  <div class="diagnostics-empty">
-                    Run a check to see whether the installation is healthy.
-                  </div>
-                </div>
-                <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-shield" /></svg><div><h3>Game Version</h3><p>How TrapShack keeps the game compatible.</p></div></header>
-                  <p class="settings-note">
-                    TrapShack needs one exact version of BlackOps3.exe. If Steam
-                    updates the game, TrapShack notices when you press Play and
-                    offers to repair it. The download is checked before it
-                    replaces anything.
-                  </p>
-                </div>
-<div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-drive" /></svg><div><h3>Storage</h3><p>See what uses disk space.</p></div></header>
-                  <div class="diagnostic-actions">
-                    <button
-                      type="button"
-                      class="btn btn-primary"
-                      id="storageCheckBtn"
-                    >
-                      Check storage
-                    </button>
-                    <button type="button" class="btn" id="storageCleanBtn">
-                      Delete crash reports older than 7 days
-                    </button>
-                    <button type="button" class="btn btn-danger" id="deleteAllModsBtn">Remove all maps and mods</button>
-                  </div>
-                  <div class="settings-row-desc">
-                    Each crash report can take several hundred MB.
-                  </div>
-                  <div class="diagnostics-results" id="storageResults">
-                    <div class="diagnostics-empty">
-                      Check storage to see what is using disk space.
-                    </div>
-                  </div>
-                </div>
-                <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-save" /></svg><div><h3>Profile Backups</h3><p>Save and restore stats, settings and binds.</p></div></header>
-                  <div class="diagnostic-actions">
-                    <button
-                      type="button"
-                      class="btn btn-primary"
-                      id="profileBackupBtn"
-                    >
-                      Back up profile
-                    </button>
-                    <button
-                      type="button"
-                      class="btn"
-                      id="profileBackupsFolderBtn"
-                    >
-                      Open backups folder
-                    </button>
-                  </div>
-                  <div class="settings-row-desc">
-                    Backs up trapshack_players: stats, settings, binds and friends.
-                    Clearing or restoring a profile backs up the current one
-                    first.
-                  </div>
-                  <div class="diagnostics-results" id="profileBackupList">
-                    <div class="diagnostics-empty">No backups yet.</div>
-                  </div>
-                </div>
+                </details>
             </div>
               </div>
             </section>

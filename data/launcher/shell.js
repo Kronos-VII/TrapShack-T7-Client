@@ -280,7 +280,6 @@
     $("titleMode").querySelector("img").src =
       "img/title-" + LETTERS[mode] + ".webp";
     $("tagMode").textContent = TAGS[mode];
-    $("infoMode").textContent = MODES[mode];
     updatePlay();
     renderParty();
   }
@@ -326,6 +325,77 @@
   });
   document.addEventListener("t7-options", showOptions);
   showOptions();
+  /* ── Finding a setting ── */
+  var search = $("settingsSearch");
+  var opened = false;
+  function searchSettings() {
+    var words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    var body = document.querySelector(".settings-body");
+    function hit(text) {
+      text = text.toLowerCase();
+      return words.every(function (word) {
+        return text.indexOf(word) >= 0;
+      });
+    }
+    var sizes = $("assetPoolsFieldset");
+    var found = 0;
+    all(".settings-tab").forEach(function (tab) {
+      var name = tab.dataset.title;
+      var page = body.querySelector('[data-stab="' + tab.dataset.stab + '"]');
+      page.dataset.title = name;
+      var any = false;
+      page.querySelectorAll(".settings-section").forEach(function (section) {
+        // The sizes have cards inside, which count by themselves.
+        if (section === sizes) return;
+        var head = section.querySelector(".card-head");
+        var rows = section.querySelectorAll(".settings-row");
+        var whole = hit(name + " " + (head || section).textContent);
+        if (!rows.length) whole = whole || hit(section.textContent);
+        var some = whole;
+        rows.forEach(function (row) {
+          var ok = whole || hit(row.textContent + " " + (row.dataset.find || ""));
+          row.classList.toggle("no-hit", !ok);
+          some = some || ok;
+        });
+        section.classList.toggle("no-hit", !some);
+        any = any || some;
+      });
+      page.classList.toggle("no-hit", !any);
+      if (any) found++;
+    });
+    var inSizes = !!sizes.querySelector(".settings-section:not(.no-hit)");
+    sizes.classList.toggle("no-hit", !inSizes);
+    if (words.length && !opened) opened = !sizes.open;
+    if (opened) sizes.open = !!words.length && inSizes;
+    if (!words.length) opened = false;
+    document
+      .querySelector(".settings-layout")
+      .classList.toggle("is-searching", !!words.length);
+    if (words.length) {
+      setIcon($("settingsTabIcon").parentElement, "i-search");
+      $("settingsTabTitle").textContent = "Search";
+      $("settingsTabDesc").textContent = "Every setting that fits.";
+    } else document.querySelector(".settings-tab.active").click();
+    body.scrollTop = 0;
+    $("settingsNone").hidden = !words.length || !!found;
+    $("settingsNone").textContent =
+      "Nothing is called \u201c" + search.value.trim() + "\u201d. Try another word.";
+  }
+  search.oninput = searchSettings;
+  search.onkeydown = function (e) {
+    if (e.key !== "Escape" || !search.value) return;
+    e.stopPropagation();
+    search.value = "";
+    searchSettings();
+  };
+  all(".settings-tab").forEach(function (tab) {
+    tab.addEventListener("click", function () {
+      if (!search.value) return;
+      search.value = "";
+      searchSettings();
+    });
+  });
+
   /* ── Look ── */
   var speed = $("settingsAnimSpeed");
   function showSpeed() {
@@ -1632,13 +1702,12 @@
     popup("welcomePopup", false);
     playBtn.focus();
   };
-  $("guideBtn").onclick = function () {
+  $("guideAgainBtn").onclick = $("guideBtn").onclick = function () {
     popup("guidePopup", true);
     document.querySelector("#guidePopup .btn-primary").focus();
   };
   function closeGuide() {
     popup("guidePopup", false);
-    $("guideBtn").focus();
   }
   all('[data-close="guidePopup"]').forEach(function (node) {
     node.onclick = closeGuide;

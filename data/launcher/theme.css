@@ -1777,7 +1777,6 @@ button.quick-row:hover strong {
 .install-state,
 .name-field,
 .notice-warn,
-.asset-pools-warning,
 .about-card,
 .menu {
   font-family: var(--small);
@@ -2903,32 +2902,14 @@ button.quick-row:hover strong {
   display: block;
   animation: page-in var(--slow) var(--ease);
 }
-.settings-columns,
-#settingsTabGraphics,
-#settingsTabGame,
-#assetPoolsFieldset {
-  align-items: start;
-  grid-template-columns: minmax(0, 50.6fr) minmax(0, 54.8fr);
-  gap: 1.8rem;
-}
-.settings-columns {
-  display: grid;
-}
-.settings-tab-content.active#settingsTabGraphics,
-.settings-tab-content.active#settingsTabGame,
-.settings-tab-content.active #assetPoolsFieldset {
-  display: block;
+.settings-flow,
+.pool-list {
   columns: 2;
   column-gap: 1.8rem;
 }
-#settingsTabGraphics .settings-section,
-#settingsTabGame .settings-section,
-#assetPoolsFieldset .settings-section {
+.settings-flow > .settings-section,
+.pool-list > .settings-section {
   break-inside: avoid;
-}
-.settings-column {
-  display: grid;
-  gap: 1.5rem;
 }
 .settings-section {
   border-color: #24252a;
@@ -2936,12 +2917,80 @@ button.quick-row:hover strong {
   overflow: hidden;
 }
 .settings-tab-content > .settings-section,
-#assetPoolsFieldset > .settings-section,
-.asset-pools-warning {
+.settings-flow > .settings-section,
+.pool-list > .settings-section {
   margin-bottom: 1.6rem;
 }
-.settings-columns + .settings-section {
+.settings-search {
+  flex: none;
+  margin-bottom: 0.4rem;
+}
+.settings-search input {
+  min-width: 0;
+}
+.settings-none {
+  padding: 6rem 2rem;
+  font-size: 1.7rem;
+  text-align: center;
+  color: #c3c3c9;
+}
+.is-searching .settings-tab-content {
+  display: block;
+  animation: none;
+}
+.is-searching .settings-tab-content::before {
+  content: attr(data-title);
+  display: block;
+  margin: 0.4rem 0 1rem 0.2rem;
+  font-size: 1.9rem;
+  font-weight: 600;
+}
+.is-searching .settings-flow,
+.is-searching .pool-list {
+  columns: 1;
+}
+.is-searching .no-hit {
+  display: none;
+}
+.settings-flow + .settings-section {
   margin-top: 1.6rem;
+}
+.is-searching .settings-tab.active {
+  border-color: #17181b;
+  background: #0e0f12;
+  box-shadow: none;
+}
+.preset {
+  display: flex;
+  gap: 0.8rem;
+}
+.pool-sizes summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 5.6rem;
+  padding: 0 2.1rem;
+  font-size: 1.62rem;
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+.pool-sizes summary::-webkit-details-marker {
+  display: none;
+}
+.pool-sizes summary:hover {
+  background: #14151a;
+}
+.pool-sizes summary .i {
+  width: 2.2rem;
+  height: 2.2rem;
+  transition: transform var(--fast);
+}
+.pool-sizes[open] summary .i {
+  transform: rotate(180deg);
+}
+.pool-list {
+  padding: 1.6rem 1.6rem 0;
 }
 .card-head {
   display: flex;
@@ -3147,8 +3196,7 @@ input[type="range"]::-webkit-slider-thumb {
 input[type="range"]:focus-visible::-webkit-slider-thumb {
   box-shadow: 0 0 0 4px rgba(229, 9, 20, 0.45);
 }
-.notice-warn,
-.asset-pools-warning {
+.notice-warn {
   display: flex;
   align-items: center;
   gap: 1.6rem;
@@ -3170,17 +3218,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   font-weight: 600;
   color: #ffb52e;
 }
-.notice-warn .i,
-.asset-pools-warning .i {
+.notice-warn .i {
   width: 2.8rem;
   height: 2.8rem;
   color: var(--amber);
-}
-.asset-pools-warning {
-  padding: 1.1rem 1.6rem;
-}
-.asset-pools-warning-icon {
-  display: flex;
 }
 #assetPoolsFieldset.disabled {
   opacity: 0.4;
@@ -3997,12 +4038,8 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .is-small .record-detail {
   display: none;
 }
-.is-small .settings-columns {
-  grid-template-columns: minmax(0, 1fr);
-}
-.is-small .settings-tab-content.active#settingsTabGraphics,
-.is-small .settings-tab-content.active#settingsTabGame,
-.is-small .settings-tab-content.active #assetPoolsFieldset {
+.is-small .settings-flow,
+.is-small .pool-list {
   columns: 1;
 }
 .is-small .workshop-modal-content {

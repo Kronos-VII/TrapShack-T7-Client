@@ -3275,7 +3275,6 @@
     autoRefresh: true,
     reducedMotion: false,
     assetLimits: true,
-    disableAssetPools: false,
     reduceStutter: false,
     skipIntro: false,
     skipAllIntros: false,
@@ -3522,16 +3521,9 @@
         }
       } else if (key === "assetLimits") {
         saveGameSetting("asset_limits_enabled", value ? "1" : "0");
-      } else if (key === "disableAssetPools") {
-        var fieldset = document.getElementById("assetPoolsFieldset");
-        if (fieldset) {
-          if (value) {
-            fieldset.classList.add("disabled");
-          } else {
-            fieldset.classList.remove("disabled");
-          }
-        }
-        saveGameSetting("disable_asset_pools", value ? "1" : "0");
+        // An older version had a second switch for the same thing.
+        if (value) saveGameSetting("disable_asset_pools", "0");
+        showPoolState();
       }
     } catch (e) {}
   }
@@ -3561,37 +3553,67 @@
     };
   }
 
-  setupSettingsInput(
-    "settingsResolution",
-    "WindowSize",
-    "Write the resolution like 1920x1080.",
-    function (text) {
-      var size = /^(\d{3,5})\s*[x\u00d7*]\s*(\d{3,5})$/i.exec(text);
-      return size && size[1] >= 640 && size[2] >= 480
-        ? size[1] + "x" + size[2]
-        : null;
-    }
-  );
-  setupSettingsInput(
-    "settingsRefreshRate",
-    "RefreshRate",
-    "The refresh rate is a number like 60 or 144.",
-    function (text) {
-      return /^\d{2,3}(\.\d+)?$/.test(text) ? text : null;
-    }
-  );
+  // What the monitor can show, from the largest to the smallest.
+  var displayModes = {};
+  try {
+    displayModes = JSON.parse(getExternal().displayModes());
+  } catch (e) {}
+  var resolutionSelect = document.getElementById("settingsResolution");
+  var refreshSelect = document.getElementById("settingsRefreshRate");
+  // A value from the file that is not in the list stays a choice.
+  function fillSelect(select, values, chosen, label) {
+    chosen = chosen || "";
+    if (values.indexOf(chosen) < 0) values = [chosen].concat(values);
+    select.replaceChildren.apply(
+      select,
+      values.map(function (value) {
+        return new Option(label(value), value, false, value === chosen);
+      })
+    );
+  }
+  function showDisplay(size, rate) {
+    size = (size || "").toLowerCase();
+    fillSelect(resolutionSelect, Object.keys(displayModes), size, function (value) {
+      return value ? value.replace("x", " x ") : "Not set yet";
+    });
+    fillSelect(
+      refreshSelect,
+      (displayModes[resolutionSelect.value] || []).map(String),
+      rate,
+      function (value) {
+        return value ? value + " Hz" : "Not set yet";
+      }
+    );
+  }
+  showDisplay();
+  resolutionSelect.onchange = function () {
+    var size = resolutionSelect.value;
+    var rates = (displayModes[size] || []).map(String);
+    saveGameSetting("WindowSize", size);
+    if (rates.length && rates.indexOf(refreshSelect.value) < 0)
+      saveGameSetting("RefreshRate", rates[0]);
+    loadGameSettings();
+  };
+  refreshSelect.onchange = function () {
+    saveGameSetting("RefreshRate", refreshSelect.value);
+  };
   setupSettingsInput(
     "settingsFpsLimit",
     "MaxFPS",
     "The frame limit is a number. 0 means no limit.",
     wholeNumber(0, 1000)
   );
-  setupSettingsInput(
-    "settingsFov",
-    "FOV",
-    "The field of view is a number from 65 to 120.",
-    wholeNumber(65, 120)
-  );
+  var fovInput = document.getElementById("settingsFov");
+  function showFov() {
+    var value = Number(fovInput.value);
+    document.getElementById("settingsFovValue").textContent = value;
+    fovInput.style.setProperty("--at", ((value - 65) / 55) * 100 + "%");
+  }
+  fovInput.oninput = showFov;
+  fovInput.onchange = function () {
+    saveGameSetting("FOV", fovInput.value);
+  };
+  showFov();
   setupSettingsInput(
     "settingsMaxLatency",
     "MaxFrameLatency",
@@ -3676,12 +3698,12 @@
     })(allPoolInputs[pi]);
   }
 
-  // Apply initial disable state for asset pools fieldset
-  (function () {
-    var disabled = getSetting("disableAssetPools");
-    var fieldset = document.getElementById("assetPoolsFieldset");
-    if (fieldset && disabled) fieldset.classList.add("disabled");
-  })();
+  function showPoolState() {
+    document
+      .getElementById("assetPoolsFieldset")
+      .classList.toggle("disabled", !getSetting("assetLimits"));
+  }
+  showPoolState();
 
   var applyPresetBtn = document.getElementById("settingsApplyPresetBtn");
   if (applyPresetBtn) {
@@ -3722,14 +3744,7 @@
 
       if (s.FullScreenMode !== undefined && displayModeSelect)
         displayModeSelect.value = String(s.FullScreenMode);
-      if (s.WindowSize !== undefined) {
-        var el = document.getElementById("settingsResolution");
-        if (el) el.value = s.WindowSize;
-      }
-      if (s.RefreshRate !== undefined) {
-        var el = document.getElementById("settingsRefreshRate");
-        if (el) el.value = s.RefreshRate;
-      }
+      showDisplay(s.WindowSize, s.RefreshRate && String(s.RefreshRate));
       if (s.Vsync !== undefined) {
         setSetting("vsync", s.Vsync === "1" || s.Vsync === 1);
         var vt = document.getElementById("settingsVsync");
@@ -3744,8 +3759,8 @@
         if (el) el.value = s.MaxFPS;
       }
       if (s.FOV !== undefined) {
-        var el = document.getElementById("settingsFov");
-        if (el) el.value = s.FOV;
+        fovInput.value = s.FOV;
+        showFov();
       }
       if (s.DrawFPS !== undefined) {
         setSetting("drawFps", s.DrawFPS === "1" || s.DrawFPS === 1);
@@ -3832,34 +3847,14 @@
       }
 
       if (s.assetLimits !== undefined) {
-        var al =
-          s.assetLimits === "1" ||
-          s.assetLimits === 1 ||
-          s.assetLimits === true;
-        setSetting("assetLimits", al);
-        var alt = document.getElementById("settingsAssetLimits");
-        if (alt) {
-          if (al) alt.classList.add("active");
-          else alt.classList.remove("active");
-        }
-      }
-
-      if (s.disable_asset_pools !== undefined) {
-        var dap =
-          s.disable_asset_pools === "1" ||
-          s.disable_asset_pools === 1 ||
-          s.disable_asset_pools === true;
-        setSetting("disableAssetPools", dap);
-        var dapt = document.getElementById("settingsDisableAssetPools");
-        if (dapt) {
-          if (dap) dapt.classList.add("active");
-          else dapt.classList.remove("active");
-        }
-        var fieldset = document.getElementById("assetPoolsFieldset");
-        if (fieldset) {
-          if (dap) fieldset.classList.add("disabled");
-          else fieldset.classList.remove("disabled");
-        }
+        var limits =
+          /^(1|true)$/.test(String(s.assetLimits)) &&
+          !/^(1|true)$/.test(String(s.disable_asset_pools));
+        setSetting("assetLimits", limits);
+        document
+          .getElementById("settingsAssetLimits")
+          .classList.toggle("active", limits);
+        showPoolState();
       }
 
       for (var poolKey in ASSET_POOL_DEFAULTS) {
@@ -3897,7 +3892,7 @@
     resetBtn.onclick = function () {
       showConfirm(
         "Reset Settings",
-        "Are you sure you want to reset all settings to defaults? This cannot be undone.",
+        "Every setting goes back to its default, and the party password is cleared. This cannot be undone.",
         function () {
           try {
             var ex = getExternal();
