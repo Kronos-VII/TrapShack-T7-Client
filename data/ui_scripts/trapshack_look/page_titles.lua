@@ -29,12 +29,9 @@ local function flatten(element)
   end
 end
 
--- The only titles the game writes in small letters.
-local CAPITALS = { ["Music Tracks"] = true, Network = true }
-
--- The game puts a character that does not show at each end of translated words.
+-- The game writes a few titles in small letters.
 local function inCapitals(words)
-  if type(words) == "string" and CAPITALS[string.match(words, "%w.*%w")] then
+  if type(words) == "string" and string.find(spoken, "english", 1, true) then
     return string.upper(words)
   end
   return words

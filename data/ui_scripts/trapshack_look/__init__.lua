@@ -753,6 +753,9 @@ local function placePanels(menu)
 
   local tall = 64 + (bottom - first) * scale / U + 12
   placePanel(party, PANEL.top, tall, 55, 29)
+  placeText(menu.tsHint[1], PANEL.left + 18, PANEL.top + tall + 40, 21, PANEL.width - 36)
+  placeText(menu.tsHint[2], PANEL.left + 18, PANEL.top + tall + 68, 18, PANEL.width - 36)
+  placeText(menu.tsHint[3], PANEL.left + 18, PANEL.top + tall + 92, 18, PANEL.width - 36)
   placeText(party.info, PANEL.left + 438, PANEL.top + 36, 19, 300, RIGHT_ALIGN)
   party.info:setText(count)
 
@@ -820,6 +823,30 @@ end
 local lobbyMenu = nil
 
 -- The player list, chat and network type matter once there is a party.
+-- For whoever is alone in a private lobby.
+local HINTS = {
+  closed = {
+    "Playing with friends?",
+    "Invite them from Social, or select Party Is Closed",
+    "to let every friend in.",
+  },
+  open = {
+    "Your friends can join now",
+    "They press Join in TrapShack or in Steam.",
+    "You can also invite them from Social.",
+  },
+}
+local function showHint(menu, visible)
+  local kind = Engine.DvarBool(nil, "friends_open") and "open" or "closed"
+  for index, line in ipairs(menu.tsHint or {}) do
+    if menu.tsHintKind ~= kind then
+      line:setText(HINTS[kind][index])
+    end
+    line:tsSetAlpha(visible and 1 or 0, ENTER_TIME)
+  end
+  menu.tsHintKind = kind
+end
+
 local function showPeople(menu)
   pcall(placePanels, menu)
   local lobby = current.page == "lobby"
@@ -850,6 +877,7 @@ local function showPeople(menu)
   if alpha == 1 and menu.tsPlayer and menu.tsClients then
     choosing = menu.tsClients:doesElementOrChildHaveFocus()
   end
+  showHint(menu, lobby and not choosing and onlyMe())
   -- The game takes the map away while a player is chosen.
   local map = lobby and not choosing
   for _, element in ipairs({ menu.tsMapPanel or false, menu.tsMap or false }) do
@@ -1130,6 +1158,12 @@ local function styleLobby(menu)
     menu.tsClients = takeAlpha(clients)
     menu.tsParty = newPanel(menu, "PARTY", clients)
     menu.tsMapPanel = newPanel(menu, "SELECTED MAP", clients)
+    menu.tsHint = {}
+    for index, font in ipairs({ BOLD, REGULAR, REGULAR }) do
+      local line = newText(menu, font, index == 1 and WHITE or DIM)
+      menu.tsHint[index] = takeAlpha(line)
+      line:tsSetAlpha(0)
+    end
   end
   child = left:getFirstChild()
   while child do
@@ -1263,12 +1297,22 @@ local WITH_BACKDROP = {
   TrapShackWorkshopMenu = true,
   BarracksMP = true,
   BarracksZM = true,
+  Scorestreaks = true,
+  ChooseCharacterLoadout = true,
+  ChoosePersonalizationCharacter = true,
 }
 -- Families of pages. They have small popups of their own, only the pages count.
-local PAGES_WITH_BACKDROP = { "^StartMenu_Options_", "^GameSettings_", "^Challenges", "^CallingCards", "^Store" }
+local PAGES_WITH_BACKDROP = { "^StartMenu_Options_", "^GameSettings_", "^Challenges", "^CallingCards", "^Store", "^Prestige", "^CombatRecord" }
+-- These show a weapon.
+local WITH_WEAPON = {
+  CombatRecordWeapons = true,
+  CombatRecordWeaponsZM = true,
+  CombatRecordEquipment = true,
+  CombatRecordCybercore = true,
+}
 
 local function hasBackdrop(menu)
-  if pages[menu] then
+  if pages[menu] and not WITH_WEAPON[menu.menuName] then
     for _, name in ipairs(PAGES_WITH_BACKDROP) do
       if string.find(menu.menuName, name) then
         return true

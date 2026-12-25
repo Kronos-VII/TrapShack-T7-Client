@@ -31,7 +31,7 @@ local function toggleOn(controller, dvar, name, description)
   }, nil, updateDvar)
 end
 
-DataSources.TrapShackQuickSettingsMenus = DataSourceHelpers.ListSetup("TrapShackQuickSettingsMenus", function(controller)
+local function menuSettings(controller)
   return {
     CoD.OptionsUtility.CreateDvarSettings(
       controller,
@@ -60,42 +60,39 @@ DataSources.TrapShackQuickSettingsMenus = DataSourceHelpers.ListSetup("TrapShack
       "Show the map and mode for a moment when a match starts."
     ),
   }
-end)
+end
 
-DataSources.TrapShackQuickSettingsCinematics = DataSourceHelpers.ListSetup(
-  "TrapShackQuickSettingsCinematics",
-  function(controller)
-    return {
-      CoD.OptionsUtility.CreateDvarSettings(
-        controller,
-        "Loading Screen",
-        "Show the map image with a loading bar or the map's cinematic while a game loads. Default lets the game pick.",
-        "QuickSettings_trapshack_loadingScreen",
-        "trapshack_loadingScreen",
-        {
-          { option = "Default", value = 0, default = true },
-          { option = "Map Image", value = 1 },
-          { option = "Cinematic", value = 2 },
-        },
-        nil,
-        updateDvar
-      ),
-      toggle(controller, "trapshack_skipIntro", "Skip Intro", "Skip the intro video on startup."),
-      toggle(
-        controller,
-        "trapshack_skipForestCinematic",
-        "Skip Forest Video",
-        "Skip only the forest video before joining a Zombies game. Map videos still play."
-      ),
-      toggle(
-        controller,
-        "trapshack_skipCinematics",
-        "Skip All Cinematics",
-        "Skip every cinematic and video, including map videos."
-      ),
-    }
-  end
-)
+local function cinematicSettings(controller)
+  return {
+    CoD.OptionsUtility.CreateDvarSettings(
+      controller,
+      "Loading Screen",
+      "Show the map image with a loading bar or the map's cinematic while a game loads. Default lets the game pick.",
+      "QuickSettings_trapshack_loadingScreen",
+      "trapshack_loadingScreen",
+      {
+        { option = "Default", value = 0, default = true },
+        { option = "Map Image", value = 1 },
+        { option = "Cinematic", value = 2 },
+      },
+      nil,
+      updateDvar
+    ),
+    toggle(controller, "trapshack_skipIntro", "Skip Intro", "Skip the intro video on startup."),
+    toggle(
+      controller,
+      "trapshack_skipForestCinematic",
+      "Skip Forest Video",
+      "Skip only the forest video before joining a Zombies game. Map videos still play."
+    ),
+    toggle(
+      controller,
+      "trapshack_skipCinematics",
+      "Skip All Cinematics",
+      "Skip every cinematic and video, including map videos."
+    ),
+  }
+end
 
 DataSources.TrapShackQuickSettingsVideo = DataSourceHelpers.ListSetup("TrapShackQuickSettingsVideo", function(controller)
   local optionsTable = {}
@@ -372,7 +369,7 @@ if DataSources.BotSettings then
   end
 end
 
-DataSources.TrapShackQuickSettingsConsole = DataSourceHelpers.ListSetup("TrapShackQuickSettingsConsole", function(controller)
+local function consoleSettings(controller)
   return {
     toggle(controller, "trapshack_fullLogs", "Full Console Logs", "Show every log message in the console."),
     toggle(
@@ -382,9 +379,9 @@ DataSources.TrapShackQuickSettingsConsole = DataSourceHelpers.ListSetup("TrapSha
       "Log every script error, including non-fatal ones."
     ),
   }
-end)
+end
 
-DataSources.TrapShackQuickSettingsXpBar = DataSourceHelpers.ListSetup("TrapShackQuickSettingsXpBar", function(controller)
+local function xpSettings(controller)
   local function setting(name, description, dvar, options)
     return CoD.OptionsUtility.CreateDvarSettings(
       controller,
@@ -418,7 +415,7 @@ DataSources.TrapShackQuickSettingsXpBar = DataSourceHelpers.ListSetup("TrapShack
       { option = "MENU_DISABLED", value = 0, default = true },
       { option = "MENU_ENABLED", value = 1 },
     }),
-    setting("Position", "Show the XP bar at the bottom or the top of the screen.", "trapshack_xpBarPosition", {
+    setting("XP Bar Position", "Show the XP bar at the bottom or the top of the screen.", "trapshack_xpBarPosition", {
       { option = "Bottom", value = 0, default = true },
       { option = "Top", value = 1 },
     }),
@@ -427,7 +424,7 @@ DataSources.TrapShackQuickSettingsXpBar = DataSourceHelpers.ListSetup("TrapShack
       { option = "MENU_ENABLED", value = 1, default = true },
     }),
     -- Same order as COLORS in the xp_bar script
-    setting("Color", "Color of the XP bar and its popups.", "trapshack_xpBarColor", {
+    setting("XP Bar Color", "Color of the XP bar and its popups.", "trapshack_xpBarColor", {
       { option = "Orange", value = 0, default = true },
       { option = "Gold", value = 1 },
       { option = "Blue", value = 2 },
@@ -438,7 +435,21 @@ DataSources.TrapShackQuickSettingsXpBar = DataSourceHelpers.ListSetup("TrapShack
       { option = "Auto", value = 7 },
     }),
   }
-end)
+end
+
+-- One page for what is set once and then left alone.
+DataSources.TrapShackQuickSettingsMenusAndXp = DataSourceHelpers.ListSetup(
+  "TrapShackQuickSettingsMenusAndXp",
+  function(controller)
+    local rows = {}
+    for _, settings in ipairs({ menuSettings, cinematicSettings, xpSettings, consoleSettings }) do
+      for _, row in ipairs(settings(controller)) do
+        table.insert(rows, row)
+      end
+    end
+    return rows
+  end
+)
 
 DataSources.TrapShackQuickSettingsTabs = DataSourceHelpers.ListSetup("TrapShackQuickSettingsTabs", function(controller)
   local function tab(name, dataSourceName, title)
@@ -450,13 +461,10 @@ DataSources.TrapShackQuickSettingsTabs = DataSourceHelpers.ListSetup("TrapShackQ
 
   return {
     { models = { tabIcon = CoD.buttonStrings.shoulderl }, properties = { m_mouseDisabled = true } },
-    tab("STATS", "MPStatsSettings", "Stats"),
     tab("VIDEO", "TrapShackQuickSettingsVideo", "Video"),
     tab("GAME", "TrapShackQuickSettingsGame", "Game"),
-    tab("MENUS", "TrapShackQuickSettingsMenus", "Menus"),
-    tab("CINEMATICS", "TrapShackQuickSettingsCinematics", "Cinematics"),
-    tab("XP", "TrapShackQuickSettingsXpBar", "XP"),
-    tab("CONSOLE", "TrapShackQuickSettingsConsole", "Console"),
+    tab("UNLOCKS", "MPStatsSettings", "Unlocks and Stats"),
+    tab("MENUS AND XP", "TrapShackQuickSettingsMenusAndXp", "Menus, Videos and XP"),
     { models = { tabIcon = CoD.buttonStrings.shoulderr }, properties = { m_mouseDisabled = true } },
   }
 end, true)
@@ -494,10 +502,10 @@ LUI.createMenu.TrapShackQuickSettingsMenu = function(controller)
   local Options = CoD.Competitive_SettingsList.new(self, controller)
   Options:setLeftRight(true, false, 26, 741)
   Options:setTopBottom(true, false, 135, 720)
-  Options.Title.DescTitle:setText(Engine.Localize("Stats"))
+  Options.Title.DescTitle:setText(Engine.Localize("Video"))
   Options.Title.DescTitle:setRGB(1, 0.55, 0.1)
   Options.ButtonList:setVerticalCount(11)
-  Options.ButtonList:setDataSource("MPStatsSettings")
+  Options.ButtonList:setDataSource("TrapShackQuickSettingsVideo")
   Options.ButtonList:setVerticalScrollbar(CoD.verticalScrollbar)
   Options.ButtonList.verticalScrollbar:setLeftRight(true, false, 549, 559)
   self:addElement(Options)
