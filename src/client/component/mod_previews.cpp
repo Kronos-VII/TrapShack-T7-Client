@@ -131,8 +131,12 @@ void request_download(const std::string &ugc_name,
       download_slots.acquire();
       const std::filesystem::path path = cached_preview_path(ugc_name);
       std::error_code error;
-      const bool cached = std::filesystem::exists(path, error) ||
-                          cache_preview(ugc_name, folder, path);
+      bool cached = std::filesystem::exists(path, error);
+      try {
+        cached = cached || cache_preview(ugc_name, folder, path);
+      } catch (const std::exception &) {
+        // Shown without a picture.
+      }
       download_slots.release();
       std::scoped_lock lock(previews_mutex);
       previews[ugc_name]->state =
@@ -217,7 +221,7 @@ luaReturnCount_e delete_mod(lua_State *luaVM) {
         if (folder.filename() == "zone") {
           folder = folder.parent_path();
         }
-        if (launcher::workshop_remove_by_path(folder.string(), error)) {
+        if (launcher::workshop_remove_by_path(utils::io::path_text(folder), error)) {
           lua_pushnil(luaVM);
           return luaReturnCount_e::ONE;
         }

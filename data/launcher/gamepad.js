@@ -32,7 +32,7 @@
   // An open popup or menu keeps the focus inside it.
   function scope() {
     var popups = document.querySelectorAll(
-      ".popup-backdrop.active, .workshop-overlay.active"
+      ".popup-backdrop.active, .workshop-modal.active"
     );
     if (popups.length) return popups[popups.length - 1];
     var menu = document.querySelector(".menu.open, .menu.active");
@@ -134,11 +134,6 @@
     var popup = scope();
     if (popup !== document.body) {
       document.dispatchEvent(esc);
-      // Popups that ignore Escape close with their own button.
-      if (popup.classList.contains("active")) {
-        var close = popup.querySelector(".popup-close:not([hidden]), [data-close]");
-        if (close && visible(close)) close.click();
-      }
       return;
     }
     if (window.T7) T7.setPage("main");

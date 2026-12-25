@@ -11,6 +11,7 @@
 #include <utils/http.hpp>
 #include <utils/io.hpp>
 #include <utils/nt.hpp>
+#include <utils/string.hpp>
 #include <utils/progress_ui.hpp>
 
 #include <steam/steam.hpp>
@@ -621,7 +622,9 @@ std::filesystem::path get_game_path_file() {
 }
 
 bool is_valid_game_folder(const std::filesystem::path &folder) {
-  return std::filesystem::exists(folder / "BlackOps3.exe");
+  // A drive that is not ready must not stop the start.
+  std::error_code error;
+  return std::filesystem::exists(folder / "BlackOps3.exe", error);
 }
 
 std::string find_steam_game_path() {
@@ -638,13 +641,13 @@ std::string find_steam_game_path() {
                                             "steamapps" / "common" /
                                             "Call of Duty Black Ops III";
     if (is_valid_game_folder(steamapps)) {
-      return steamapps.string();
+      return utils::io::path_text(steamapps);
     }
 
     std::filesystem::path vdf_path =
         std::filesystem::path(steam_path) / "steamapps" / "libraryfolders.vdf";
     std::string vdf_data;
-    if (utils::io::read_file(vdf_path.string(), &vdf_data)) {
+    if (utils::io::read_file(vdf_path, &vdf_data)) {
       std::istringstream stream(vdf_data);
       std::string line;
       while (std::getline(stream, line)) {
@@ -658,10 +661,10 @@ std::string find_steam_game_path() {
             std::string lib_path =
                 line.substr(first_quote + 1, last_quote - first_quote - 1);
             const std::filesystem::path game_folder =
-                std::filesystem::path(lib_path) / "steamapps" / "common" /
+                utils::io::text_path(lib_path) / "steamapps" / "common" /
                 "Call of Duty Black Ops III";
             if (is_valid_game_folder(game_folder)) {
-              return game_folder.string();
+              return utils::io::path_text(game_folder);
             }
           }
         }
@@ -676,7 +679,7 @@ std::string find_steam_game_path() {
 bool steam_install_finished(const std::string &game_folder) {
   std::string manifest;
   if (!utils::io::read_file(
-          std::filesystem::path(game_folder).parent_path().parent_path() /
+          utils::io::text_path(game_folder).parent_path().parent_path() /
               "appmanifest_311210.acf",
           &manifest))
     return false;
@@ -689,46 +692,29 @@ bool steam_install_finished(const std::string &game_folder) {
          std::atoi(manifest.c_str() + value + 1) == FULLY_INSTALLED;
 }
 
+// Makes it the current folder and remembers it for the next start.
+bool use_game_folder(const std::filesystem::path &folder) {
+  if (!is_valid_game_folder(folder) || !SetCurrentDirectoryW(folder.c_str()))
+    return false;
+  utils::io::replace_file(get_game_path_file(), utils::io::path_text(folder));
+  return true;
+}
+
 bool resolve_game_path() {
-  const std::filesystem::path path_file = get_game_path_file();
-
-  if (is_valid_game_folder(".")) {
-    char cwd[MAX_PATH];
-    if (GetCurrentDirectoryA(sizeof(cwd), cwd) != 0u) {
-      std::error_code ec;
-      std::filesystem::create_directories(path_file.parent_path(), ec);
-      utils::io::write_file(path_file.string(), std::string(cwd));
-    }
+  if (use_game_folder(std::filesystem::current_path()))
     return true;
-  }
 
-  {
-    std::string stored_path;
-    if (utils::io::read_file(path_file.string(), &stored_path) &&
-        !stored_path.empty()) {
-      while (!stored_path.empty() &&
-             (stored_path.back() == '\n' || stored_path.back() == '\r' ||
-              stored_path.back() == ' ')) {
-        stored_path.pop_back();
-      }
-
-      if (is_valid_game_folder(stored_path)) {
-        SetCurrentDirectoryA(stored_path.c_str());
-        return true;
-      }
-    }
-  }
-
-  {
-    std::string steam_game = find_steam_game_path();
-    if (!steam_game.empty()) {
-      std::error_code ec;
-      std::filesystem::create_directories(path_file.parent_path(), ec);
-      utils::io::write_file(path_file.string(), steam_game);
-      SetCurrentDirectoryA(steam_game.c_str());
+  std::string stored_path;
+  if (utils::io::read_file(get_game_path_file(), &stored_path)) {
+    utils::string::trim(stored_path);
+    if (!stored_path.empty() &&
+        use_game_folder(utils::io::text_path(stored_path)))
       return true;
-    }
   }
+
+  const std::string steam_game = find_steam_game_path();
+  if (!steam_game.empty() && use_game_folder(utils::io::text_path(steam_game)))
+    return true;
 
   bool path_set = false;
 
@@ -743,7 +729,7 @@ bool resolve_game_path() {
   setup_window.get_html_frame()->register_callback(
       "openFolderPicker",
       [&setup_folder_busy, &setup_folder_done, &setup_folder_mutex,
-       &setup_folder_result, &path_set, &setup_window, &path_file](
+       &setup_folder_result, &path_set, &setup_window](
           const std::vector<html_argument> & /*params*/) -> CComVariant {
         if (setup_folder_busy.exchange(true)) {
           return {"busy"};
@@ -755,7 +741,7 @@ bool resolve_game_path() {
         }
         std::thread([&setup_folder_busy, &setup_folder_done,
                      &setup_folder_mutex, &setup_folder_result, &path_set,
-                     &setup_window, &path_file]() {
+                     &setup_window]() {
           CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
           std::string selected;
           try {
@@ -798,14 +784,10 @@ bool resolve_game_path() {
           }
 
           if (!selected.empty()) {
-            if (!is_valid_game_folder(selected)) {
+            if (!use_game_folder(utils::io::text_path(selected))) {
               std::scoped_lock lock(setup_folder_mutex);
               setup_folder_result = "invalid";
             } else {
-              std::error_code ec;
-              std::filesystem::create_directories(path_file.parent_path(), ec);
-              utils::io::write_file(path_file.string(), selected);
-              SetCurrentDirectoryA(selected.c_str());
               path_set = true;
               {
                 std::scoped_lock lock(setup_folder_mutex);
@@ -855,15 +837,12 @@ bool resolve_game_path() {
 
   setup_window.get_html_frame()->register_callback(
       "checkSteamInstall",
-      [&path_set, &setup_window, &path_file](
+      [&path_set, &setup_window](
           const std::vector<html_argument> & /*params*/) -> CComVariant {
         const std::string folder = find_steam_game_path();
-        if (folder.empty() || !steam_install_finished(folder))
+        if (folder.empty() || !steam_install_finished(folder) ||
+            !use_game_folder(utils::io::text_path(folder)))
           return {false};
-        std::error_code ec;
-        std::filesystem::create_directories(path_file.parent_path(), ec);
-        utils::io::write_file(path_file.string(), folder);
-        SetCurrentDirectoryA(folder.c_str());
         path_set = true;
         PostMessage(static_cast<HWND>(*setup_window.get_window()), WM_CLOSE, 0,
                     0);

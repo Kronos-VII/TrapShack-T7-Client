@@ -1,5 +1,6 @@
 #include <std_include.hpp>
 
+#include <trapshack/config_text.hpp>
 #include <trapshack/party_status.hpp>
 #include <trapshack/settings_file.hpp>
 #include <trapshack/steam_session.hpp>
@@ -119,7 +120,7 @@ bool write_launcher_binds(const std::map<std::string, std::string> &binds) {
   std::string data;
   for (const auto &[key, command] : binds)
     data += "bind " + key + " \"" + command + "\"\n";
-  return utils::io::write_file(get_binds_file(), data);
+  return utils::io::replace_file(get_binds_file(), data);
 }
 
 std::string launcher_binds_json() {
@@ -275,15 +276,14 @@ void verify_game_thread(const std::string &modes_csv) {
       utils::string::trim(mode_label);
     }
 
-    char cwd[MAX_PATH];
-    GetCurrentDirectoryA(sizeof(cwd), cwd);
-    std::filesystem::path base(cwd);
+    const std::filesystem::path base = std::filesystem::current_path();
 
     const std::filesystem::path manifest_path =
         game::get_data_path() / "launcher" / "verification.json";
     if (!std::filesystem::exists(manifest_path)) {
       set_verify_status(
-          "verification.json not found in " + manifest_path.string(), 0.0, "");
+          "verification.json not found in " +
+              utils::io::path_text(manifest_path), 0.0, "");
       verify_running = false;
       return;
     }
@@ -587,29 +587,6 @@ void verify_game_thread(const std::string &modes_csv) {
   verify_running = false;
 }
 
-void workshop_remove_one(const std::string &folder_name) {
-  std::string name = folder_name;
-  utils::string::trim(name);
-  if (name.empty())
-    return;
-  name = std::filesystem::path(name).filename().string();
-  if (name.empty())
-    return;
-
-  const std::filesystem::path &base = game::get_game_path();
-
-  std::error_code ec;
-  std::filesystem::path mods_dir = base / "mods" / name;
-  if (std::filesystem::exists(mods_dir)) {
-    std::filesystem::remove_all(mods_dir, ec);
-  }
-  std::filesystem::path usermaps_dir = base / "usermaps" / name;
-  if (std::filesystem::exists(usermaps_dir)) {
-    std::filesystem::remove_all(usermaps_dir, ec);
-  }
-  launcher::workshop::try_refresh_workshop_content();
-}
-
 bool is_safe_workshop_item_path(const std::filesystem::path &target) {
   if (!target.is_absolute())
     return false;
@@ -660,7 +637,7 @@ bool workshop_remove_by_path(const std::string &path_str, std::string &error) {
     error = "The installation path is empty.";
     return false;
   }
-  std::filesystem::path target(p);
+  const std::filesystem::path target = utils::io::text_path(p);
   if (!is_safe_workshop_item_path(target)) {
     error = "The installation path is outside the allowed Workshop folders.";
     return false;
@@ -723,8 +700,8 @@ bool path_starts_with_ignore_case(const std::string &stem,
 }
 
 bool has_image_extension(const std::filesystem::path &p) {
-  std::string ext = p.extension().string();
-  utils::string::to_lower(ext);
+  const std::string ext =
+      utils::string::to_lower(utils::io::path_text(p.extension()));
   for (const std::string_view &e : IMAGE_EXTENSIONS)
     if (ext == e)
       return true;
@@ -794,9 +771,7 @@ struct mode_info {
 };
 constexpr std::string_view SCAN_DIRECTORIES[] = {"zone", "video"};
 std::string get_mode_files_info() {
-  char cwd[MAX_PATH];
-  GetCurrentDirectoryA(sizeof(cwd), cwd);
-  std::filesystem::path base(cwd);
+  const std::filesystem::path base = std::filesystem::current_path();
 
   mode_info modes[] = {{"cp_", "campaign", 0, 0},
                        {"mp_", "multiplayer", 0, 0},
@@ -812,7 +787,7 @@ std::string get_mode_files_info() {
       if (!entry.is_regular_file(ec))
         continue;
       const std::string filename =
-          utils::string::to_lower(entry.path().filename().string());
+          utils::string::to_lower(utils::io::path_text(entry.path().filename()));
 
       for (mode_info &m : modes) {
         if (filename.rfind(m.prefix, 0) == 0) {
@@ -843,9 +818,7 @@ std::string get_mode_files_info() {
 }
 
 std::string remove_mode_files(const std::string &prefixes_csv) {
-  char cwd[MAX_PATH];
-  GetCurrentDirectoryA(sizeof(cwd), cwd);
-  std::filesystem::path base(cwd);
+  const std::filesystem::path base = std::filesystem::current_path();
 
   std::vector<std::string> prefixes = utils::string::split(prefixes_csv, ',');
   for (std::string &p : prefixes)
@@ -862,7 +835,7 @@ std::string remove_mode_files(const std::string &prefixes_csv) {
       if (!entry.is_regular_file(ec))
         continue;
       const std::string filename =
-          utils::string::to_lower(entry.path().filename().string());
+          utils::string::to_lower(utils::io::path_text(entry.path().filename()));
 
       for (const std::string &prefix : prefixes) {
         if (!prefix.empty() && filename.rfind(prefix, 0) == 0) {
@@ -939,7 +912,6 @@ struct mod_item_info {
   std::string id;
   std::string image;
   std::string source;
-  std::string path;
   std::string description;
   std::filesystem::path dir_path;
   std::uint64_t local_size = 0;
@@ -967,12 +939,12 @@ bool try_parse_workshop_json(const std::filesystem::path &dir,
                              mod_item_info &item) {
   // Steam keeps the file next to the map, our own downloads in "zone".
   std::filesystem::path zone_json = dir / "zone" / "workshop.json";
-  if (!utils::io::file_exists(zone_json.string()))
+  if (!utils::io::file_exists(zone_json))
     zone_json = dir / "workshop.json";
-  if (!utils::io::file_exists(zone_json.string()))
+  if (!utils::io::file_exists(zone_json))
     return false;
   std::string data;
-  if (!utils::io::read_file(zone_json.string(), &data))
+  if (!utils::io::read_file(zone_json, &data))
     return false;
   rapidjson::Document doc;
   if (doc.Parse(data.c_str()).HasParseError() || !doc.IsObject())
@@ -997,8 +969,7 @@ bool try_parse_workshop_json(const std::filesystem::path &dir,
   }
   if (doc.HasMember("Description") && doc["Description"].IsString()) {
     item.description = doc["Description"].GetString();
-    if (item.description.size() > 8000)
-      item.description = item.description.substr(0, 8000) + "...";
+    item.description = utils::string::shorten(item.description, 8000);
   }
   if (doc.HasMember("PublisherID")) {
     const rapidjson::Value &pid = doc["PublisherID"];
@@ -1016,22 +987,20 @@ std::string workshop_list_json() {
   const std::filesystem::path &base = game::get_game_path();
 
   std::vector<mod_item_info> items;
-  std::set<std::string> seen_paths;
+  std::set<std::filesystem::path> seen_paths;
 
   const auto add_item = [&](const std::filesystem::path &dir, const char *type,
                             const bool from_steam) {
     std::error_code ec;
-    if (!seen_paths.insert(std::filesystem::absolute(dir, ec).string())
-             .second) {
+    if (!seen_paths.insert(std::filesystem::absolute(dir, ec)).second) {
       return true;
     }
     mod_item_info item;
-    item.folder = dir.filename().string();
+    item.folder = utils::io::path_text(dir.filename());
     item.type = type;
     item.dir_path = dir;
     if (from_steam) {
       item.source = "steam";
-      item.path = dir.string();
     }
     if (!try_parse_workshop_json(dir, item)) {
       if (!folder_has_zone_content(dir)) {
@@ -1105,13 +1074,8 @@ std::string workshop_list_json() {
       w.Key("source");
       w.String(it.source.c_str());
     }
-    {
-      w.Key("path");
-      if (!it.path.empty())
-        w.String(it.path.c_str());
-      else
-        w.String(it.dir_path.string().c_str());
-    }
+    w.Key("path");
+    w.String(utils::io::path_text(it.dir_path).c_str());
 
     w.Key("localSize");
     w.Uint64(it.local_size);
@@ -1193,53 +1157,46 @@ bool has_launch_option(const std::vector<std::string> &options,
 bool relaunch_with_launch_options(const std::vector<std::string> &options) {
   const utils::nt::library self =
       utils::nt::library::get_by_address(relaunch_with_launch_options);
-  const std::string exe_path = self.get_path().generic_string();
+  const std::wstring exe_path = self.get_path().wstring();
 
-  STARTUPINFOA startup_info;
-  PROCESS_INFORMATION process_info;
-  ZeroMemory(&startup_info, sizeof(startup_info));
-  ZeroMemory(&process_info, sizeof(process_info));
+  STARTUPINFOW startup_info{};
+  PROCESS_INFORMATION process_info{};
   startup_info.cb = sizeof(startup_info);
-  char console_title[] = "TrapShack T7 " SHORTVERSION;
-  startup_info.lpTitle = console_title;
+  std::wstring console_title =
+      utils::string::convert(std::string("TrapShack T7 " SHORTVERSION));
+  startup_info.lpTitle = console_title.data();
 
-  char current_dir[MAX_PATH];
-  GetCurrentDirectoryA(sizeof(current_dir), current_dir);
-
-  std::string command_line = "\"" + exe_path + "\"";
+  std::wstring command_line = L"\"" + exe_path + L"\"";
 
   int num_args = 0;
   LPWSTR *const argv = CommandLineToArgvW(GetCommandLineW(), &num_args);
   if (argv) {
     for (int i = 1; i < num_args; ++i) {
-      std::wstring wide_arg(argv[i]);
-      std::string arg = utils::string::convert(wide_arg);
-
-      const std::string lower = utils::string::to_lower(arg);
-      if (lower == "norelaunch" || lower == "update") {
+      const std::wstring_view arg = argv[i];
+      if (_wcsicmp(argv[i], L"norelaunch") == 0 ||
+          _wcsicmp(argv[i], L"update") == 0) {
         continue;
       }
-
-      command_line += " \"" + arg + "\"";
+      command_line.append(L" \"").append(arg).append(L"\"");
     }
-
     LocalFree(argv);
   }
 
-  command_line += " \"-launch\"";
+  command_line += L" \"-launch\"";
   for (const std::string &raw : options) {
-    std::string token = normalize_option_token(raw);
+    const std::string token = normalize_option_token(raw);
     if (token.empty()) {
       continue;
     }
 
-    command_line += " \"-" + token + "\"";
+    command_line +=
+        L" \"-" + utils::io::text_path(token).native() + L"\"";
   }
 
   const DWORD creation_flags =
       has_launch_option(options, "noconsole") ? 0 : CREATE_NEW_CONSOLE;
-  if (CreateProcessA(exe_path.data(), command_line.data(), nullptr, nullptr,
-                     false, creation_flags, nullptr, current_dir, &startup_info,
+  if (CreateProcessW(exe_path.c_str(), command_line.data(), nullptr, nullptr,
+                     false, creation_flags, nullptr, nullptr, &startup_info,
                      &process_info)) {
     if (process_info.hThread && process_info.hThread != INVALID_HANDLE_VALUE) {
       CloseHandle(process_info.hThread);
@@ -1291,13 +1248,14 @@ std::string strip_color_codes(const std::string &text) {
   return result;
 }
 
-// Zips trapshack_players into the backups folder. Returns the backup's path, or
-// an empty path if there was nothing to back up or the zip couldn't be written.
-std::filesystem::path back_up_profile(const std::string &suffix = {}) {
+// Zips trapshack_players into the backups folder. Returns the backup, an empty
+// path if there was nothing to back up, or nothing if it could not be saved.
+std::optional<std::filesystem::path>
+back_up_profile(const std::string &suffix = {}) {
   const std::filesystem::path profile = profile_path();
   std::error_code ec;
   if (!std::filesystem::is_directory(profile, ec))
-    return {};
+    return std::filesystem::path{};
 
   utils::compression::zip::archive archive;
   size_t files = 0;
@@ -1306,27 +1264,32 @@ std::filesystem::path back_up_profile(const std::string &suffix = {}) {
     if (!entry.is_regular_file(ec))
       continue;
     std::string data;
-    if (!utils::io::read_file(entry.path().string(), &data))
-      continue;
-    archive.add(
-        std::filesystem::relative(entry.path(), profile, ec).generic_string(),
-        std::move(data));
+    if (!utils::io::read_file(entry.path(), &data))
+      return std::nullopt;
+    std::string name =
+        utils::io::path_text(entry.path().lexically_relative(profile));
+    std::ranges::replace(name, '\\', '/');
+    archive.add(std::move(name), std::move(data));
     ++files;
   }
+  if (ec)
+    return std::nullopt;
   if (!files)
-    return {};
+    return std::filesystem::path{};
 
   std::filesystem::create_directories(backups_path(), ec);
   const std::filesystem::path file =
       backups_path() / ("profile-" + timestamp_for_file() + suffix + ".zip");
-  return archive.write(file.string()) ? file : std::filesystem::path{};
+  if (!archive.write(file))
+    return std::nullopt;
+  return file;
 }
 
 // Replaces trapshack_players with the contents of a backup. Extracts to a
 // temporary folder first so a broken backup leaves the profile untouched.
 bool restore_profile(const std::filesystem::path &backup) {
   std::string data;
-  if (!utils::io::read_file(backup.string(), &data))
+  if (!utils::io::read_file(backup, &data))
     return false;
   const std::unordered_map<std::string, std::vector<uint8_t>> files =
       utils::compression::zip::extract(data);
@@ -1338,31 +1301,19 @@ bool restore_profile(const std::filesystem::path &backup) {
       profile.parent_path() / "trapshack_players.restore";
   std::error_code ec;
   std::filesystem::remove_all(staging, ec);
+  const auto clean_up =
+      gsl_lite::finally([&] { std::filesystem::remove_all(staging, ec); });
   for (const auto &[name, contents] : files) {
     const std::filesystem::path relative =
-        std::filesystem::path(name).lexically_normal();
+        utils::io::text_path(name).lexically_normal();
     // Reject entries that would land outside the profile folder
     if (relative.empty() || relative.is_absolute() ||
-        relative.has_root_name() || *relative.begin() == "..") {
-      std::filesystem::remove_all(staging, ec);
+        relative.has_root_name() || *relative.begin() == "..")
       return false;
-    }
-    const std::filesystem::path target = staging / relative;
-    std::filesystem::create_directories(target.parent_path(), ec);
-    if (!utils::io::write_file(
-            target.string(),
-            std::string(reinterpret_cast<const char *>(contents.data()),
-                        contents.size()))) {
-      std::filesystem::remove_all(staging, ec);
+    if (!utils::io::write_file(staging / relative, contents))
       return false;
-    }
   }
-
-  std::filesystem::remove_all(profile, ec);
-  if (ec)
-    return false;
-  std::filesystem::rename(staging, profile, ec);
-  return !ec;
+  return utils::io::replace_directory(profile, staging);
 }
 } // namespace
 
@@ -1614,6 +1565,66 @@ bool join_friend(const uint64_t id) {
   return false;
 }
 
+void remove_all_items() {
+  set_remove_status("Preparing removal...", -1.0);
+  std::vector<std::filesystem::path> folders;
+  std::error_code ec;
+  for (const std::filesystem::path &parent :
+       {game::get_game_path() / "mods", game::get_game_path() / "usermaps",
+        get_steam_workshop_path()})
+    for (const std::filesystem::directory_entry &entry :
+         std::filesystem::directory_iterator(parent, ec))
+      if (entry.is_directory(ec))
+        folders.push_back(entry.path());
+  if (folders.empty()) {
+    set_remove_status("Nothing to remove", 100.0);
+    return;
+  }
+
+  size_t failed = 0;
+  for (size_t i = 0; i < folders.size(); ++i) {
+    set_remove_status("Removing mods...",
+                      100.0 * static_cast<double>(i) /
+                          static_cast<double>(folders.size()),
+                      std::format("{}  ({}/{})",
+                                  utils::io::path_text(folders[i].filename()),
+                                  i + 1, folders.size()));
+    std::filesystem::remove_all(folders[i], ec);
+    failed += ec ? 1 : 0;
+  }
+  if (failed)
+    set_remove_status("Removal failed", 0.0,
+                      std::format("{} of {} items could not be removed. Close "
+                                  "the game and try again.",
+                                  failed, folders.size()));
+  else
+    set_remove_status("Removal complete", 100.0,
+                      std::format("{} item{} removed", folders.size(),
+                                  folders.size() == 1 ? "" : "s"));
+  launcher::workshop::try_refresh_workshop_content();
+}
+
+CComVariant start_removal(std::function<void()> remove) {
+  if (remove_running.exchange(true))
+    return CComVariant("already_running");
+  std::thread([remove = std::move(remove)] {
+    try {
+      remove();
+    } catch (const std::exception &e) {
+      set_remove_status("Removal failed", 0.0, e.what());
+    }
+    {
+      std::lock_guard lock(library_list_mutex);
+      library_list_cache.clear();
+    }
+    // Leaves the page time to show how it went.
+    std::this_thread::sleep_for(std::chrono::milliseconds(800));
+    reset_remove_status();
+    remove_running = false;
+  }).detach();
+  return CComVariant("started");
+}
+
 bool run() {
   updater::clean_up();
   steam_transport::start();
@@ -1632,9 +1643,8 @@ bool run() {
         [](const std::vector<html_argument> &params) -> CComVariant {
           if (params.empty() || !params[0].is_string())
             return {};
-          const std::string text = params[0].get_string();
           const std::filesystem::path folder =
-              std::u8string(text.begin(), text.end());
+              utils::io::text_path(params[0].get_string());
           std::error_code error;
           if (folder.is_absolute() &&
               std::filesystem::is_directory(folder, error))
@@ -1744,9 +1754,8 @@ bool run() {
     window.get_html_frame()->register_callback(
         "getGamePath",
         [](const std::vector<html_argument> & /*params*/) -> CComVariant {
-          char cwd[MAX_PATH];
-          GetCurrentDirectoryA(sizeof(cwd), cwd);
-          return CComVariant(cwd);
+          return page_text(
+              utils::io::path_text(std::filesystem::current_path()));
         });
 
     window.get_html_frame()->register_callback(
@@ -1804,9 +1813,9 @@ bool run() {
             }
 
             if (!selected.empty()) {
-              const std::filesystem::path sel(selected);
+              const std::filesystem::path sel = utils::io::text_path(selected);
               const bool has_client =
-                  std::filesystem::exists(sel / "BlackOps3.exe");
+                  utils::io::file_exists(sel / "BlackOps3.exe");
               if (!has_client) {
                 std::lock_guard lock(folder_picker_mutex);
                 folder_picker_result = "invalid";
@@ -1816,8 +1825,8 @@ bool run() {
                 std::error_code ec;
                 std::filesystem::create_directories(path_file.parent_path(),
                                                     ec);
-                utils::io::write_file(path_file.string(), selected);
-                SetCurrentDirectoryA(selected.c_str());
+                utils::io::replace_file(path_file, selected);
+                SetCurrentDirectoryW(sel.c_str());
 
                 std::lock_guard lock(folder_picker_mutex);
                 folder_picker_result = selected;
@@ -1845,89 +1854,9 @@ bool run() {
         });
 
     window.get_html_frame()->register_callback(
-        "workshopRemove",
-        [](const std::vector<html_argument> &params) -> CComVariant {
-          if (params.empty() || !params[0].is_string())
-            return {};
-          if (remove_running.load())
-            return CComVariant("already_running");
-          remove_running = true;
-          std::string folder = params[0].get_string();
-          std::thread([folder]() {
-            set_remove_status("Removing mod...", -1.0, folder);
-            workshop_remove_one(folder);
-            {
-              std::lock_guard lock(library_list_mutex);
-              library_list_cache.clear();
-            }
-            set_remove_status("Removal complete", 100.0);
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
-            reset_remove_status();
-            remove_running = false;
-          }).detach();
-          return CComVariant("started");
-        });
-
-    window.get_html_frame()->register_callback(
         "workshopRemoveAll",
         [](const std::vector<html_argument> & /*params*/) -> CComVariant {
-          if (remove_running.load())
-            return CComVariant("already_running");
-          remove_running = true;
-          std::thread([]() {
-            set_remove_status("Preparing removal...", -1.0);
-
-            const std::filesystem::path &base = game::get_game_path();
-
-            // Collect all directories to remove
-            std::vector<std::filesystem::path> dirs_to_remove;
-            std::error_code ec;
-            auto collect = [&](const std::filesystem::path &dir) {
-              if (!std::filesystem::exists(dir, ec))
-                return;
-              for (const std::filesystem::directory_entry &entry :
-                   std::filesystem::directory_iterator(dir, ec))
-                if (entry.is_directory())
-                  dirs_to_remove.push_back(entry.path());
-            };
-            collect(base / "mods");
-            collect(base / "usermaps");
-            std::filesystem::path steam_ws = get_steam_workshop_path();
-            if (!steam_ws.empty() && std::filesystem::exists(steam_ws, ec))
-              collect(steam_ws);
-
-            const int total = static_cast<int>(dirs_to_remove.size());
-            if (total == 0) {
-              set_remove_status("Nothing to remove", 100.0);
-              std::this_thread::sleep_for(std::chrono::milliseconds(500));
-              reset_remove_status();
-              remove_running = false;
-              return;
-            }
-
-            for (int i = 0; i < total; ++i) {
-              const double pct = (static_cast<double>(i) / total) * 100.0;
-              const std::string name = dirs_to_remove[i].filename().string();
-              set_remove_status("Removing mods...", pct,
-                                name + "  (" + std::to_string(i + 1) + "/" +
-                                    std::to_string(total) + ")");
-              std::error_code ec2;
-              std::filesystem::remove_all(dirs_to_remove[i], ec2);
-            }
-
-            {
-              std::lock_guard lock(library_list_mutex);
-              library_list_cache.clear();
-            }
-            set_remove_status("Removal complete", 100.0,
-                              std::to_string(total) + " item" +
-                                  (total != 1 ? "s" : "") + " removed");
-            launcher::workshop::try_refresh_workshop_content();
-            std::this_thread::sleep_for(std::chrono::milliseconds(800));
-            reset_remove_status();
-            remove_running = false;
-          }).detach();
-          return CComVariant("started");
+          return start_removal(remove_all_items);
         });
 
     window.get_html_frame()->register_callback(
@@ -1935,26 +1864,14 @@ bool run() {
         [](const std::vector<html_argument> &params) -> CComVariant {
           if (params.empty() || !params[0].is_string())
             return {};
-          if (remove_running.load())
-            return CComVariant("already_running");
-          remove_running = true;
-          std::string path = params[0].get_string();
-          std::thread([path]() {
+          return start_removal([path = params[0].get_string()] {
             set_remove_status("Removing mod...", -1.0, path);
             std::string error;
-            const bool removed = workshop_remove_by_path(path, error);
-            if (removed) {
-              std::lock_guard lock(library_list_mutex);
-              library_list_cache.clear();
+            if (workshop_remove_by_path(path, error))
               set_remove_status("Removal complete", 100.0);
-            } else {
+            else
               set_remove_status("Removal failed", 0.0, error);
-            }
-            std::this_thread::sleep_for(std::chrono::milliseconds(500));
-            reset_remove_status();
-            remove_running = false;
-          }).detach();
-          return CComVariant("started");
+          });
         });
 
     window.get_html_frame()->register_callback(
@@ -2073,61 +1990,6 @@ bool run() {
           w.Bool(remove_running.load());
           w.EndObject();
           return page_text(std::string(buf.GetString(), buf.GetSize()));
-        });
-
-    window.get_html_frame()->register_callback(
-        "invoke", [](const std::vector<html_argument> &params) -> CComVariant {
-          if (params.size() < 1 || !params[0].is_string())
-            return {};
-          const std::string method = params[0].get_string();
-          const std::string arg = (params.size() >= 2 && params[1].is_string())
-                                      ? params[1].get_string()
-                                      : "";
-          if (method == "workshopRemove") {
-            if (remove_running.load())
-              return CComVariant("already_running");
-            remove_running = true;
-            std::thread([a = arg]() {
-              set_remove_status("Removing mod...", -1.0, a);
-              workshop_remove_one(a);
-              {
-                std::lock_guard lock(library_list_mutex);
-                library_list_cache.clear();
-              }
-              set_remove_status("Removal complete", 100.0);
-              std::this_thread::sleep_for(std::chrono::milliseconds(500));
-              reset_remove_status();
-              remove_running = false;
-            }).detach();
-            return CComVariant("started");
-          }
-          if (method == "workshopRemoveAll") {
-            // Delegate to the workshopRemoveAll callback logic
-            // (handled by the dedicated callback now)
-            return CComVariant("use_callback");
-          }
-          if (method == "workshopRemoveByPath") {
-            if (remove_running.load())
-              return CComVariant("already_running");
-            remove_running = true;
-            std::thread([a = arg]() {
-              set_remove_status("Removing mod...", -1.0, a);
-              std::string error;
-              const bool removed = workshop_remove_by_path(a, error);
-              if (removed) {
-                std::lock_guard lock(library_list_mutex);
-                library_list_cache.clear();
-                set_remove_status("Removal complete", 100.0);
-              } else {
-                set_remove_status("Removal failed", 0.0, error);
-              }
-              std::this_thread::sleep_for(std::chrono::milliseconds(500));
-              reset_remove_status();
-              remove_running = false;
-            }).detach();
-            return CComVariant("started");
-          }
-          return {};
         });
 
     window.get_html_frame()->register_callback(
@@ -2264,26 +2126,12 @@ bool run() {
           rapidjson::Writer<rapidjson::StringBuffer> w(buf);
           w.StartObject();
 
-          char cwd[MAX_PATH] = {};
-          GetCurrentDirectoryA(MAX_PATH, cwd);
+          const std::filesystem::path cwd = std::filesystem::current_path();
           const std::filesystem::path config_path =
-              std::filesystem::path(cwd) / "trapshack_players" / "config.ini";
+              cwd / "trapshack_players" / "config.ini";
 
-          if (std::filesystem::exists(config_path)) {
-            std::string content;
-            if (utils::io::read_file(config_path.string(), &content)) {
-              auto extract = [&](const std::string_view &key) -> std::string {
-                std::string pattern = std::string(key) + " = \"";
-                const size_t pos = content.find(pattern);
-                if (pos == std::string::npos)
-                  return "";
-                const size_t val_start = pos + pattern.size();
-                const size_t val_end = content.find('"', val_start);
-                if (val_end == std::string::npos)
-                  return "";
-                return content.substr(val_start, val_end - val_start);
-              };
-
+          std::string content;
+          if (utils::io::read_file(config_path, &content)) {
               constexpr std::string_view keys[] = {"MaxFPS",
                                                    "FOV",
                                                    "FullScreenMode",
@@ -2297,50 +2145,36 @@ bool run() {
                                                    "VideoMemory",
                                                    "StreamMinResident"};
               for (const std::string_view &k : keys) {
-                const std::string val = extract(k);
-                if (!val.empty()) {
+                const auto val = trapshack::read_config_entry(
+                    content, std::string(k) + " =");
+                if (val && !val->empty()) {
                   w.Key(k.data());
-                  w.String(val.c_str());
+                  w.String(val->c_str());
                 }
               }
-            }
           }
 
           // Read g_password from config.cfg (server hosting password)
-          const std::filesystem::path cfg_path = std::filesystem::path(cwd) /
+          const std::filesystem::path cfg_path = cwd /
                                                  "trapshack_players" / "user" /
                                                  "config.cfg";
-          if (std::filesystem::exists(cfg_path)) {
-            std::string cfg_data;
-            if (utils::io::read_file(cfg_path.string(), &cfg_data)) {
-              auto extract_dvar = [&](const char *dvar_name) -> std::string {
-                std::string pattern = std::string("set ") + dvar_name + " \"";
-                const size_t pos = cfg_data.find(pattern);
-                if (pos == std::string::npos)
-                  return "";
-                const size_t val_start = pos + pattern.size();
-                const size_t val_end = cfg_data.find('"', val_start);
-                if (val_end == std::string::npos)
-                  return "";
-                return cfg_data.substr(val_start, val_end - val_start);
-              };
-
-              const std::string pw = extract_dvar("g_password");
-              w.Key("networkpassword");
-              w.String(pw.c_str());
-
-              const std::string retry = extract_dvar("workshop_retry_attempts");
-              w.Key("workshop_retry_attempts");
-              w.String(retry.empty() ? "30" : retry.c_str());
-
-              const std::string timeout = extract_dvar("workshop_timeout");
-              w.Key("workshop_timeout");
-              w.String(timeout.empty() ? "300" : timeout.c_str());
-            }
+          std::string cfg_data;
+          if (utils::io::read_file(cfg_path, &cfg_data)) {
+            const auto dvar = [&](const char *name, const char *otherwise) {
+              const auto value = trapshack::read_config_entry(
+                  cfg_data, std::string("set ") + name);
+              return value && !value->empty() ? *value : otherwise;
+            };
+            w.Key("networkpassword");
+            w.String(dvar("g_password", "").c_str());
+            w.Key("workshop_retry_attempts");
+            w.String(dvar("workshop_retry_attempts", "30").c_str());
+            w.Key("workshop_timeout");
+            w.String(dvar("workshop_timeout", "300").c_str());
           }
 
           const std::filesystem::path dll_bak =
-              std::filesystem::path(cwd) / "d3dcompiler_46.dll.bak";
+              cwd / "d3dcompiler_46.dll.bak";
           // Older versions kept it in config.cfg, which the game rewrites.
           w.Key("netpassword");
           w.String(utils::properties::load("netPassword").value_or("").c_str());
@@ -2352,7 +2186,7 @@ bool run() {
           w.Bool(std::filesystem::exists(dll_bak));
 
           const std::filesystem::path video_dir =
-              std::filesystem::path(cwd) / "video";
+              cwd / "video";
           const std::filesystem::path intro_bak =
               video_dir / "BO3_Global_Logo_LogoSequence.mkv.bak";
           w.Key("skipIntro");
@@ -2363,8 +2197,9 @@ bool run() {
             int mkv_count = 0, bak_count = 0;
             for (const std::filesystem::directory_entry &entry :
                  std::filesystem::directory_iterator(video_dir)) {
-              const std::string ext = entry.path().extension().string();
-              const std::string fn = entry.path().filename().string();
+              const std::filesystem::path ext = entry.path().extension();
+              const std::string fn =
+                  utils::io::path_text(entry.path().filename());
               if (ext == ".mkv")
                 mkv_count++;
               if (fn.size() > 8 && fn.substr(fn.size() - 8) == ".mkv.bak")
@@ -2380,7 +2215,7 @@ bool run() {
               "launcher_settings.json";
           if (std::filesystem::exists(settings_file)) {
             std::string sdata;
-            if (utils::io::read_file(settings_file.string(), &sdata)) {
+            if (utils::io::read_file(settings_file, &sdata)) {
               rapidjson::Document sdoc;
               if (!sdoc.Parse(sdata.c_str()).HasParseError() &&
                   sdoc.IsObject()) {
@@ -2392,8 +2227,6 @@ bool run() {
                   const std::string key = it->name.GetString();
                   if (key == "asset_limits_enabled") {
                     w.Key("assetLimits");
-                  } else if (key == "friends_only") {
-                    w.Key("friendsOnly");
                   } else if (key == "disable_asset_pools" ||
                              key.starts_with("ap_")) {
                     w.Key(key.c_str());
@@ -2420,41 +2253,16 @@ bool run() {
           const std::string key = params[0].get_string();
           const std::string value = params[1].get_string();
 
-          char cwd[MAX_PATH] = {};
-          GetCurrentDirectoryA(MAX_PATH, cwd);
+          const std::filesystem::path cwd = std::filesystem::current_path();
 
           if (key == "asset_limits_enabled" || key == "disable_asset_pools" ||
               key.starts_with("ap_")) {
             const std::filesystem::path path =
                 std::filesystem::path("trapshack_players") / "user" /
                 "launcher_settings.json";
-            std::error_code ec;
-            std::filesystem::create_directories(path.parent_path(), ec);
-
-            rapidjson::Document doc;
-            std::string data;
-            if (utils::io::read_file(path.string(), &data) && !data.empty()) {
-              if (doc.Parse(data.c_str()).HasParseError() || !doc.IsObject())
-                doc.SetObject();
-            } else {
-              doc.SetObject();
-            }
-
-            if (doc.HasMember(key.c_str()))
-              doc[key.c_str()].SetString(value.c_str(), doc.GetAllocator());
-            else
-              doc.AddMember(rapidjson::Value(key.c_str(), doc.GetAllocator()),
-                            rapidjson::Value(value.c_str(), doc.GetAllocator()),
-                            doc.GetAllocator());
-
-            rapidjson::StringBuffer sb;
-            rapidjson::Writer<rapidjson::StringBuffer> w(sb);
-            doc.Accept(w);
             return CComVariant(
-                utils::io::write_file(path.string(),
-                                      std::string(sb.GetString(), sb.GetSize()))
-                    ? "ok"
-                    : "write_error");
+                trapshack::store_setting(path, key, value) ? "ok"
+                                                           : "write_error");
           }
 
           if (key == "hostDownloads") {
@@ -2480,95 +2288,34 @@ bool run() {
             else
               dvar_name = key; // workshop_retry_attempts, workshop_timeout
 
-            const std::filesystem::path cfg_path = std::filesystem::path(cwd) /
+            const std::filesystem::path cfg_path = cwd /
                                                    "trapshack_players" /
                                                    "user" / "config.cfg";
             std::string cfg_data;
             // Writing without the old text would lose the game's settings.
             if (std::filesystem::exists(cfg_path) &&
-                !utils::io::read_file(cfg_path.string(), &cfg_data))
+                !utils::io::read_file(cfg_path, &cfg_data))
               return CComVariant("read_error");
 
-            // A quote or a line break would end the value early.
-            std::string clean = value;
-            std::erase_if(clean, [](const char c) {
-              return c == '"' || static_cast<uint8_t>(c) < 32;
-            });
-            std::string dvar_line = "set " + dvar_name + " \"" + clean + "\"";
-            std::string search = "set " + dvar_name + " \"";
-            const size_t pos = cfg_data.find(search);
-            if (pos != std::string::npos) {
-              size_t line_end = cfg_data.find('\n', pos);
-              if (line_end == std::string::npos)
-                line_end = cfg_data.size();
-              cfg_data.replace(pos, line_end - pos, dvar_line);
-            } else {
-              if (!cfg_data.empty() && cfg_data.back() != '\n')
-                cfg_data += "\n";
-              cfg_data += dvar_line + "\n";
-            }
-            utils::io::write_file(cfg_path.string(), cfg_data);
-            return CComVariant("ok");
-          }
-
-          if (key == "friendsOnly") {
-            // Store friends-only in launcher_settings.json (no game-side
-            // equivalent)
-            const std::filesystem::path path =
-                std::filesystem::path("trapshack_players") / "user" /
-                "launcher_settings.json";
-            std::error_code ec;
-            std::filesystem::create_directories(path.parent_path(), ec);
-
-            rapidjson::Document doc;
-            std::string data;
-            if (utils::io::read_file(path.string(), &data) && !data.empty()) {
-              if (doc.Parse(data.c_str()).HasParseError())
-                doc.SetObject();
-            } else {
-              doc.SetObject();
-            }
-
-            if (doc.HasMember("friends_only"))
-              doc["friends_only"].SetString(value.c_str(), doc.GetAllocator());
-            else
-              doc.AddMember("friends_only",
-                            rapidjson::Value(value.c_str(), doc.GetAllocator()),
-                            doc.GetAllocator());
-
-            rapidjson::StringBuffer sb;
-            rapidjson::Writer<rapidjson::StringBuffer> w(sb);
-            doc.Accept(w);
-            utils::io::write_file(path.string(),
-                                  std::string(sb.GetString(), sb.GetSize()));
-            return CComVariant("ok");
+            trapshack::write_config_entry(cfg_data, "set " + dvar_name, value);
+            return CComVariant(
+                utils::io::replace_file(cfg_path, cfg_data) ? "ok"
+                                                            : "write_error");
           }
 
           const std::filesystem::path config_path =
-              std::filesystem::path(cwd) / "trapshack_players" / "config.ini";
+              cwd / "trapshack_players" / "config.ini";
           if (!std::filesystem::exists(config_path))
             return CComVariant("no_config");
 
           std::string content;
-          if (!utils::io::read_file(config_path.string(), &content))
+          if (!utils::io::read_file(config_path, &content))
             return CComVariant("read_error");
 
-          std::string pattern = key + " = \"";
-          const size_t pos = content.find(pattern);
-          if (pos != std::string::npos) {
-            const size_t val_start = pos + pattern.size();
-            const size_t val_end = content.find('"', val_start);
-            if (val_end != std::string::npos) {
-              content.replace(val_start, val_end - val_start, value);
-            }
-          } else {
-            if (!content.empty() && content.back() != '\n')
-              content += "\n";
-            content += key + " = \"" + value + "\"\n";
-          }
-
-          utils::io::write_file(config_path.string(), content);
-          return CComVariant("ok");
+          trapshack::write_config_entry(content, key + " =", value);
+          return CComVariant(utils::io::replace_file(config_path, content)
+                                 ? "ok"
+                                 : "write_error");
         });
 
     window.get_html_frame()->register_callback(
@@ -2578,12 +2325,11 @@ bool run() {
             return CComVariant("error");
           const bool enable = params[0].get_string() == "1";
 
-          char cwd[MAX_PATH] = {};
-          GetCurrentDirectoryA(MAX_PATH, cwd);
+          const std::filesystem::path cwd = std::filesystem::current_path();
           const std::filesystem::path dll_file =
-              std::filesystem::path(cwd) / "d3dcompiler_46.dll";
+              cwd / "d3dcompiler_46.dll";
           const std::filesystem::path dll_bak =
-              std::filesystem::path(cwd) / "d3dcompiler_46.dll.bak";
+              cwd / "d3dcompiler_46.dll.bak";
 
           try {
             if (enable) {
@@ -2606,10 +2352,9 @@ bool run() {
             return CComVariant("error");
           const bool enable = params[0].get_string() == "1";
 
-          char cwd[MAX_PATH] = {};
-          GetCurrentDirectoryA(MAX_PATH, cwd);
+          const std::filesystem::path cwd = std::filesystem::current_path();
           const std::filesystem::path video_dir =
-              std::filesystem::path(cwd) / "video";
+              cwd / "video";
           const std::filesystem::path intro =
               video_dir / "BO3_Global_Logo_LogoSequence.mkv";
           const std::filesystem::path intro_bak =
@@ -2636,10 +2381,9 @@ bool run() {
             return CComVariant("error");
           const bool enable = params[0].get_string() == "1";
 
-          char cwd[MAX_PATH] = {};
-          GetCurrentDirectoryA(MAX_PATH, cwd);
+          const std::filesystem::path cwd = std::filesystem::current_path();
           const std::filesystem::path video_dir =
-              std::filesystem::path(cwd) / "video";
+              cwd / "video";
 
           if (!std::filesystem::exists(video_dir))
             return CComVariant("no_video_dir");
@@ -2658,7 +2402,8 @@ bool run() {
             } else {
               for (const std::filesystem::directory_entry &entry :
                    std::filesystem::directory_iterator(video_dir)) {
-                const std::string fn = entry.path().filename().string();
+                const std::string fn =
+                    utils::io::path_text(entry.path().filename());
                 if (fn.size() > 8 && fn.substr(fn.size() - 8) == ".mkv.bak") {
                   std::filesystem::path restored =
                       entry.path().parent_path() / fn.substr(0, fn.size() - 4);
@@ -2680,31 +2425,20 @@ bool run() {
             return CComVariant("error");
           const std::string preset = params[0].get_string();
 
-          char cwd[MAX_PATH] = {};
-          GetCurrentDirectoryA(MAX_PATH, cwd);
+          const std::filesystem::path cwd = std::filesystem::current_path();
           const std::filesystem::path config_path =
-              std::filesystem::path(cwd) / "trapshack_players" / "config.ini";
+              cwd / "trapshack_players" / "config.ini";
 
           if (!std::filesystem::exists(config_path))
             return CComVariant("no_config");
 
           std::string content;
-          if (!utils::io::read_file(config_path.string(), &content))
+          if (!utils::io::read_file(config_path, &content))
             return CComVariant("read_error");
 
-          auto set_value = [&](const std::string &k, const std::string &v) {
-            std::string pat = k + " = \"";
-            const size_t pos = content.find(pat);
-            if (pos != std::string::npos) {
-              const size_t vs = pos + pat.size();
-              const size_t ve = content.find('"', vs);
-              if (ve != std::string::npos)
-                content.replace(vs, ve - vs, v);
-            } else {
-              if (!content.empty() && content.back() != '\n')
-                content += "\n";
-              content += k + " = \"" + v + "\"\n";
-            }
+          const auto set_value = [&](const std::string &k,
+                                     const std::string &v) {
+            trapshack::write_config_entry(content, k + " =", v);
           };
 
           if (preset == "smooth") {
@@ -2743,8 +2477,9 @@ bool run() {
             return CComVariant("unknown_preset");
           }
 
-          utils::io::write_file(config_path.string(), content);
-          return CComVariant("ok");
+          return CComVariant(utils::io::replace_file(config_path, content)
+                                 ? "ok"
+                                 : "write_error");
         });
 
     window.get_html_frame()->register_callback(
@@ -2756,9 +2491,9 @@ bool run() {
           rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
           writer.StartObject();
           writer.Key("gamePath");
-          writer.String(game_path.string().c_str());
+          writer.String(utils::io::path_text(game_path).c_str());
           writer.Key("appDataPath");
-          writer.String(appdata_path.string().c_str());
+          writer.String(utils::io::path_text(appdata_path).c_str());
           writer.Key("checks");
           writer.StartArray();
 
@@ -2779,7 +2514,7 @@ bool run() {
           const bool has_game =
               std::filesystem::is_regular_file(game_exe, filesystem_error);
           add_check("Game executable", has_game ? "ok" : "error",
-                    has_game ? game_exe.string()
+                    has_game ? utils::io::path_text(game_exe)
                              : "BlackOps3.exe was not found");
 
           const std::filesystem::path ui_file =
@@ -2788,7 +2523,7 @@ bool run() {
           const bool has_ui =
               std::filesystem::is_regular_file(ui_file, filesystem_error);
           add_check("Launcher data", has_ui ? "ok" : "error",
-                    has_ui ? ui_file.parent_path().string()
+                    has_ui ? utils::io::path_text(ui_file.parent_path())
                            : "Launcher UI data is missing or incomplete");
 
           const std::filesystem::path steamcmd_exe =
@@ -2798,7 +2533,7 @@ bool run() {
               std::filesystem::is_regular_file(steamcmd_exe, filesystem_error);
           add_check("SteamCMD", has_steamcmd ? "ok" : "warning",
                     has_steamcmd
-                        ? steamcmd_exe.string()
+                        ? utils::io::path_text(steamcmd_exe)
                         : "Not installed yet; it will download when needed");
 
           const std::filesystem::path workshop_root =
@@ -2810,7 +2545,7 @@ bool run() {
           add_check("Workshop staging folder",
                     has_workshop_root ? "ok" : "warning",
                     has_workshop_root
-                        ? workshop_root.string()
+                        ? utils::io::path_text(workshop_root)
                         : "Folder is missing; use Repair Workshop Folders");
 
           const std::filesystem::path &binds_file = get_binds_file();
@@ -2818,7 +2553,7 @@ bool run() {
           add_check(
               "Custom binds", "ok",
               std::filesystem::is_regular_file(binds_file, filesystem_error)
-                  ? binds_file.string()
+                  ? utils::io::path_text(binds_file)
                   : "No custom binds saved yet");
 
           ULARGE_INTEGER available{};
@@ -2871,7 +2606,8 @@ bool run() {
             return CComVariant("invalid_path");
           std::error_code ec;
           if (std::filesystem::exists(profile, ec)) {
-            back_up_profile("-before-clear");
+            if (!back_up_profile("-before-clear"))
+              return CComVariant("backup_failed");
             std::filesystem::remove_all(profile, ec);
           }
           return CComVariant(ec ? "error" : "ok");
@@ -2935,7 +2671,7 @@ bool run() {
               mod_item_info info{};
               const std::string name = try_parse_workshop_json(entry, info)
                                            ? strip_color_codes(info.name)
-                                           : entry.path().filename().string();
+                                           : utils::io::path_text(entry.path().filename());
               items.push_back(
                   {name, ::workshop::compute_folder_size_bytes(entry)});
             }
@@ -2985,9 +2721,9 @@ bool run() {
     window.get_html_frame()->register_callback(
         "backUpProfile",
         [](const std::vector<html_argument> & /*params*/) -> CComVariant {
-          const std::filesystem::path file = back_up_profile();
-          return CComVariant(file.empty() ? ""
-                                          : file.filename().string().c_str());
+          const auto file = back_up_profile();
+          return page_text(file ? utils::io::path_text(file->filename())
+                                : "error");
         });
 
     window.get_html_frame()->register_callback(
@@ -3010,7 +2746,8 @@ bool run() {
           for (const std::filesystem::directory_entry &entry : backups) {
             writer.StartObject();
             writer.Key("file");
-            writer.String(entry.path().filename().string().c_str());
+            writer.String(
+                utils::io::path_text(entry.path().filename()).c_str());
             writer.Key("size");
             writer.String(
                 ::workshop::human_readable_size(entry.file_size(ec)).c_str());
@@ -3028,14 +2765,16 @@ bool run() {
           if (is_game_process_running())
             return CComVariant("game_running");
           // Only names from listProfileBackups, never a path from elsewhere
-          const std::filesystem::path name(params[0].get_string());
+          const std::filesystem::path name =
+              utils::io::text_path(params[0].get_string());
           if (name.has_parent_path() || name.extension() != ".zip")
             return CComVariant("invalid");
           const std::filesystem::path backup = backups_path() / name;
           std::error_code ec;
           if (!std::filesystem::is_regular_file(backup, ec))
             return CComVariant("invalid");
-          back_up_profile("-before-restore");
+          if (!back_up_profile("-before-restore"))
+            return CComVariant("backup_failed");
           return CComVariant(restore_profile(backup) ? "ok" : "error");
         });
 

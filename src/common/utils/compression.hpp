@@ -17,7 +17,8 @@ namespace zip {
 class archive {
 public:
   void add(std::string filename, std::string data);
-  bool write(const std::string &filename, const std::string &comment = {});
+  bool write(const std::filesystem::path &file,
+             const std::string &comment = {});
 
 private:
   std::unordered_map<std::string, std::string> files_;

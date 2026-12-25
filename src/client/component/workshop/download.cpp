@@ -129,6 +129,8 @@ download_result run_download(const std::string_view &id, game::ZoneType type,
   }
 
   downloading_workshop_item = true;
+  const auto finished =
+      gsl_lite::finally([] { downloading_workshop_item = false; });
   cancel_requested = false;
   const workshop_info info = get_steam_workshop_info(id);
   const std::string title =
@@ -156,7 +158,12 @@ download_result run_download(const std::string_view &id, game::ZoneType type,
   };
   job.report({"Connecting to Steam..."});
 
-  const download_result result = download_item(job);
+  download_result result = download_result::failed;
+  try {
+    result = download_item(job);
+  } catch (const std::exception &e) {
+    printf("[ Workshop ] %s: %s\n", job.id.c_str(), e.what());
+  }
   imgui_overlay::clear();
   downloading_workshop_item = false;
 
@@ -268,9 +275,14 @@ download_result download_item(const download_job &job,
     }
   });
 
-  download_result result = download_from_steam(job.id, staging, job, progress)
-                               ? download_result::success
-                               : download_result::failed;
+  download_result result = download_result::failed;
+  try {
+    if (download_from_steam(job.id, staging, job, progress))
+      result = download_result::success;
+  } catch (const std::exception &e) {
+    printf("[ Workshop ] Download of %s failed: %s\n", job.id.c_str(),
+           e.what());
+  }
   done = true;
   reporter.join();
 
@@ -339,8 +351,12 @@ void worker() {
       ++generation_counter;
     }
 
-    const download_result result =
-        run_download(next.id, next.type, next.show_overlay);
+    download_result result = download_result::failed;
+    try {
+      result = run_download(next.id, next.type, next.show_overlay);
+    } catch (const std::exception &e) {
+      printf("[ Workshop ] %s: %s\n", next.id.c_str(), e.what());
+    }
 
     std::lock_guard lock(mutex);
     next.state = result == download_result::success     ? item_state::done

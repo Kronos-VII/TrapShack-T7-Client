@@ -27,7 +27,6 @@ CoD.OverlayUtility.AddSystemOverlay("ResetGobbleGumsConfirmation", {
           {
             models = { displayText = "RESET TO ZERO", disabled = false },
             properties = {
-              selectIndex = true,
               action = function(_, _, controller, _, menu)
                 if game.resetgobblegums(controller) then
                   Engine.SetDvar("cg_unlockall_gobblegums", 0)
@@ -50,6 +49,8 @@ CoD.OverlayUtility.AddSystemOverlay("ResetGobbleGumsConfirmation", {
           {
             models = { displayText = "MENU_CANCEL_CAPS", disabled = false },
             properties = {
+              -- Cancel is focused first, so a quick double press doesn't reset
+              selectIndex = true,
               action = function(_, _, controller, _, menu)
                 GoBack(menu, controller)
               end,

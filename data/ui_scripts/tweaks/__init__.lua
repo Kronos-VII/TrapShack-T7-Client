@@ -160,60 +160,50 @@ if isPrivateGame then
     local t = {}
 
     local speedOptions = {}
-    local currentSpeed = 190
-    pcall(function()
-      currentSpeed = Engine.DvarInt(nil, "g_speed")
-    end)
     for _, val in ipairs({ 100, 150, 190, 250, 300, 400, 500, 800 }) do
       table.insert(speedOptions, {
         option = val == 190 and "190 (Default)" or tostring(val),
         value = val,
-        default = val == currentSpeed,
+        default = val == 190,
       })
     end
     table.insert(
       t,
-      CoD.OptionsUtility.CreateDvarSettings(
+      TrapShackNumberSetting(
         controller,
         "Movement Speed",
         "Player movement speed.",
         "GameTweaks_gspeed",
         "g_speed",
         speedOptions,
-        nil,
-        updateDvar
+        showTweakToast
       )
     )
 
     local gravityOptions = {}
-    local currentGravity = 800
-    pcall(function()
-      currentGravity = Engine.DvarInt(nil, "bg_gravity")
-    end)
     for _, val in ipairs({ 50, 100, 200, 400, 800, 1200, 1600, 2000 }) do
       table.insert(gravityOptions, {
         option = val == 800 and "800 (Default)" or val <= 100 and val .. " (Moon)" or tostring(val),
         value = val,
-        default = val == currentGravity,
+        default = val == 800,
       })
     end
     table.insert(
       t,
-      CoD.OptionsUtility.CreateDvarSettings(
+      TrapShackNumberSetting(
         controller,
         "Gravity",
         "Lower = floaty, higher = heavy.",
         "GameTweaks_gravity",
         "bg_gravity",
         gravityOptions,
-        nil,
-        updateDvar
+        showTweakToast
       )
     )
 
     table.insert(
       t,
-      CoD.OptionsUtility.CreateDvarSettings(
+      TrapShackNumberSetting(
         controller,
         "Game Speed",
         "Speed up or slow down the game.",
@@ -227,8 +217,7 @@ if isPrivateGame then
           { option = "2x (Double)", value = 2 },
           { option = "4x (Chaos)", value = 4 },
         },
-        nil,
-        updateDvar
+        showTweakToast
       )
     )
 
@@ -274,28 +263,23 @@ if isPrivateGame then
 
     -- FOV
     local fovOptions = {}
-    local currentFov = 80
-    pcall(function()
-      currentFov = Engine.DvarInt(nil, "cg_fov_default")
-    end)
     for fov = 65, 120, 5 do
       table.insert(fovOptions, {
         option = fov == 80 and "80 (Default)" or tostring(fov),
         value = fov,
-        default = fov == currentFov,
+        default = fov == 80,
       })
     end
     table.insert(
       t,
-      CoD.OptionsUtility.CreateDvarSettings(
+      TrapShackNumberSetting(
         controller,
         "Field of View",
         "Adjust your field of view (65-120).",
         "GameTweaks_fov",
         "cg_fov_default",
         fovOptions,
-        nil,
-        updateDvar
+        showTweakToast
       )
     )
 
@@ -310,19 +294,14 @@ if isPrivateGame then
     end
     table.insert(
       t,
-      CoD.OptionsUtility.CreateDvarSettings(
+      TrapShackNumberSetting(
         controller,
         "FOV Scale",
         "Multiplier for ADS/zoom FOV. 1.0 = default.",
         "GameTweaks_fovscale",
         "cg_fovScale",
         fovScaleOptions,
-        nil,
-        function(controller, optionModel, optionsList, dvarName, extraParam)
-          UpdateInfoModels(optionModel)
-          Engine.SetDvar(dvarName, optionModel.value)
-          showTweakToastIfChanged(dvarName, optionModel.value)
-        end
+        showTweakToast
       )
     )
 
@@ -409,7 +388,7 @@ if isPrivateGame then
     local list = LUI.UIList.new(self, controller, 2, 0, nil, false, false, 0, 0, false, true)
     list:makeFocusable()
     list:setLeftRight(true, false, -30, 640)
-    list:setTopBottom(true, false, 135, 703)
+    list:setTopBottom(true, false, 146, 714)
     list:setScale(0.72)
     list:setWidgetType(CoD.StartMenu_Options_Slider)
     list:setVerticalCount(10)

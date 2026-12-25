@@ -148,7 +148,7 @@ std::string resolve_mod_workshop_id(const std::string_view &mod_name) {
       if (!std::filesystem::exists(ws_json, ec))
         continue;
 
-      const std::string json_str = utils::io::read_file(ws_json.string());
+      const std::string json_str = utils::io::read_file(ws_json);
       if (json_str.empty())
         continue;
 
@@ -532,7 +532,8 @@ void supplement_usermaps_from_disk() {
       continue;
     }
 
-    const std::string folder = entry.path().filename().string();
+    const std::string folder =
+        utils::io::path_text(entry.path().filename());
     if (std::any_of(game::ugc::usermapsPool.data,
                     game::ugc::usermapsPool.data + count,
                     [&](const game::ugc::UGCItem &existing) {
@@ -601,7 +602,7 @@ void supplement_ugc_from_workshop(game::ZoneType zoneType) {
       continue;
     }
 
-    const std::string json_data = utils::io::read_file(workshop_json.string());
+    const std::string json_data = utils::io::read_file(workshop_json);
 
     rapidjson::Document doc;
     const rapidjson::ParseResult parse_result = doc.Parse(json_data.c_str());

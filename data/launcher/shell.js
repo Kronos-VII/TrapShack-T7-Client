@@ -875,6 +875,25 @@
     return node;
   }
   var shownView = "";
+  // Drawing the list again must not take the focus away from it.
+  function keepFocus(draw) {
+    var node = document.activeElement;
+    var panel = node && node.closest("[data-friends]");
+    var label = panel && node.getAttribute("aria-label");
+    draw();
+    if (!label || node.isConnected) return;
+    // The word in front changes between Invite and Remove.
+    var name = label.slice(label.indexOf(" "));
+    var again = Array.prototype.filter.call(
+      panel.querySelectorAll("[aria-label]"),
+      function (other) {
+        return other.className === node.className &&
+          other.getAttribute("aria-label").slice(-name.length) === name;
+      }
+    )[0];
+    if (again) again.focus();
+  }
+
   function renderFriends() {
     shownView = steamView();
     var friends = (current.friends || []).slice().sort(function (a, b) {
@@ -894,14 +913,16 @@
           (filter === "game" && inGame(f)))
       );
     });
-    all("[data-friends]").forEach(function (panel) {
-      var list = panel.querySelector("[data-friends-list]");
-      var shown = panel.closest("#friendsPage") ? matching : friends;
-      panel.querySelector("[data-friends-count]").textContent =
-        "(" + shown.length + ")";
-      if (!shown.length)
-        list.replaceChildren(friends.length ? noMatch() : listNote(shownView));
-      else list.replaceChildren.apply(list, shown.map(friendRow));
+    keepFocus(function () {
+      all("[data-friends]").forEach(function (panel) {
+        var list = panel.querySelector("[data-friends-list]");
+        var shown = panel.closest("#friendsPage") ? matching : friends;
+        panel.querySelector("[data-friends-count]").textContent =
+          "(" + shown.length + ")";
+        if (!shown.length)
+          list.replaceChildren(friends.length ? noMatch() : listNote(shownView));
+        else list.replaceChildren.apply(list, shown.map(friendRow));
+      });
     });
     var count = function (test) {
       return current.connected ? String(friends.filter(test).length) : "\u2013";

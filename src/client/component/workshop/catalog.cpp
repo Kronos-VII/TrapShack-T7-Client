@@ -432,7 +432,11 @@ void request_catalog_page(const std::string_view &query, int page,
       if (attempt) {
         std::this_thread::sleep_for(2s);
       }
-      items = fetch_page(page, query, type, sort);
+      try {
+        items = fetch_page(page, query, type, sort);
+      } catch (const std::exception &e) {
+        printf("[ Workshop ] Could not read the list: %s\n", e.what());
+      }
       if (!items.empty()) {
         break;
       }
@@ -486,15 +490,20 @@ void request_preview(const std::string_view &id, const std::string_view &url) {
 
     // Own copies: the caller's strings are gone once this returns
     std::thread([id = std::string(id), url = std::string(url), selected] {
-      // Local files don't need a download slot
-      const std::optional<std::string> local = read_installed_preview(id);
-      bool saved = local && save_preview(id, *local);
-      if (!saved) {
-        std::counting_semaphore<> &slots =
-            selected ? cover_slots : preview_slots;
-        slots.acquire();
-        const auto _ = gsl_lite::finally([&slots] { slots.release(); });
-        saved = download_preview(id, url);
+      bool saved = false;
+      try {
+        // Local files don't need a download slot
+        const std::optional<std::string> local = read_installed_preview(id);
+        saved = local && save_preview(id, *local);
+        if (!saved) {
+          std::counting_semaphore<> &slots =
+              selected ? cover_slots : preview_slots;
+          slots.acquire();
+          const auto _ = gsl_lite::finally([&slots] { slots.release(); });
+          saved = download_preview(id, url);
+        }
+      } catch (const std::exception &) {
+        // Shown without a picture.
       }
 
       std::scoped_lock lock(preview_mutex);

@@ -100,64 +100,28 @@ DataSources.TrapShackQuickSettingsCinematics = DataSourceHelpers.ListSetup(
 DataSources.TrapShackQuickSettingsVideo = DataSourceHelpers.ListSetup("TrapShackQuickSettingsVideo", function(controller)
   local optionsTable = {}
 
-  -- A value set outside this menu isn't one of the fixed steps. List it too,
-  -- or the menu falls back to the first option and overwrites the dvar.
-  local function addCurrentValue(values, current)
-    if type(current) ~= "number" then
-      return false
-    end
-    for _, value in ipairs(values) do
-      if value == current then
-        return false
-      end
-    end
-    table.insert(values, current)
-    table.sort(values)
-    return true
-  end
-
   -- FOV (65-120 in steps of 5)
   local fovOptions = {}
-  local currentFov = 80
-  pcall(function()
-    currentFov = Engine.DvarInt(nil, "cg_fov_default")
-  end)
-  local fovValues = {}
   for fov = 65, 120, 5 do
-    table.insert(fovValues, fov)
-  end
-  local fovCustom = addCurrentValue(fovValues, currentFov)
-  for _, fov in ipairs(fovValues) do
-    local label = tostring(fov)
-    if fov == 80 then
-      label = "80 (Default)"
-    elseif fovCustom and fov == currentFov then
-      label = fov .. " (Custom)"
-    end
     table.insert(fovOptions, {
-      option = label,
+      option = fov == 80 and "80 (Default)" or tostring(fov),
       value = fov,
-      default = fov == currentFov,
+      default = fov == 80,
     })
   end
   table.insert(
     optionsTable,
-    CoD.OptionsUtility.CreateDvarSettings(
+    TrapShackNumberSetting(
       controller,
       "Field of View",
       "Adjust your field of view (65-120).",
       "QuickSettings_fov",
       "cg_fov_default",
-      fovOptions,
-      nil,
-      updateDvar
+      fovOptions
     )
   )
 
   -- FOV Scale (zoom FOV multiplier)
-  -- NOTE: CreateDvarSettings uses DvarInt internally to match selection.
-  -- DvarInt("cg_fovScale") returns 1 for 1.0, so only 1.0 auto-selects.
-  -- We default to 1.0 and use float values directly.
   local fovScaleOptions = {}
   local fovScaleValues = { 0.5, 0.6, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0, 1.05, 1.1, 1.15, 1.2, 1.5, 2.0 }
   for _, scale in ipairs(fovScaleValues) do
@@ -169,53 +133,34 @@ DataSources.TrapShackQuickSettingsVideo = DataSourceHelpers.ListSetup("TrapShack
   end
   table.insert(
     optionsTable,
-    CoD.OptionsUtility.CreateDvarSettings(
+    TrapShackNumberSetting(
       controller,
       "FOV Scale",
       "Multiplier applied to ADS and zoom FOV. 1.0 = default.",
       "QuickSettings_fovscale",
       "cg_fovScale",
-      fovScaleOptions,
-      nil,
-      function(controller, optionModel, optionsList, dvarName, extraParam)
-        UpdateInfoModels(optionModel)
-        Engine.SetDvar(dvarName, optionModel.value)
-      end
+      fovScaleOptions
     )
   )
 
   -- Max FPS
   local fpsOptions = {}
-  local currentFps = 0
-  pcall(function()
-    currentFps = Engine.DvarInt(nil, "com_maxfps")
-  end)
-  local fpsValues = { 0, 30, 60, 90, 120, 144, 165, 240, 300, 500 }
-  local fpsCustom = addCurrentValue(fpsValues, currentFps)
-  for _, fps in ipairs(fpsValues) do
-    local label = tostring(fps)
-    if fps == 0 then
-      label = "Unlimited"
-    elseif fpsCustom and fps == currentFps then
-      label = fps .. " (Custom)"
-    end
+  for _, fps in ipairs({ 0, 30, 60, 90, 120, 144, 165, 240, 300, 500 }) do
     table.insert(fpsOptions, {
-      option = label,
+      option = fps == 0 and "Unlimited" or tostring(fps),
       value = fps,
-      default = fps == currentFps,
+      default = fps == 0,
     })
   end
   table.insert(
     optionsTable,
-    CoD.OptionsUtility.CreateDvarSettings(
+    TrapShackNumberSetting(
       controller,
       "Max FPS",
       "Cap your maximum framerate. 0 = unlimited.",
       "QuickSettings_maxfps",
       "com_maxfps",
-      fpsOptions,
-      nil,
-      updateDvar
+      fpsOptions
     )
   )
 
@@ -300,29 +245,22 @@ DataSources.TrapShackQuickSettingsGame = DataSourceHelpers.ListSetup("TrapShackQ
   -- Max clients for custom games (MP only)
   if Engine.CurrentSessionMode() == Enum.eModes.MODE_MULTIPLAYER then
     local maxClientOptions = {}
-    local currentMax = 18
-    pcall(function()
-      currentMax = Engine.DvarInt(nil, "com_maxclients")
-    end)
-    local clientValues = { 1, 2, 4, 6, 8, 10, 12, 14, 16, 18 }
-    for _, val in ipairs(clientValues) do
+    for _, count in ipairs({ 1, 2, 4, 6, 8, 10, 12, 14, 16, 18 }) do
       table.insert(maxClientOptions, {
-        option = tostring(val),
-        value = val,
-        default = val == currentMax,
+        option = tostring(count),
+        value = count,
+        default = count == 18,
       })
     end
     table.insert(
       optionsTable,
-      CoD.OptionsUtility.CreateDvarSettings(
+      TrapShackNumberSetting(
         controller,
         "Max Players",
         "Maximum number of players in custom games.",
         "QuickSettings_maxclients",
         "com_maxclients",
-        maxClientOptions,
-        nil,
-        updateDvar
+        maxClientOptions
       )
     )
   end
@@ -330,7 +268,7 @@ DataSources.TrapShackQuickSettingsGame = DataSourceHelpers.ListSetup("TrapShackQ
   -- Min players to start (solo play toggle)
   table.insert(
     optionsTable,
-    CoD.OptionsUtility.CreateDvarSettings(
+    TrapShackNumberSetting(
       controller,
       "Min Players to Start",
       "Minimum players required to start a match.",
@@ -354,16 +292,14 @@ DataSources.TrapShackQuickSettingsGame = DataSourceHelpers.ListSetup("TrapShackQ
           option = "6",
           value = 6,
         },
-      },
-      nil,
-      updateDvar
+      }
     )
   )
 
   -- Game speed (timescale)
   table.insert(
     optionsTable,
-    CoD.OptionsUtility.CreateDvarSettings(
+    TrapShackNumberSetting(
       controller,
       "Game Speed",
       "Adjust game speed. 1 = normal.",
@@ -395,12 +331,7 @@ DataSources.TrapShackQuickSettingsGame = DataSourceHelpers.ListSetup("TrapShackQ
           option = "4x (Quad)",
           value = 4,
         },
-      },
-      nil,
-      function(controller, optionModel, optionsList, dvarName, extraParam)
-        UpdateInfoModels(optionModel)
-        Engine.SetDvar(dvarName, optionModel.value)
-      end
+      }
     )
   )
 

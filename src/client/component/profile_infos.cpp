@@ -324,7 +324,7 @@ void update_profile_info(const profile_info &info) {
               sizeof(info.version));
   data.append(info.ddl);
 
-  utils::io::write_file("trapshack_players/user/profile_info", data);
+  utils::io::replace_file("trapshack_players/user/profile_info", data);
 }
 
 struct component final : generic_component {

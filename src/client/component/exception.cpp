@@ -654,10 +654,9 @@ std::string generate_crash_info(const LPEXCEPTION_POINTERS exceptioninfo) {
 }
 
 void write_minidump(const LPEXCEPTION_POINTERS exceptioninfo) {
-  const std::string crash_name =
-      (game::get_appdata_path() / "minidumps" /
-       utils::string::va("trapshack-crash-%s.zip", get_timestamp().data()))
-          .string();
+  const std::filesystem::path crash_name =
+      game::get_appdata_path() / "minidumps" /
+      utils::string::va("trapshack-crash-%s.zip", get_timestamp().data());
 
   utils::compression::zip::archive zip_file{};
   zip_file.add("crash.dmp", create_minidump(exceptioninfo));

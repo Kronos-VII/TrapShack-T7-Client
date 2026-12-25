@@ -128,6 +128,9 @@ void strip(const char *in, char *out, size_t max);
 std::string convert(const std::wstring &wstr);
 std::wstring convert(const std::string &str);
 
+// Cuts text longer than this many bytes and ends it with "...".
+std::string shorten(std::string text, size_t max_bytes);
+
 std::string replace(std::string str, const std::string &from,
                     const std::string &to);
 

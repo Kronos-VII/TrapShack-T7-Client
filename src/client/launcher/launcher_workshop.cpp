@@ -304,7 +304,8 @@ std::string html_decode(const std::string &input) {
   std::string output;
   while (std::regex_search(searchStart, result.cend(), m, re)) {
     output.append(searchStart, m[0].first);
-    int code = std::stoi(m[1].str());
+    // Out of range counts as an unknown letter and stays as it is.
+    const unsigned long code = std::strtoul(m[1].str().c_str(), nullptr, 10);
     if (code >= 32 && code < 127) {
       output.push_back(static_cast<char>(code));
     } else {
@@ -338,10 +339,8 @@ std::string html_decode(const std::string &input) {
   return result;
 }
 
-std::string get_workshop_backup_path() {
-  char cwd[MAX_PATH];
-  GetCurrentDirectoryA(sizeof(cwd), cwd);
-  return std::string(cwd) + "\\workshop_cache.json";
+std::filesystem::path get_workshop_backup_path() {
+  return std::filesystem::current_path() / "workshop_cache.json";
 }
 
 std::string load_workshop_backup() {
@@ -366,7 +365,7 @@ std::string load_workshop_backup() {
 void save_workshop_backup(const std::string &json_data) {
   try {
     const auto backup_path = get_workshop_backup_path();
-    utils::io::write_file(backup_path, json_data);
+    utils::io::replace_file(backup_path, json_data);
   } catch (...) {
   }
 }
@@ -695,9 +694,7 @@ workshop_fetch_result build_workshop_items_json(
         ids.begin() + i, ids.begin() + std::min(i + batch_size, ids.size()));
     for (const auto &item : ::workshop::get_details(batch)) {
       const std::string description =
-          item.description.size() > 2000
-              ? item.description.substr(0, 2000) + "..."
-              : item.description;
+          utils::string::shorten(item.description, 2000);
       const std::string image_url =
           item.preview_url.empty()
               ? extract_image_url_from_description(description)
@@ -971,7 +968,7 @@ void workshop_download_thread(const std::string &workshop_id,
   if (!existing.empty() && !update_existing) {
     set_workshop_status("Already installed.", 100.0,
                         "This workshop item is already installed at:\n" +
-                            existing.string() +
+                            utils::io::path_text(existing) +
                             "\nRemove it first if you want to reinstall.");
     return;
   }
@@ -983,7 +980,8 @@ void workshop_download_thread(const std::string &workshop_id,
   {
     std::lock_guard lock(workshop_status_mutex);
     workshop_download_folder =
-        (game::get_game_path() / "workshop_downloads" / workshop_id).string();
+        utils::io::path_text(game::get_game_path() / "workshop_downloads" /
+                             workshop_id);
   }
 
   ::workshop::download_job job{
@@ -1031,7 +1029,8 @@ void workshop_download_thread(const std::string &workshop_id,
             ").");
     try_refresh_workshop_content();
   } else if (result == ::workshop::download_result::cancelled) {
-    set_workshop_status("Canceled.", 0.0, "");
+    // The page may already wait for the next download.
+    reset_workshop_status();
   } else {
     set_workshop_status("Error: Workshop download failed.", 0.0,
                         ::workshop::describe(result));
@@ -1073,7 +1072,11 @@ CComVariant start_download(const std::vector<html_argument> &params,
     }
     workshop_cancel_requested = false;
     reset_workshop_status();
-    workshop_download_thread(id, update);
+    try {
+      workshop_download_thread(id, update);
+    } catch (const std::exception &e) {
+      set_workshop_status("Error: Workshop download failed.", 0.0, e.what());
+    }
   }).detach();
   return CComVariant(update ? "Update started" : "Download started");
 }
@@ -1094,8 +1097,12 @@ void register_callbacks(html_frame *frame) {
         const auto [entry, added] = size_lookup.try_emplace(id);
         if (added) {
           std::thread([id] {
-            const uint64_t size =
-                ::workshop::scrape_workshop_file_size_bytes(id);
+            uint64_t size = 0;
+            try {
+              size = ::workshop::scrape_workshop_file_size_bytes(id);
+            } catch (const std::exception &) {
+              // The page shows an unknown size.
+            }
             std::lock_guard lock(size_lookup_mutex);
             size_lookup[id] = size;
           }).detach();
@@ -1134,7 +1141,8 @@ void register_callbacks(html_frame *frame) {
         auto id = extract_workshop_id(params[0].get_string());
         if (id.empty())
           return CComVariant("");
-        return page_text(::workshop::find_installed(id).string());
+        return page_text(
+            utils::io::path_text(::workshop::find_installed(id)));
       });
 
   frame->register_callback(

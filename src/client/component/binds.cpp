@@ -59,7 +59,10 @@ void save_binds() {
   for (const auto &[key, cmd] : custom_binds) {
     buffer += utils::string::va("bind %s \"%s\"\n", key.c_str(), cmd.c_str());
   }
-  utils::io::write_file(BINDS_PATH, buffer);
+  if (!utils::io::replace_file(BINDS_PATH, buffer)) {
+    printf("[Binds] Could not save the custom binds\n");
+    return;
+  }
   printf("[Binds] Saved %zu custom bind(s)\n", custom_binds.size());
 }
 
@@ -82,11 +85,10 @@ void flush_pending() {
     pending_ops.clear();
   }
 
+  // That many at once is the game loading or resetting its own controls.
   if (static_cast<int>(ops.size()) > BATCH_THRESHOLD) {
     return;
   }
-
-  const bool show_toasts = static_cast<int>(ops.size()) <= BATCH_THRESHOLD;
 
   bool changed = false;
   std::lock_guard lock(binds_mutex);
@@ -99,16 +101,14 @@ void flush_pending() {
         printf("[Binds] Rebind: %s -> %s (was: %s)\n", op.key.c_str(),
                op.cmd.c_str(), it->second.c_str());
         it->second = op.cmd;
-        if (show_toasts)
-          toast::show("Bind Updated", op.key + " -> " + op.cmd,
+        toast::show("Bind Updated", op.key + " -> " + op.cmd,
                       "t7_icon_options_overlays");
         changed = true;
       } else if (it == custom_binds.end()) {
         custom_binds[op.key] = op.cmd;
         changed = true;
         printf("[Binds] Bind: %s -> %s\n", op.key.c_str(), op.cmd.c_str());
-        if (show_toasts)
-          toast::show("Bind Saved", op.key + " -> " + op.cmd,
+        toast::show("Bind Saved", op.key + " -> " + op.cmd,
                       "t7_icon_save_overlays");
       }
       break;
@@ -116,8 +116,7 @@ void flush_pending() {
     case pending_op::UNBIND:
       if (custom_binds.erase(op.key)) {
         printf("[Binds] Unbind: %s\n", op.key.c_str());
-        if (show_toasts)
-          toast::info("Bind Removed", op.key);
+        toast::info("Bind Removed", op.key);
         changed = true;
       }
       break;

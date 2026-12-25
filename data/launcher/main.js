@@ -90,34 +90,6 @@
   var libraryModalViewBtn = document.getElementById("libraryModalViewBtn");
   var libraryModalOpenBtn = document.getElementById("libraryModalOpenBtn");
 
-  if (!Array.prototype.find) {
-    Array.prototype.find = function (predicate) {
-      if (this == null)
-        throw new TypeError("Array.prototype.find called on null or undefined");
-      if (typeof predicate !== "function")
-        throw new TypeError(predicate + " is not a function");
-      var list = Object(this);
-      var length = parseInt(list.length, 10) || 0;
-      var thisArg = arguments.length > 1 ? arguments[1] : void undefined;
-      for (var i = 0; i < length; i++) {
-        if (predicate.call(thisArg, list[i], i, list)) return list[i];
-      }
-      return undefined;
-    };
-  }
-
-  if (window.Element && !Element.prototype.closest) {
-    Element.prototype.closest = function (selector) {
-      var el = this;
-      while (el && el.nodeType === 1) {
-        if (el.matches && el.matches(selector)) return el;
-        if (el.msMatchesSelector && el.msMatchesSelector(selector)) return el;
-        el = el.parentElement;
-      }
-      return null;
-    };
-  }
-
   function escapeHtml(str) {
     if (!str) return "";
     return String(str)
@@ -195,7 +167,7 @@
       /\[color=(#?[a-zA-Z0-9]+)\]([\s\S]*?)\[\/color\]/gi,
       '<span style="color:$1;">$2</span>'
     );
-    s = s.replace(/\[size=(\d+)\]([\s\S]*?)\[\/size\]/gi, "");
+    s = s.replace(/\[size=\d+\]([\s\S]*?)\[\/size\]/gi, "$1");
     // Table tags (Steam workshop uses these sometimes)
     s = s.replace(/\[table\]/gi, '<table class="bb-table">');
     s = s.replace(/\[\/table\]/gi, "</table>");
@@ -1273,10 +1245,6 @@
       modalSubsHtml +
       modalSizeHtml;
 
-    libraryModalImage.innerHTML = item.image
-      ? '<img src="' + escapeHtml(item.image) + '" alt="">'
-      : '<div class="no-image">' + icon("box") + "</div>";
-
     libraryModalDescription.innerHTML = convertBBCodeToHtml(
       item.description || "No description available."
     );
@@ -1603,11 +1571,11 @@
   }
 
   function startWorkshopDownload(id, displayName, update) {
-    if (window._workshopPollInterval) {
+    if (window._workshopPollInterval || workshopQueue) {
       showConfirm(
         "Download in progress",
         'A download is already in progress. Stop it and download "' +
-          (displayName || id) +
+          escapeHtml(displayName || id) +
           '" instead?',
         function () {
           stopWorkshopDownloadCompletely();
@@ -2100,13 +2068,13 @@
     var folderName = item.folder || "";
     var itemName = item.name || item.folder;
     var itemPath = item.path || "";
-    if (!folderName && !itemPath) {
-      showMessage("Remove", "Cannot remove: folder name is missing.");
+    if (!itemPath) {
+      showMessage("Remove", "Cannot remove: the item's folder is missing.");
       return;
     }
     var rb =
       "Remove <strong>" +
-      (itemName || folderName).replace(/</g, "&lt;") +
+      escapeHtml(itemName || folderName) +
       "</strong> from your game folder?";
     showConfirm("Remove workshop item", rb, function () {
       var ex = getExternal();
@@ -2116,27 +2084,10 @@
       }
       var done = false;
       var removeResult = "";
-      if (itemPath) {
-        try {
-          removeResult = ex.workshopRemoveByPath(itemPath);
-          done = removeResult === "started";
-        } catch (e1) {}
-        if (!done)
-          try {
-            removeResult = ex.invoke("workshopRemoveByPath", itemPath);
-            done = removeResult === "started";
-          } catch (e2) {}
-      } else {
-        try {
-          removeResult = ex.workshopRemove(folderName);
-          done = removeResult === "started";
-        } catch (e1) {}
-        if (!done)
-          try {
-            removeResult = ex.invoke("workshopRemove", folderName);
-            done = removeResult === "started";
-          } catch (e2) {}
-      }
+      try {
+        removeResult = ex.workshopRemoveByPath(itemPath);
+        done = removeResult === "started";
+      } catch (e) {}
       if (done) {
         removeLibraryItemFromCache(folderName, itemPath);
         startRemoveProgressPoll();
@@ -2274,6 +2225,10 @@
 
   document.getElementById("deleteAllModsBtn").onclick = function () {
     var items = modsItemsCache || [];
+    if (!items.length) {
+      window.T7.toast("Library", "There is nothing to delete.");
+      return;
+    }
     var lh =
       '<p style="margin:0 0 8px 0;">Remove <strong>' +
       items.length +
@@ -2284,10 +2239,7 @@
       lh += '<ul class="confirm-item-list">';
       for (var ci = 0; ci < items.length; ci++) {
         var cItem = items[ci];
-        var cName = (cItem.name || cItem.folder || "Unknown").replace(
-          /</g,
-          "&lt;"
-        );
+        var cName = escapeHtml(cItem.name || cItem.folder || "Unknown");
         var cSz2 =
           parseInt(cItem.localSize, 10) || parseInt(cItem.file_size, 10) || 0;
         var cSzStr = cSz2 > 0 ? formatSize(cSz2) : "";
@@ -2309,11 +2261,6 @@
         removeResult = ex.workshopRemoveAll();
         done = removeResult === "started";
       } catch (e1) {}
-      if (!done)
-        try {
-          removeResult = ex.invoke("workshopRemoveAll", "");
-          done = removeResult === "started";
-        } catch (e2) {}
       if (done) {
         modsItemsCache = [];
         modsPage = 1;
@@ -2327,6 +2274,10 @@
 
   document.getElementById("checkUpdatesBtn").onclick = function () {
     var wsStatus = document.getElementById("workshopStatus");
+    if (window._workshopPollInterval || workshopQueue) {
+      showMessage("Library", "Wait for the running download or stop it first.");
+      return;
+    }
     try {
       var ex = getExternal();
       if (!ex || !ex.workshopList) {
@@ -2555,7 +2506,6 @@
     var verifyModeBtns = document.querySelectorAll(".verify-mode-btn");
     var selectedVerifyMode = "all";
     var verifyPollInterval = null;
-    var verifySeenRunning = false;
     var verifyMaxPct = 0;
 
     function resetVerifyUI() {
@@ -2570,7 +2520,6 @@
       verifyStatusMsg.textContent = "";
       verifyStatusMsg.style.color = "";
       verifyStatusDetails.textContent = "";
-      verifySeenRunning = false;
       verifyMaxPct = 0;
       for (var i = 0; i < verifyModeBtns.length; i++)
         verifyModeBtns[i].disabled = false;
@@ -2581,6 +2530,9 @@
       verifyPopup.classList.add("active");
     }
     function hideVerifyPopup() {
+      try {
+        getExternal().cancelVerify();
+      } catch (e) {}
       if (verifyPollInterval) {
         clearInterval(verifyPollInterval);
         verifyPollInterval = null;
@@ -2589,10 +2541,10 @@
       resetVerifyUI();
     }
 
-    function showVerifyResults(changedFiles, message) {
+    function showVerifyResults(changedFiles) {
       verifyResults.innerHTML = "";
       verifyResults.classList.add("active");
-      if (!changedFiles || changedFiles.length === 0) {
+      if (!changedFiles.length) {
         verifyResults.innerHTML =
           '<div class="verify-results-ok">Everything is fine. No file has changed.</div>';
       } else {
@@ -2626,22 +2578,9 @@
       showVerifyPopup();
     };
 
-    verifyCloseBtn.onclick = function () {
-      try {
-        var ex = getExternal();
-        if (ex && ex.cancelVerify) ex.cancelVerify();
-      } catch (e) {}
-      hideVerifyPopup();
-    };
-
+    verifyCloseBtn.onclick = hideVerifyPopup;
     verifyPopup.onclick = function (e) {
-      if (e.target === verifyPopup) {
-        try {
-          var ex = getExternal();
-          if (ex && ex.cancelVerify) ex.cancelVerify();
-        } catch (e2) {}
-        hideVerifyPopup();
-      }
+      if (e.target === verifyPopup) hideVerifyPopup();
     };
 
     for (var vi = 0; vi < verifyModeBtns.length; vi++) {
@@ -2675,7 +2614,7 @@
           showMessage("Verify", "Verification is already running.");
           return;
         }
-        verifySeenRunning = false;
+        verifyMaxPct = 0;
         verifyResults.classList.remove("active");
         verifyResults.innerHTML = "";
         verifyStartBtn.style.display = "none";
@@ -2691,86 +2630,26 @@
             if (!ex2 || !ex2.getVerifyStatus) return;
             var raw = ex2.getVerifyStatus();
             var st = typeof raw === "string" ? JSON.parse(raw) : raw;
-            if (st.running) verifySeenRunning = true;
-            if (!st.running && st.progress >= 100) verifySeenRunning = true;
-            if (
-              !st.running &&
-              !verifySeenRunning &&
-              st.message &&
-              st.message.length > 0
-            ) {
-              clearInterval(verifyPollInterval);
-              verifyPollInterval = null;
-              verifyCancelBtn.style.display = "none";
-              verifyStatusMsg.textContent = st.message;
-              verifyStatusMsg.style.color = "#ef4444";
-              verifyStartBtn.style.display = "";
-              verifyStartBtn.textContent = "Close";
-              verifyStartBtn.onclick = function () {
-                hideVerifyPopup();
-                verifyStartBtn.onclick = startVerify;
-                verifyStartBtn.textContent = "Start check";
-              };
-              for (var k = 0; k < verifyModeBtns.length; k++)
-                verifyModeBtns[k].disabled = false;
-              return;
-            }
-            if (!verifySeenRunning) return;
             var rawPct = Math.min(st.progress || 0, 100);
             if (rawPct > verifyMaxPct) verifyMaxPct = rawPct;
             var pct = verifyMaxPct;
             verifyStatusMsg.textContent = st.message || "";
-            if (
-              st.message &&
-              (st.message.indexOf("missing") !== -1 ||
-                st.message.indexOf("wrong size") !== -1 ||
-                st.message.indexOf("Not installed") !== -1 ||
-                st.message.indexOf("No files found") !== -1)
-            ) {
-              verifyStatusMsg.style.color = "#ef4444";
-            } else {
-              verifyStatusMsg.style.color = "";
-            }
+            verifyStatusMsg.style.color = "";
             verifyProgressFill2.style.width = pct.toFixed(1) + "%";
             verifyProgressPct.textContent = pct.toFixed(1) + "%";
             verifyStatusDetails.textContent = st.details || "";
-            if (!st.running && st.progress >= 100) {
-              clearInterval(verifyPollInterval);
-              verifyPollInterval = null;
-              verifyCancelBtn.style.display = "none";
-              verifyProgressFill2.style.width = "100%";
-              verifyProgressPct.textContent = "100%";
-              var isBaseline =
-                st.message && st.message.indexOf("Baseline") !== -1;
-              if (isBaseline) {
-                verifyResults.classList.add("active");
-                verifyResults.innerHTML =
-                  '<div class="verify-results-ok">' +
-                  escapeHtml(st.message) +
-                  "</div>";
-              } else {
-                showVerifyResults(st.changedFiles || [], st.message);
-              }
-              for (var k = 0; k < verifyModeBtns.length; k++)
-                verifyModeBtns[k].disabled = false;
-              verifyStartBtn.textContent = "Verify Again";
-              verifyStartBtn.style.display = "";
-              verifyStartBtn.onclick = startVerify;
-            } else if (
-              !st.running &&
-              st.message &&
-              (st.message.indexOf("Cancelled") !== -1 ||
-                st.message.indexOf("No game files") !== -1)
-            ) {
-              clearInterval(verifyPollInterval);
-              verifyPollInterval = null;
-              verifyCancelBtn.style.display = "none";
-              verifyStartBtn.style.display = "";
-              verifyStartBtn.textContent = "Start check";
-              verifyStartBtn.onclick = startVerify;
-              for (var k = 0; k < verifyModeBtns.length; k++)
-                verifyModeBtns[k].disabled = false;
-            }
+            if (st.running) return;
+            clearInterval(verifyPollInterval);
+            verifyPollInterval = null;
+            verifyCancelBtn.style.display = "none";
+            verifyStartBtn.style.display = "";
+            verifyStartBtn.textContent = "Check again";
+            for (var k = 0; k < verifyModeBtns.length; k++)
+              verifyModeBtns[k].disabled = false;
+            // Anything that ends early has said why in its message.
+            if (st.progress >= 100) showVerifyResults(st.changedFiles || []);
+            else if (st.message !== "Cancelled")
+              verifyStatusMsg.style.color = "#ff6a71";
           } catch (e) {}
         }, 200);
       } catch (e) {
@@ -2806,7 +2685,7 @@
         );
         if (result === "error") window.T7.launchFailed();
       };
-      if (window._workshopPollInterval && !keepLauncher) {
+      if ((window._workshopPollInterval || workshopQueue) && !keepLauncher) {
         showConfirm(
           "Download in progress",
           "A workshop download is in progress. Keep the launcher open while you play?",
@@ -3168,7 +3047,9 @@
             } else
               showMessage(
                 "Clear profile data",
-                "Profile data could not be removed."
+                result === "backup_failed"
+                  ? "A backup could not be saved, so nothing was removed."
+                  : "Profile data could not be removed."
               );
           } catch (e) {
             showMessage(
@@ -3308,7 +3189,9 @@
               } else
                 showMessage(
                   "Restore Profile",
-                  "The profile could not be restored from this backup."
+                  result === "backup_failed"
+                    ? "Your current profile could not be backed up, so nothing was changed."
+                    : "The profile could not be restored from this backup."
                 );
               loadProfileBackups();
             },
@@ -3328,13 +3211,15 @@
   var profileBackupBtn = document.getElementById("profileBackupBtn");
   if (profileBackupBtn) {
     profileBackupBtn.onclick = function () {
-      var file = "";
+      var file = "error";
       try {
         file = getExternal().backUpProfile();
       } catch (e) {}
       showMessage(
         "Back up profile",
-        file
+        file === "error"
+          ? "The backup could not be saved. Check the free space on your drive."
+          : file
           ? "Profile backed up to " + file + "."
           : "There is no profile data to back up yet."
       );
@@ -3555,6 +3440,22 @@
     })(allSettingToggles[ti]);
   }
 
+  var settingsWarned = false;
+  function saveGameSetting(key, value) {
+    var result = "error";
+    try {
+      result = getExternal().setGameSetting(key, String(value));
+    } catch (e) {}
+    if (result === "ok" || settingsWarned) return;
+    settingsWarned = true;
+    showMessage(
+      "Settings",
+      result === "no_config"
+        ? "Start the game once first. It creates the file these settings are saved in."
+        : "The setting could not be saved. Close the game and try again."
+    );
+  }
+
   function onSettingChanged(key, value) {
     if (key === "reducedMotion" || key === "backgroundVideo")
       document.dispatchEvent(new CustomEvent("t7-effects"));
@@ -3567,34 +3468,31 @@
       if (!ex) return;
       if (key === "reduceStutter" && ex.toggleReduceStutter) {
         ex.toggleReduceStutter(value ? "1" : "0");
+        loadGameSettings();
       } else if (key === "skipIntro" && ex.toggleSkipIntro) {
         ex.toggleSkipIntro(value ? "1" : "0");
+        loadGameSettings();
       } else if (key === "skipAllIntros" && ex.toggleSkipAllIntros) {
         ex.toggleSkipAllIntros(value ? "1" : "0");
+        loadGameSettings();
+      } else if (key === "vsync") {
+        saveGameSetting("Vsync", value ? "1" : "0");
+      } else if (key === "drawFps") {
+        saveGameSetting("DrawFPS", value ? "1" : "0");
+      } else if (key === "smoothFramerate") {
+        saveGameSetting("SmoothFramerate", value ? "1" : "0");
+      } else if (key === "unlockGfx") {
+        saveGameSetting("RestrictGraphicsOptions", value ? "0" : "1");
+      } else if (key === "fullVram") {
         if (value) {
-          setSetting("skipIntro", true);
-          var siToggle = document.getElementById("settingsSkipIntro");
-          if (siToggle) siToggle.classList.add("active");
-        }
-      } else if (key === "vsync" && ex.setGameSetting) {
-        ex.setGameSetting("Vsync", value ? "1" : "0");
-      } else if (key === "drawFps" && ex.setGameSetting) {
-        ex.setGameSetting("DrawFPS", value ? "1" : "0");
-      } else if (key === "smoothFramerate" && ex.setGameSetting) {
-        ex.setGameSetting("SmoothFramerate", value ? "1" : "0");
-      } else if (key === "unlockGfx" && ex.setGameSetting) {
-        ex.setGameSetting("RestrictGraphicsOptions", value ? "0" : "1");
-      } else if (key === "fullVram" && ex.setGameSetting) {
-        if (value) {
-          ex.setGameSetting("VideoMemory", "1");
-          ex.setGameSetting("StreamMinResident", "0");
+          saveGameSetting("VideoMemory", "1");
+          saveGameSetting("StreamMinResident", "0");
         } else {
-          ex.setGameSetting("VideoMemory", "0.75");
-          ex.setGameSetting("StreamMinResident", "1");
+          saveGameSetting("VideoMemory", "0.75");
+          saveGameSetting("StreamMinResident", "1");
         }
       } else if (key === "assetLimits") {
-        if (ex.setGameSetting)
-          ex.setGameSetting("asset_limits_enabled", value ? "1" : "0");
+        saveGameSetting("asset_limits_enabled", value ? "1" : "0");
       } else if (key === "disableAssetPools") {
         var fieldset = document.getElementById("assetPoolsFieldset");
         if (fieldset) {
@@ -3604,53 +3502,85 @@
             fieldset.classList.remove("disabled");
           }
         }
-        if (ex.setGameSetting) {
-          ex.setGameSetting("disable_asset_pools", value ? "1" : "0");
-        }
+        saveGameSetting("disable_asset_pools", value ? "1" : "0");
       }
     } catch (e) {}
   }
 
   applySettingsToUI();
 
-  function setupSettingsInput(inputId, configKey) {
+  // `clean` gives the value to save, or nothing when it makes no sense.
+  function setupSettingsInput(inputId, configKey, hint, clean) {
     var input = document.getElementById(inputId);
     if (!input) return;
     input.onchange = function () {
-      var val = input.value.replace(/^\s+|\s+$/g, "");
-      if (!val) return;
-      try {
-        var ex = getExternal();
-        if (ex && ex.setGameSetting) ex.setGameSetting(configKey, val);
-      } catch (e) {}
+      var value = clean(input.value.trim());
+      if (value === null) {
+        window.T7.toast("Not saved", hint);
+        loadGameSettings();
+        return;
+      }
+      input.value = value;
+      saveGameSetting(configKey, value);
     };
   }
 
-  setupSettingsInput("settingsResolution", "WindowSize");
-  setupSettingsInput("settingsRefreshRate", "RefreshRate");
-  setupSettingsInput("settingsFpsLimit", "MaxFPS");
-  setupSettingsInput("settingsFov", "FOV");
-  setupSettingsInput("settingsMaxLatency", "MaxFrameLatency");
+  function wholeNumber(min, max) {
+    return function (text) {
+      if (!/^\d+$/.test(text)) return null;
+      return String(Math.min(Math.max(parseInt(text, 10), min), max));
+    };
+  }
+
+  setupSettingsInput(
+    "settingsResolution",
+    "WindowSize",
+    "Write the resolution like 1920x1080.",
+    function (text) {
+      var size = /^(\d{3,5})\s*[x\u00d7*]\s*(\d{3,5})$/i.exec(text);
+      return size && size[1] >= 640 && size[2] >= 480
+        ? size[1] + "x" + size[2]
+        : null;
+    }
+  );
+  setupSettingsInput(
+    "settingsRefreshRate",
+    "RefreshRate",
+    "The refresh rate is a number like 60 or 144.",
+    function (text) {
+      return /^\d{2,3}(\.\d+)?$/.test(text) ? text : null;
+    }
+  );
+  setupSettingsInput(
+    "settingsFpsLimit",
+    "MaxFPS",
+    "The frame limit is a number. 0 means no limit.",
+    wholeNumber(0, 1000)
+  );
+  setupSettingsInput(
+    "settingsFov",
+    "FOV",
+    "The field of view is a number from 65 to 120.",
+    wholeNumber(65, 120)
+  );
+  setupSettingsInput(
+    "settingsMaxLatency",
+    "MaxFrameLatency",
+    "The frame latency is a number from 1 to 4.",
+    wholeNumber(1, 4)
+  );
 
   var displayModeSelect = document.getElementById("settingsDisplayMode");
   if (displayModeSelect) {
     displayModeSelect.onchange = function () {
-      try {
-        var ex = getExternal();
-        if (ex && ex.setGameSetting)
-          ex.setGameSetting("FullScreenMode", displayModeSelect.value);
-      } catch (e) {}
+      saveGameSetting("FullScreenMode", displayModeSelect.value);
     };
   }
 
   var networkPwInput = document.getElementById("settingsNetworkPassword");
   if (networkPwInput) {
     networkPwInput.onchange = function () {
-      try {
-        var ex = getExternal();
-        if (ex && ex.setGameSetting)
-          ex.setGameSetting("networkpassword", networkPwInput.value);
-      } catch (e) {}
+      saveGameSetting("networkpassword", networkPwInput.value);
     };
   }
 
@@ -3663,20 +3593,13 @@
   }
   netPasswordInput.onchange = homePasswordInput.onchange = function () {
     showNetPassword(this.value);
-    try {
-      var ex = getExternal();
-      if (ex && ex.setGameSetting) ex.setGameSetting("netpassword", this.value);
-    } catch (e) {}
+    saveGameSetting("netpassword", this.value);
   };
 
   var hostDownloadsSelect = document.getElementById("settingsHostDownloads");
   if (hostDownloadsSelect) {
     hostDownloadsSelect.onchange = function () {
-      try {
-        var ex = getExternal();
-        if (ex && ex.setGameSetting)
-          ex.setGameSetting("hostDownloads", hostDownloadsSelect.value);
-      } catch (e) {}
+      saveGameSetting("hostDownloads", hostDownloadsSelect.value);
     };
   }
 
@@ -3688,9 +3611,7 @@
         if (isNaN(val) || val < 1) val = 1;
         if (val > 1000) val = 1000;
         workshopRetryInput.value = val;
-        var ex = getExternal();
-        if (ex && ex.setGameSetting)
-          ex.setGameSetting("workshop_retry_attempts", String(val));
+        saveGameSetting("workshop_retry_attempts", String(val));
       } catch (e) {}
     };
   }
@@ -3703,9 +3624,7 @@
         if (isNaN(val) || val < 60) val = 60;
         if (val > 3600) val = 3600;
         workshopTimeoutInput.value = val;
-        var ex = getExternal();
-        if (ex && ex.setGameSetting)
-          ex.setGameSetting("workshop_timeout", String(val));
+        saveGameSetting("workshop_timeout", String(val));
       } catch (e) {}
     };
   }
@@ -3722,8 +3641,7 @@
           if (isNaN(val) || val < minVal) val = minVal;
           if (val > 65536) val = 65536;
           input.value = val;
-          var ex = getExternal();
-          if (ex && ex.setGameSetting) ex.setGameSetting(poolKey, String(val));
+          saveGameSetting(poolKey, String(val));
         } catch (e) {}
       };
     })(allPoolInputs[pi]);
@@ -3752,7 +3670,12 @@
             );
             loadGameSettings();
           } else {
-            showMessage("Error", "Failed to apply preset: " + result);
+            showMessage(
+              "Graphics preset",
+              result === "no_config"
+                ? "Start the game once first. It creates the file these settings are saved in."
+                : "The preset could not be saved. Close the game and try again."
+            );
           }
         }
       } catch (e) {}
@@ -4051,4 +3974,75 @@
       }
     };
   }
+
+  // Popups: Escape closes the top one, Tab stays inside it, and the focus goes
+  // back to where it was.
+  var popups = document.querySelectorAll(".popup-backdrop, .workshop-modal");
+  // These two handle Escape themselves.
+  var ownPopups = ["addFriendPopup", "updatePopup"];
+  var lastPopup = null;
+  var focusBefore = null;
+
+  function topPopup() {
+    for (var i = popups.length - 1; i >= 0; i--)
+      if (popups[i].classList.contains("active")) return popups[i];
+    return null;
+  }
+
+  function focusable(popup) {
+    return Array.prototype.filter.call(
+      popup.querySelectorAll("button, a[href], input, select, textarea"),
+      function (node) {
+        return !node.disabled && node.offsetParent !== null;
+      }
+    );
+  }
+
+  function followPopup() {
+    var popup = topPopup();
+    if (popup === lastPopup) return;
+    if (!lastPopup) focusBefore = document.activeElement;
+    lastPopup = popup;
+    if (!popup) {
+      if (focusBefore && focusBefore.isConnected) focusBefore.focus();
+      focusBefore = null;
+    } else focusInside(popup, 5);
+  }
+
+  // A popup that is still fading in cannot take the focus yet.
+  function focusInside(popup, tries) {
+    if (popup !== topPopup() || popup.contains(document.activeElement)) return;
+    var nodes = focusable(popup);
+    var main = nodes.filter(function (node) {
+      return node.classList.contains("btn");
+    })[0];
+    if (main || nodes[0]) (main || nodes[0]).focus();
+    if (tries && !popup.contains(document.activeElement))
+      setTimeout(function () {
+        focusInside(popup, tries - 1);
+      }, 50);
+  }
+
+  var popupWatch = new MutationObserver(followPopup);
+  for (var wi = 0; wi < popups.length; wi++)
+    popupWatch.observe(popups[wi], {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
+  document.addEventListener("keydown", function (e) {
+    var popup = topPopup();
+    if (!popup) return;
+    if (e.key === "Escape" && ownPopups.indexOf(popup.id) < 0) {
+      popup.querySelector(".popup-close, .workshop-modal-close").click();
+    } else if (e.key === "Tab") {
+      var nodes = focusable(popup);
+      var at = nodes.indexOf(document.activeElement);
+      var end = e.shiftKey ? 0 : nodes.length - 1;
+      if (nodes.length && (at < 0 || at === end)) {
+        e.preventDefault();
+        nodes[e.shiftKey ? nodes.length - 1 : 0].focus();
+      }
+    }
+  });
 })();

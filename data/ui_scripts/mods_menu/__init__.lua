@@ -74,7 +74,8 @@ local function shortenText(text, maxLength)
       i = i + 2
     else
       if visible == maxLength then
-        return result .. "..."
+        -- Without half a letter at the end when the cut lands inside one
+        return result:gsub("[\192-\255][\128-\191]*$", "") .. "..."
       end
       result = result .. char
       visible = visible + 1

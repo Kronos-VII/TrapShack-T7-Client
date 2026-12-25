@@ -331,8 +331,8 @@ CoD.LobbyMenus.AddButtonsForTarget = function(controller, id)
   local result = oldAddButtonsForTarget(controller, id)
   if result then
     removePublicButtons(result)
+    addWorkshopButton(controller, id, result)
+    addCustomButtons(controller, id, result, isLeader)
   end
-  addWorkshopButton(controller, id, result)
-  addCustomButtons(controller, id, result, isLeader)
   return result
 end

@@ -144,6 +144,19 @@ std::wstring convert(const std::string &str) {
   return result;
 }
 
+std::string shorten(std::string text, const size_t max_bytes) {
+  if (text.size() <= max_bytes) {
+    return text;
+  }
+  // Not in the middle of a UTF-8 character.
+  size_t end = max_bytes;
+  while (end > 0 && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80) {
+    --end;
+  }
+  text.resize(end);
+  return text + "...";
+}
+
 std::string replace(std::string str, const std::string &from,
                     const std::string &to) {
   if (from.empty()) {

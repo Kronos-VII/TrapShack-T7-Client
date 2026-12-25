@@ -124,7 +124,8 @@ std::vector<updater::file_info> parse_manifest(const std::string &json) {
     }
 
     rapidjson::Document::ConstArray array = element.GetArray();
-    if (array.Size() < 3) {
+    if (array.Size() < 3 || !array[0].IsString() || !array[1].IsInt64() ||
+        !array[2].IsString()) {
       continue;
     }
 
@@ -193,13 +194,13 @@ void download_file(const updater::file_info &file,
       }
       if (!utils::io::write_file(local_path, empty, false)) {
         throw std::runtime_error(
-            utils::string::va("Failed to write file: %s", local_path.c_str()));
+            utils::string::va("Failed to write file: %s", utils::io::path_text(local_path).c_str()));
       }
 
       std::ofstream ofs(local_path, std::ios::binary);
       if (!ofs) {
         throw std::runtime_error(
-            utils::string::va("Failed to open file: %s", local_path.c_str()));
+            utils::string::va("Failed to open file: %s", utils::io::path_text(local_path).c_str()));
       }
 
       CURL *curl = curl_easy_init();
@@ -224,8 +225,9 @@ void download_file(const updater::file_info &file,
       curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, download_progress_cb);
       curl_easy_setopt(curl, CURLOPT_XFERINFODATA, &stream_ctx);
       curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
-      curl_easy_setopt(curl, CURLOPT_TIMEOUT, 0L);
-      curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 0L);
+      curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1L);
+      curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 30L);
+      curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 10L);
 
       const CURLcode result_code = curl_easy_perform(curl);
 
@@ -243,7 +245,7 @@ void download_file(const updater::file_info &file,
 
       if (utils::io::file_size(local_path) != file.size) {
         throw std::runtime_error(utils::string::va(
-            "Downloaded file size mismatch: %s", local_path.c_str()));
+            "Downloaded file size mismatch: %s", utils::io::path_text(local_path).c_str()));
       }
 
       {
@@ -255,7 +257,7 @@ void download_file(const updater::file_info &file,
             utils::string::to_lower(file.hash)) {
           throw std::runtime_error(utils::string::va(
               "Downloaded file hash mismatch for %s:\n %s != %s",
-              local_path.c_str(), hash.c_str(), file.hash.c_str()));
+              utils::io::path_text(local_path).c_str(), hash.c_str(), file.hash.c_str()));
         }
       }
 
@@ -294,11 +296,11 @@ void download_workshop_file(const updater::file_info &file,
   if (path::has_parent(local_path, context->item_path)) {
     if (!utils::io::write_file(local_path, *data, false)) {
       throw std::runtime_error(
-          utils::string::va("Failed to write: %s", local_path.c_str()));
+          utils::string::va("Failed to write: %s", utils::io::path_text(local_path).c_str()));
     }
   } else {
     throw std::runtime_error(utils::string::va(
-        "Failed to write unsafe path: %s", local_path.c_str()));
+        "Failed to write unsafe path: %s", utils::io::path_text(local_path).c_str()));
   }
 }
 

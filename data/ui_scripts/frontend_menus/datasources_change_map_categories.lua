@@ -87,7 +87,7 @@ DataSources.ChangeMapCategories = DataSourceHelpers.ListSetup("ChangeMapCategori
     if not Dvar.ui_execdemo:get() and HasMapsInPack(DLC_BONUS_PACK_INDEX) then
       table.insert(categories, CreateCategoryEntry("dlc_bonus", DLC_BONUS_PACK_INDEX))
     end
-    if Mods_Enabled() then --and Engine.Mods_Lists_GetInfoEntries( LuaEnums.USERMAP_BASE_PATH, 0, Engine.Mods_Lists_GetInfoEntriesCount( LuaEnums.USERMAP_BASE_PATH ) ) ~= nil then
+    if Mods_Enabled() then
       local modEntries = Engine.Mods_Lists_GetInfoEntries(
         LuaEnums.USERMAP_BASE_PATH,
         0,
@@ -96,8 +96,9 @@ DataSources.ChangeMapCategories = DataSourceHelpers.ListSetup("ChangeMapCategori
       if modEntries then
         for i = 0, #modEntries, 1 do
           local modEntry = modEntries[i]
-          if LUI.startswith(modEntry.internalName, "mp_") then
+          if modEntry and LUI.startswith(modEntry.internalName, "mp_") then
             table.insert(categories, CreateCategoryEntry("mods", CoD.CONTENT_MODS_INDEX))
+            break
           end
         end
       end

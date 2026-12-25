@@ -4,7 +4,6 @@
     <meta charset="UTF-8" />
     <title>TrapShack T7 Client</title>
     <link rel="icon" href="img/logo.webp" />
-    <link rel="preload" href="fonts/figtree.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="theme.css" />
     <script>
       // One unit for everything: 1rem is 10 pixels at the design size.
@@ -2566,13 +2565,13 @@
             >
               <svg class="i" aria-hidden="true"><use href="#i-pause" /></svg>
             </button>
-            <button type="button" class="progress-cancel" id="progressCancel"><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
+            <button type="button" class="progress-cancel" aria-label="Cancel download" id="progressCancel"><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
           </div>
         </div>
       </main>
     </div>
     <div id="workshopOverlay" class="workshop-overlay"></div>
-          <div id="workshopModal" class="workshop-modal">
+          <div id="workshopModal" class="workshop-modal" role="dialog" aria-modal="true" aria-labelledby="workshopModalTitle">
             <div class="workshop-modal-header">
               <h2 class="workshop-modal-title" id="workshopModalTitle">
                 Mod Details
@@ -2581,6 +2580,7 @@
                 type="button"
                 class="workshop-modal-close"
                 id="workshopModalClose"
+                aria-label="Close"
               ><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
             </div>
             <div class="workshop-modal-body">
@@ -2609,7 +2609,7 @@
             </div>
           </div>
     <div id="libraryOverlay" class="workshop-overlay"></div>
-          <div id="libraryModal" class="workshop-modal">
+          <div id="libraryModal" class="workshop-modal" role="dialog" aria-modal="true" aria-labelledby="libraryModalTitle">
             <div class="workshop-modal-header">
               <h2 class="workshop-modal-title" id="libraryModalTitle">
                 Mod Details
@@ -2618,6 +2618,7 @@
                 type="button"
                 class="workshop-modal-close"
                 id="libraryModalClose"
+                aria-label="Close"
               ><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
             </div>
             <div class="workshop-modal-body">
@@ -2647,10 +2648,10 @@
           </div>
     <div class="menu context-menu" id="contextMenu" role="menu"></div>
     <div class="popup-backdrop" id="manageInstallPopup">
-      <div class="popup component-selection-popup">
+      <div class="popup component-selection-popup" role="dialog" aria-modal="true" aria-labelledby="manageInstallPopupTitle">
         <div class="popup-header">
-          <h3>Remove game modes</h3>
-          <button type="button" class="popup-close"><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
+          <h3 id="manageInstallPopupTitle">Remove game modes</h3>
+          <button type="button" class="popup-close" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
         </div>
         <div class="popup-content">
           <div class="component-selection-section">
@@ -2670,10 +2671,10 @@
     </div>
 
     <div class="popup-backdrop" id="verifyPopup">
-      <div class="popup verify-popup">
+      <div class="popup verify-popup" role="dialog" aria-modal="true" aria-labelledby="verifyPopupTitle">
         <div class="popup-header">
-          <h3>Verify game files</h3>
-          <button type="button" class="popup-close" id="verifyPopupClose"><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
+          <h3 id="verifyPopupTitle">Verify game files</h3>
+          <button type="button" class="popup-close" id="verifyPopupClose" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
         </div>
         <div class="popup-content">
           <div class="verify-mode-group">
@@ -2763,10 +2764,10 @@
     </div>
 
     <div class="popup-backdrop" id="messagePopup">
-      <div class="popup msg-popup">
+      <div class="popup msg-popup" role="dialog" aria-modal="true" aria-labelledby="messagePopupTitle">
         <div class="popup-header">
           <h3 id="messagePopupTitle">Message</h3>
-          <button type="button" class="popup-close" data-close="messagePopup"><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
+          <button type="button" class="popup-close" data-close="messagePopup" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
         </div>
         <div class="popup-content">
           <p id="messagePopupBody"></p>
@@ -2780,10 +2781,10 @@
     </div>
 
     <div class="popup-backdrop" id="confirmPopup">
-      <div class="popup confirm-popup">
+      <div class="popup confirm-popup" role="dialog" aria-modal="true" aria-labelledby="confirmPopupTitle">
         <div class="popup-header">
           <h3 id="confirmPopupTitle">Confirm</h3>
-          <button type="button" class="popup-close" data-close="confirmPopup"><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
+          <button type="button" class="popup-close" data-close="confirmPopup" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
         </div>
         <div class="popup-content">
           <div id="confirmPopupBody"></div>
@@ -2804,10 +2805,10 @@
     </div>
 
     <div class="popup-backdrop" id="creditsPopup">
-      <div class="popup credits-popup">
+      <div class="popup credits-popup" role="dialog" aria-modal="true" aria-labelledby="creditsPopupTitle">
         <div class="popup-header">
-          <h3>Credits</h3>
-          <button type="button" class="popup-close" data-close="creditsPopup"><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
+          <h3 id="creditsPopupTitle">Credits</h3>
+          <button type="button" class="popup-close" data-close="creditsPopup" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
         </div>
         <div class="popup-content">
           <iframe class="credits-notices" src="notices.html" title="Licence notices"></iframe>

@@ -142,7 +142,6 @@ local function createListMenu(name, title, dataSource)
     pcall(function()
       frame.cac3dTitleIntermediary0.FE3dTitleContainer0.MenuTitle.TextBox1.Label0:setText(title)
     end)
-    frame:setModel(self.buttonModel, controller)
     self:addElement(frame)
     self.MenuFrame = frame
 
@@ -178,6 +177,7 @@ local function createListMenu(name, title, dataSource)
       false
     )
 
+    frame:setModel(self.buttonModel, controller)
     list.id = "Options"
     self:processEvent({ name = "menu_loaded", controller = controller })
     self:processEvent({ name = "update_state", menu = self })

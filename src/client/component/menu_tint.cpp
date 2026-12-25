@@ -1,5 +1,6 @@
 #include <std_include.hpp>
 
+#include "menu_scene.hpp"
 #include "menu_tint.hpp"
 
 #include <game/game.hpp>
@@ -123,7 +124,9 @@ bool prepare_copy(ID3D11Texture2D *picture) {
 } // namespace
 
 void draw(IDXGISwapChain *swap_chain, ID3D11ShaderResourceView *scene) {
-  if (failed || !game::com::Com_IsRunningUILevel())
+  // During a match only while a page covers it.
+  if (failed ||
+      (!game::com::Com_IsRunningUILevel() && !menu_scene::page_open()))
     return;
 
   // Taken anew each frame: a kept reference would block resizing.

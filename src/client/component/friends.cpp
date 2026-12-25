@@ -113,7 +113,7 @@ void save_recent_players(const std::vector<recent_player> &players) {
     w.EndObject();
   }
   w.EndArray();
-  utils::io::write_file(RECENT_FILE,
+  utils::io::replace_file(RECENT_FILE,
                         std::string(buf.GetString(), buf.GetSize()));
 }
 

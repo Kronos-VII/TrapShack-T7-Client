@@ -282,7 +282,8 @@ local function truncate(text, maxLen)
   if #text <= maxLen then
     return text
   end
-  return string.sub(text, 1, maxLen - 3) .. "..."
+  -- Without half a letter at the end when the cut lands inside one
+  return string.sub(text, 1, maxLen - 3):gsub("[\192-\255][\128-\191]*$", "") .. "..."
 end
 
 local function readModel(element, key)
@@ -391,13 +392,21 @@ local function queueSelected(menu)
   return started
 end
 
+-- Rows act on a click too, so a double click must not count as the second,
+-- confirming press. Counted in ticks of the download timer, four a second.
+local CONFIRM_DELAY = 3
+
 local function deleteSelected(menu)
   local sel = menu.wsSel
   if menu.pendingDeleteId ~= sel.id then
     menu.pendingDeleteId = sel.id
+    menu.pendingDeleteTick = menu.ticks or 0
     if updateProgressPanel then
       updateProgressPanel(menu)
     end
+    return true
+  end
+  if (menu.ticks or 0) - (menu.pendingDeleteTick or 0) < CONFIRM_DELAY then
     return true
   end
   menu.pendingDeleteId = nil
@@ -840,7 +849,7 @@ local function setDescription(menu, text)
   if not menu or not menu.DescLines then
     return
   end
-  menu.descAllLines = wrapText(text or "", 28)
+  menu.descAllLines = wrapText(text or "", 40)
   menu.descScroll = 0
   refreshDescription(menu)
 end
@@ -909,7 +918,7 @@ updateDetails = function(menu, element)
   end
 
   if menu.DetailsTitle then
-    menu.DetailsTitle:setText(sel and truncate(sel.title, 48) or "WORKSHOP")
+    menu.DetailsTitle:setText(sel and truncate(sel.title, 62) or "WORKSHOP")
   end
   if menu.DetailsKind then
     menu.DetailsKind:setText(sel and sel.kind or "")
@@ -1223,9 +1232,9 @@ updateProgressPanel = function(menu)
     local line = string.format("%d%%", math.floor(frac * 100 + 0.5))
     local have = formatSize(st.downloaded_bytes)
     local total = formatSize(st.total_bytes)
-    if have ~= "" then
+    if have ~= "-" then
       line = line .. "  " .. have
-      if total ~= "-" and total ~= "" then
+      if total ~= "-" then
         line = line .. " / " .. total
       end
     end
@@ -1255,7 +1264,7 @@ updateProgressPanel = function(menu)
   end
 
   if menu.pendingDeleteId == selId then
-    setInfo(menu, "Click DELETE again to confirm.", "")
+    setInfo(menu, "Press DELETE again to confirm.", "")
     return
   end
 
@@ -1295,6 +1304,7 @@ local function tickWorkshopDownload(menu)
   if not menu then
     return
   end
+  menu.ticks = (menu.ticks or 0) + 1
   if menu.flash and menu.flash.ticks > 0 then
     menu.flash.ticks = menu.flash.ticks - 1
   end
@@ -1511,7 +1521,6 @@ LUI.createMenu.TrapShackWorkshopMenu = function(controller)
     pcall(function()
       frame.cac3dTitleIntermediary0.FE3dTitleContainer0.MenuTitle.TextBox1.Label0:setText(Engine.Localize("WORKSHOP"))
     end)
-    frame:setModel(self.buttonModel, controller)
     self:addElement(frame)
     self.MenuFrame = frame
   end
@@ -2028,13 +2037,16 @@ LUI.createMenu.TrapShackWorkshopMenu = function(controller)
       return true
     end,
     function(element, menu)
-      CoD.Menu.SetButtonLabel(menu, Enum.LUIButton.LUI_KEY_START, "PLATFORM_KEYWORDS_CAPS")
+      CoD.Menu.SetButtonLabel(menu, Enum.LUIButton.LUI_KEY_START, "Search")
       return true
     end,
     false
   )
 
   list.id = "Items"
+  if self.MenuFrame then
+    self.MenuFrame:setModel(self.buttonModel, controller)
+  end
   self:processEvent({ name = "menu_loaded", controller = controller })
   self:processEvent({ name = "update_state", menu = self })
   hideOccludedUi(self)

@@ -112,7 +112,7 @@ void write_archive_dvars() {
   }
 
   if (!config_buffer.empty()) {
-    utils::io::write_file(CONFIG_FILE_PATH, config_buffer);
+    utils::io::replace_file(CONFIG_FILE_PATH, config_buffer);
   }
 }
 

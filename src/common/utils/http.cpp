@@ -22,6 +22,13 @@ struct stream_helper {
   std::exception_ptr exception{};
 };
 
+// A server that goes quiet must not keep us waiting forever.
+void set_patience(CURL *curl) {
+  curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 10L);
+  curl_easy_setopt(curl, CURLOPT_LOW_SPEED_LIMIT, 1L);
+  curl_easy_setopt(curl, CURLOPT_LOW_SPEED_TIME, 30L);
+}
+
 int progress_callback(void *clientp, const curl_off_t /*dltotal*/,
                       const curl_off_t dlnow, const curl_off_t /*ultotal*/,
                       const curl_off_t /*ulnow*/) {
@@ -80,6 +87,7 @@ size_t write_callback_stream(void *contents, const size_t size,
     }
   } catch (...) {
     write_helper->exception = std::current_exception();
+    return 0;
   }
 
   return total_size;
@@ -127,12 +135,13 @@ std::optional<std::string> get_data(const std::string_view &url,
   curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
   curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
   curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
-  curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 3L);
+  set_patience(curl);
   // Request raw data without encoding modifications
   curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING,
                    PREFERRED_ACCEPT_ENCODING_HEADER);
 
   for (uint32_t i = 0u; i < retries + 1; ++i) {
+    buffer.clear();
     // Due to CURLOPT_FAILONERROR, CURLE_OK will not be met when the server
     // returns 400 or 500
     if (curl_easy_perform(curl) == CURLE_OK) {
@@ -235,6 +244,7 @@ int get_data_stream(const std::string_view &url, const headers &headers,
   curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
   curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
   curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+  set_patience(curl);
   curl_easy_setopt(curl, CURLOPT_ACCEPT_ENCODING,
                    PREFERRED_ACCEPT_ENCODING_HEADER);
 

@@ -107,7 +107,13 @@ uint32_t offer(offer_request request) {
   const uint32_t number = ++latest_offer;
   // Steam can take seconds to answer, which must not stop the game.
   std::thread([number, request = std::move(request)]() mutable {
-    const std::vector<trapshack::download_item> sizes = look_up(request.items);
+    std::vector<trapshack::download_item> sizes;
+    try {
+      sizes = look_up(request.items);
+    } catch (const std::exception &e) {
+      printf("[ Workshop ] Could not look up a download: %s\n", e.what());
+      return;
+    }
     scheduler::once(
         [number, sizes, space = free_space(), request = std::move(request)] {
           decide(request, number, sizes, space);

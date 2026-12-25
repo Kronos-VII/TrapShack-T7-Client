@@ -125,32 +125,36 @@ void archive::add(std::string filename, std::string data) {
   this->files_[std::move(filename)] = std::move(data);
 }
 
-bool archive::write(const std::string &filename, const std::string &comment) {
-  io::write_file(filename, std::string());
-  io::remove_file(filename);
+bool archive::write(const std::filesystem::path &path,
+                    const std::string &comment) {
+  io::write_file(path, std::string());
+  io::remove_file(path);
 
-  auto *zip_file = zipOpen64(filename.data(), 0);
+  // The library itself only takes names in the code page of Windows.
+  zlib_filefunc64_def functions{};
+  fill_fopen64_filefunc(&functions);
+  functions.zopen64_file = [](voidpf, const void *name, int) -> voidpf {
+    return _wfopen(static_cast<const wchar_t *>(name), L"wb");
+  };
+  auto *zip_file = zipOpen2_64(path.c_str(), 0, nullptr, &functions);
   if (!zip_file) {
     return false;
   }
 
   bool success = true;
-  const auto _ =
-      gsl_lite::finally([&zip_file, &comment, &filename, &success]() {
-        zipClose(zip_file, comment.empty() ? nullptr : comment.data());
-        if (!success) {
-          io::remove_file(filename);
-        }
-      });
-
   for (const auto &file : this->files_) {
     if (!add_file(zip_file, file.first, file.second)) {
       success = false;
-      return false;
+      break;
     }
   }
-
-  return true;
+  // The list of contents is written here, so a full disk can still show up.
+  success &=
+      zipClose(zip_file, comment.empty() ? nullptr : comment.data()) == ZIP_OK;
+  if (!success) {
+    io::remove_file(path);
+  }
+  return success;
 }
 
 namespace {

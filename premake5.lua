@@ -794,6 +794,7 @@ files({
   "./src/tests/**.cpp",
   "./src/common/trapshack/**.hpp",
   "./src/common/trapshack/**.cpp",
+  "./src/common/utils/io.cpp",
   "./src/common/utils/memory.cpp",
   "./src/common/utils/nt.cpp",
   "./src/common/utils/string.cpp",

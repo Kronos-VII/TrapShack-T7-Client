@@ -34,11 +34,11 @@ local function addHostOptions(options)
       end,
     },
   })
-  table.insert(options, { models = { displayText = "^3CHANGE MAP", action = openPopup("TrapShackChangeMapMenu") } })
-  table.insert(options, { models = { displayText = "^3KICK PLAYERS", action = openPopup("TrapShackKickPlayersMenu") } })
-  table.insert(options, { models = { displayText = "^3RESTART", action = RestartGame } })
+  table.insert(options, { models = { displayText = "CHANGE MAP", action = openPopup("TrapShackChangeMapMenu") } })
+  table.insert(options, { models = { displayText = "KICK PLAYERS", action = openPopup("TrapShackKickPlayersMenu") } })
+  table.insert(options, { models = { displayText = "RESTART", action = RestartGame } })
   if LUI.createMenu.TrapShackGameTweaksMenu then
-    table.insert(options, { models = { displayText = "^3GAME TWEAKS", action = openPopup("TrapShackGameTweaksMenu") } })
+    table.insert(options, { models = { displayText = "GAME TWEAKS", action = openPopup("TrapShackGameTweaksMenu") } })
   end
 end
 
@@ -174,7 +174,7 @@ local function appendHostOptions(dataSource)
         end
       end
       if existing["MENU_RESTART_LEVEL_CAPS"] or existing["MENU_RESTART_MISSION_CAPS"] then
-        existing["^3RESTART"] = true
+        existing["RESTART"] = true
       end
       local hostOptions = {}
       addHostOptions(hostOptions)

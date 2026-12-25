@@ -64,13 +64,12 @@ process::~process() {
 
 bool process::start(const std::string_view &args) {
   if (!wine_) {
-    std::string command =
-        std::format("\"{}/steacmd.exe\" {}", dir_.string(), args);
-    STARTUPINFOA si{};
+    std::wstring command = L"\"" + (dir_ / "steamcmd.exe").wstring() + L"\" " +
+                           std::wstring(args.begin(), args.end());
+    STARTUPINFOW si{};
     si.cb = sizeof(si);
-    return CreateProcessA(nullptr, command.data(), nullptr, nullptr, FALSE,
-                          CREATE_NO_WINDOW, nullptr, dir_.string().c_str(), &si,
-                          &pi_);
+    return CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE,
+                          CREATE_NO_WINDOW, nullptr, dir_.c_str(), &si, &pi_);
   }
 
   std::error_code ec;
@@ -282,7 +281,7 @@ bool ensure_installed(
     }
     try {
       for (const auto &[name, data] : utils::compression::zip::extract(*zip)) {
-        utils::io::write_file((dir / name).string(), data, false);
+        utils::io::write_file(dir / name, data);
       }
     } catch (const std::exception &) {
     }

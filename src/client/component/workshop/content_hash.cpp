@@ -7,6 +7,7 @@
 #include <game/utils.hpp>
 
 #include <utils/cryptography.hpp>
+#include <utils/io.hpp>
 #include <utils/string.hpp>
 
 #include <chrono>
@@ -43,7 +44,7 @@ content_info compute_content(const std::filesystem::path &folder) {
        !ec && it != end; it.increment(ec)) {
     std::error_code file_ec;
     const std::string file_name =
-        utils::string::to_lower(it->path().filename().string());
+        utils::string::to_lower(utils::io::path_text(it->path().filename()));
     if (!it->is_regular_file(file_ec) || file_name == "workshop.json" ||
         file_name == "manifest.json") {
       continue;

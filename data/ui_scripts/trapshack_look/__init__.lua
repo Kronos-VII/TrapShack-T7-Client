@@ -1,5 +1,9 @@
 -- The TrapShack menus: moving backgrounds, buttons, headings and hints.
 -- Loaded after the scripts that add buttons, so that it sees all of them.
+if not CoD.isFrontend then
+  require("match_pages")
+  return
+end
 if not CoD.isFrontend or not CoD.LobbyButtons or not game or not game.showmenuscene then
   if CoD.isFrontend then
     print("TrapShack menus not shown: lobby buttons " .. tostring(CoD.LobbyButtons) .. ", game " .. tostring(game))
@@ -10,16 +14,9 @@ if not Engine.DvarBool(nil, "trapshack_menuLook") then
   return
 end
 
--- Our font has no Cyrillic, Arabic or Asian letters, the game's own does.
-local PLAIN = { "russian", "arabic", "japanese", "chinese", "korean" }
--- Note: "for x in pairs(t)" with one name does nothing in the game's Lua, "in next, t" works.
-local BOLD, REGULAR = "trapshack_font_bold", "trapshack_font_regular"
-local spoken = string.lower(tostring(Engine.GetLanguage and Engine.GetLanguage() or ""))
-for _, name in ipairs(PLAIN) do
-  if string.find(spoken, name, 1, true) then
-    BOLD, REGULAR = "fonts/RefrigeratorDeluxe-Regular.ttf", "fonts/default.ttf"
-  end
-end
+local titles = require("page_titles")
+local BOLD, REGULAR = titles.bold, titles.regular
+local hideForGood, flatten = titles.hideForGood, titles.flatten
 
 local WHITE = { 0.953, 0.953, 0.957 }
 local GREY = { 0.702, 0.702, 0.729 }
@@ -389,10 +386,19 @@ end
 
 -- Which buttons ---------------------------------------------------------------
 
+-- The menu opens on its first tab, Identity.
+local function showOptionsTab(page)
+  local tabs = page.FETabBar.Tabs.grid
+  local tab = tabs:findItem(nil, { tabId = "options" }, false, nil)
+  if tab then
+    tabs:setActiveItem(tab)
+  end
+end
+
 CoD.LobbyButtons.TRAPSHACK_OPTIONS = {
   stringRef = "MENU_OPTIONS_CAPS",
   action = function(self, element, controller, param, menu)
-    OpenPopup(menu, "StartMenu_Main", controller)
+    pcall(showOptionsTab, OpenPopup(menu, "StartMenu_Main", controller))
   end,
   customId = "btnOptions",
 }
@@ -608,24 +614,6 @@ local function onlyMe()
     return Engine.GetLobbyClientCount(lobby)
   end)
   return ok and count ~= nil and count <= 1
-end
-
-local function hideForGood(element)
-  if element and not element.tsHidden then
-    element.tsHidden = true
-    element:setAlpha(0)
-    element.setAlpha = function() end
-  end
-end
-
--- The game tilts its lists and moves them away. The artwork is flat.
-local function flatten(element)
-  if element then
-    element:setYRot(0)
-    element:setZoom(0)
-    element.setYRot = function() end
-    element.setZoom = element.setYRot
-  end
 end
 
 -- The game slides its parts out of the picture when a match starts. Ours fade.
@@ -1288,43 +1276,6 @@ local function placeFlyout(menu)
   options:setTopBottom(true, false, top, top + (y2 - y1))
 end
 
--- The title of every page: our letters, straight, without the blue machinery
--- and the flicker around them.
-local function styleHeader(parent, depth, inTitle)
-  local child = parent:getFirstChild()
-  local found = inTitle
-  while child do
-    local id = tostring(child.id)
-    if string.find(id, "^cac_3dTitle") then
-      flatten(child)
-      found = styleHeader(child, depth + 1, true)
-    elseif inTitle then
-      if id == "LUIText" then
-        child:setTTF(BOLD)
-        child:setLetterSpacing(0) -- some are squeezed for the game's wide letters
-      end
-      if id == "FE_3dTitleInternal" or string.find(id, "^TextBox") then
-        styleHeader(child, depth + 1, true)
-      elseif id == "LUIText" then
-        styleHeader(child, depth + 1, true)
-      elseif id == "FE_3dTitleFeatureIcon" then
-        -- The picture of the mode and its name, on some pages.
-        flatten(child)
-      elseif id == "LUIImage" or string.find(id, "^FE_Title") or string.find(id, "^fxGlitch") then
-        hideForGood(child)
-      end
-    elseif depth < 3 then
-      if string.find(id, "Frame") or string.find(id, "Background") then
-        if styleHeader(child, depth + 1, false) then
-          found = true
-        end
-      end
-    end
-    child = child:getNextSibling()
-  end
-  return found
-end
-
 -- Seven digits run into the picture next to them.
 local function spaceWallet(menu)
   local wallet = childNamed(menu, "StartMenu_CurrencyCounts")
@@ -1341,7 +1292,7 @@ local function styleOther(menu)
   placeFlyout(menu)
   spaceWallet(menu)
   if menu.menuName ~= "Main" and menu.menuName ~= "Lobby" then
-    if styleHeader(menu, 0, false) then
+    if titles.style(menu) then
       pages[menu] = true
       showScene(sceneNow(), true)
       LUI.OverrideFunction_CallOriginalSecond(menu, "close", function()

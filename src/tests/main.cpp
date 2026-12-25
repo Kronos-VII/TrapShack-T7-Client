@@ -1,3 +1,4 @@
+#include <trapshack/config_text.hpp>
 #include <trapshack/download_offer.hpp>
 #include <trapshack/gamepad_map.hpp>
 #include <trapshack/invite.hpp>
@@ -11,6 +12,7 @@
 #include <trapshack/settings_file.hpp>
 #include <trapshack/virtual_address.hpp>
 #include <trapshack/zombie_records.hpp>
+#include <utils/io.hpp>
 #include <utils/string.hpp>
 
 #include <cstdio>
@@ -719,6 +721,133 @@ void long_messages_are_kept_whole() {
   const std::string made = utils::string::va("[%s]", text.c_str());
   CHECK(made == "[" + text + "]");
 }
+
+void failed_saves_are_reported() {
+  namespace fs = std::filesystem;
+  const fs::path folder = fs::temp_directory_path() / "trapshack_io_test";
+  fs::remove_all(folder);
+  const fs::path file = folder / "new" / "save.bin";
+  CHECK(utils::io::write_file(file, std::string("one")));
+  CHECK(utils::io::write_file(file, std::string("two"), true));
+  CHECK(read_text(file) == "onetwo");
+
+  // The file opens, but nothing can be written: like a full disk.
+  const HANDLE locked = CreateFileW(file.c_str(), GENERIC_READ | GENERIC_WRITE,
+                                    FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
+                                    OPEN_EXISTING, 0, nullptr);
+  CHECK(locked != INVALID_HANDLE_VALUE);
+  CHECK(LockFile(locked, 0, 0, MAXDWORD, 0) != FALSE);
+  CHECK(!utils::io::write_file(file, std::string("three"), true));
+  CloseHandle(locked);
+
+  // A file stands where the folder should be.
+  bool saved = true;
+  try {
+    saved = utils::io::write_file(file / "below" / "save.bin",
+                                  std::string("x"));
+  } catch (const std::exception &) {
+    std::puts("write_file threw");
+  }
+  CHECK(!saved);
+  fs::remove_all(folder);
+}
+
+void saves_replace_the_old_file_whole() {
+  namespace fs = std::filesystem;
+  using utils::io::replace_file;
+  const fs::path folder = fs::temp_directory_path() / "trapshack_io_test";
+  fs::remove_all(folder);
+  const fs::path file = folder / "stats.ddl";
+  CHECK(replace_file(file, "one"));
+  CHECK(replace_file(file, "two"));
+  CHECK(read_text(file) == "two");
+
+  const HANDLE busy = CreateFileW(file.c_str(), GENERIC_READ, FILE_SHARE_READ,
+                                  nullptr, OPEN_EXISTING, 0, nullptr);
+  CHECK(busy != INVALID_HANDLE_VALUE);
+  CHECK(!replace_file(file, "three"));
+  CloseHandle(busy);
+  CHECK(read_text(file) == "two");
+  CHECK(std::distance(fs::directory_iterator(folder),
+                      fs::directory_iterator()) == 1);
+  fs::remove_all(folder);
+}
+
+void folders_are_replaced_or_kept() {
+  namespace fs = std::filesystem;
+  using utils::io::replace_directory;
+  const fs::path folder = fs::temp_directory_path() / "trapshack_io_test";
+  fs::remove_all(folder);
+  const fs::path profile = folder / "players";
+  const fs::path backup = folder / "restore";
+  CHECK(utils::io::write_file(profile / "stats", std::string("now")));
+  CHECK(utils::io::write_file(backup / "stats", std::string("before")));
+
+  // A file in use keeps its folder where it is.
+  const HANDLE busy =
+      CreateFileW((profile / "stats").c_str(), GENERIC_READ, FILE_SHARE_READ,
+                  nullptr, OPEN_EXISTING, 0, nullptr);
+  CHECK(busy != INVALID_HANDLE_VALUE);
+  CHECK(!replace_directory(profile, backup));
+  CloseHandle(busy);
+  CHECK(read_text(profile / "stats") == "now" && fs::exists(backup / "stats"));
+
+  CHECK(replace_directory(profile, backup));
+  CHECK(read_text(profile / "stats") == "before");
+  CHECK(std::distance(fs::directory_iterator(folder),
+                      fs::directory_iterator()) == 1);
+
+  CHECK(!replace_directory(profile, backup));
+  CHECK(read_text(profile / "stats") == "before");
+  // Nothing there yet.
+  CHECK(replace_directory(folder / "first", profile));
+  CHECK(read_text(folder / "first" / "stats") == "before");
+  fs::remove_all(folder);
+}
+
+void config_entries_are_changed_in_place() {
+  std::string config = "// FOV = \"1\"\r\nCgFOV = \"2\"\r\n"
+                       "FOV = \"80\" // 65 to 120\r\nVsync = \"0\"";
+  CHECK(read_config_entry(config, "FOV =") == "80");
+  CHECK(!read_config_entry(config, "MaxFPS ="));
+  write_config_entry(config, "FOV =", "1\"0\n0");
+  write_config_entry(config, "MaxFPS =", "165");
+  CHECK(config == "// FOV = \"1\"\r\nCgFOV = \"2\"\r\n"
+                  "FOV = \"100\" // 65 to 120\r\nVsync = \"0\"\n"
+                  "MaxFPS = \"165\"\n");
+
+  config = "set g_password_old \"a\"\nset g_password \"\"\n";
+  CHECK(read_config_entry(config, "set g_password") == "");
+  write_config_entry(config, "set g_password", "x");
+  CHECK(config == "set g_password_old \"a\"\nset g_password \"x\"\n");
+
+  // A broken line must not borrow the quote of the next one.
+  CHECK(!read_config_entry("FOV = \"8\nVsync = \"0\"", "FOV ="));
+  config.clear();
+  write_config_entry(config, "FOV =", "90");
+  CHECK(config == "FOV = \"90\"\n");
+}
+
+void any_folder_name_becomes_text() {
+  using utils::io::path_text;
+  using utils::io::text_path;
+  // No Windows code page has all of these letters.
+  const std::filesystem::path path = L"C:\\mods\\Zo\u00EB \u65E5\u672C \u0416";
+  const std::string text = "C:\\mods\\Zo\xC3\xAB \xE6\x97\xA5\xE6\x9C\xAC \xD0\x96";
+  CHECK(path_text(path) == text);
+  CHECK(text_path(text) == path);
+  CHECK(path_text({}).empty() && text_path("").empty());
+  // Saved by an older version, not UTF-8.
+  CHECK(text_path("C:\\caf\xE9") == std::filesystem::path("C:\\caf\xE9"));
+}
+
+void long_text_is_cut_between_letters() {
+  using utils::string::shorten;
+  CHECK(shorten("abc", 3) == "abc");
+  CHECK(shorten("abcd", 3) == "abc...");
+  CHECK(shorten("ab\xC3\xAB", 3) == "ab...");
+  CHECK(shorten("ab\xC3\xAB", 4) == "ab\xC3\xAB");
+}
 } // namespace
 
 int main(const int argc, char **argv) {
@@ -760,6 +889,12 @@ int main(const int argc, char **argv) {
   a_long_match_forgets_nobody();
   friends_on_their_way_are_listed();
   long_messages_are_kept_whole();
+  failed_saves_are_reported();
+  saves_replace_the_old_file_whole();
+  folders_are_replaced_or_kept();
+  config_entries_are_changed_in_place();
+  any_folder_name_becomes_text();
+  long_text_is_cut_between_letters();
   std::puts(failures ? "tests failed" : "all tests passed");
   return failures ? 1 : 0;
 }

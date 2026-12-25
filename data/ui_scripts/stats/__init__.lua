@@ -355,6 +355,9 @@ DataSources.MPStatsSettings = DataSourceHelpers.ListSetup("MPStatsSettings", fun
           function(element, itemModel, controllerIndex, dvarName, param)
             UpdateInfoModels(itemModel)
             local newPrestige = itemModel.value
+            if newPrestige == CoD.PrestigeUtility.GetCurrentPLevel(controllerIndex, mode) then
+              return
+            end
             if newPrestige == 11 then
               Engine.ExecNow(controllerIndex, "PrestigeStatsMaster " .. tostring(mode))
             end

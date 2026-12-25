@@ -38,7 +38,7 @@ read_workshop_json(const std::filesystem::path &dir) {
        {dir / "workshop.json", dir / "zone" / "workshop.json"}) {
     std::string json;
     rapidjson::Document doc;
-    if (utils::io::read_file(file.string(), &json) &&
+    if (utils::io::read_file(file, &json) &&
         !doc.Parse(json.c_str()).HasParseError() && doc.IsObject()) {
       return doc;
     }
@@ -72,7 +72,7 @@ std::optional<game::ZoneType> detect_kind(const std::filesystem::path &dir) {
     for (const std::filesystem::directory_entry &entry :
          std::filesystem::directory_iterator(zone_dir, ec)) {
       const std::string name =
-          utils::string::to_lower(entry.path().filename().string());
+          utils::string::to_lower(utils::io::path_text(entry.path().filename()));
       if (name == "mod.ff" || name.ends_with("_mod.ff"))
         return game::ZoneType::MOD;
       has_map_zone |= entry.path().extension() == ".ff" &&
@@ -99,9 +99,9 @@ void scan_root(const std::filesystem::path &root,
           type && detected ? type : detected;
       if (kind) {
         installed_item item{};
-        item.folder = entry.path().filename().string();
+        item.folder = utils::io::path_text(entry.path().filename());
         item.type = *kind;
-        item.path = entry.path().generic_string();
+        item.path = utils::io::path_text(entry.path());
         if (doc) {
           item.id = json_string(*doc, {"PublisherID", "PublishedFileId"});
           item.title = json_string(*doc, {"Title", "FolderName"});
@@ -204,7 +204,7 @@ std::filesystem::path find_installed(const std::string_view &id) {
     return {};
   for (const installed_item &item : list_installed()) {
     if (item.id == id || item.folder == id)
-      return item.path;
+      return utils::io::text_path(item.path);
   }
 
   // Called for every catalog row, so stop at the first KB instead of sizing
@@ -318,10 +318,11 @@ bool delete_installed(const std::string_view &id, std::string &error) {
     }
 
     std::error_code ec;
-    std::filesystem::path trash = std::filesystem::path(item.path);
+    const std::filesystem::path folder = utils::io::text_path(item.path);
+    std::filesystem::path trash = folder;
     trash += ".deleting";
     std::filesystem::remove_all(trash, ec);
-    std::filesystem::rename(item.path, trash, ec);
+    std::filesystem::rename(folder, trash, ec);
     if (ec) {
       error = "Files are in use. Restart the game and try again.";
       return false;
