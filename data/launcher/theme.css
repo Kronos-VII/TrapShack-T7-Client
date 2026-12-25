@@ -2353,6 +2353,9 @@ button.quick-row:hover strong {
   color: #a51a22;
   stroke-width: 1.2;
 }
+.empty-state .btn {
+  min-width: 16rem;
+}
 .empty-state .loading-spinner {
   width: 4rem;
   height: 4rem;

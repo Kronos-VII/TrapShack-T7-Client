@@ -1541,7 +1541,7 @@
     var mode = map.slice(0, 2);
     return map[2] === "_" && (mode === "zm" || mode === "mp") ? mode : "";
   }
-  T7.modeOf = modeOf;
+  T7.chooseMode = selectMode;
   function recentMaps() {
     var workshop = {};
     T7.library().forEach(function (item) {
@@ -1615,7 +1615,6 @@
         node.title = "Play " + pick.title;
         node.disabled = off;
         node.onclick = function () {
-          selectMode(modeOf(pick.map));
           T7.playMap(pick.map, !!pick.item);
         };
         return node;

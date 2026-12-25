@@ -685,11 +685,11 @@
         pollWorkshopBrowseResults();
       } else {
         workshopBrowseLoading = false;
-        showWorkshopEmpty("Workshop browsing is not available.");
+        showWorkshopEmpty("The Workshop could not be opened.");
       }
     } catch (e) {
       workshopBrowseLoading = false;
-      showWorkshopEmpty("Workshop browsing failed to start.");
+      showWorkshopEmpty("The Workshop could not be opened.");
     }
   }
 
@@ -711,11 +711,11 @@
         pollWorkshopBrowseResults();
       } else {
         workshopBrowseLoading = false;
-        showWorkshopEmpty("Workshop search is not available.");
+        showWorkshopEmpty("The search could not be started.");
       }
     } catch (e) {
       workshopBrowseLoading = false;
-      showWorkshopEmpty("Workshop search failed to start.");
+      showWorkshopEmpty("The search could not be started.");
     }
   }
 
@@ -765,7 +765,7 @@
         clearInterval(pollInterval);
         _workshopBrowsePollInterval = null;
         workshopBrowseLoading = false;
-        workshopBrowseError = "Loading workshop items took too long.";
+        workshopBrowseError = "The Workshop is taking too long to answer.";
         if (workshopBrowseItems.length > 0) renderWorkshopBrowse();
         else showWorkshopEmpty(workshopBrowseError);
       }
@@ -780,17 +780,53 @@
     workshopBrowseGrid.innerHTML = new Array(9).join(card);
   }
 
-  function emptyState(name, message) {
+  // What the button under an empty page does.
+  var EMPTY_ACTIONS = {
+    "Try Again": function () {
+      if (activePage === "library") refreshModsGrid();
+      else searchWorkshop();
+    },
+    "Browse Workshop": function () {
+      setPage("workshop");
+    },
+    "Show Everything": function () {
+      if (activePage === "library") filterLibrary("");
+      else workshopBrowseRefreshBtn.click();
+    },
+  };
+  function emptyState(name, message, action) {
     return (
       '<div class="empty-state">' + icon(name) + "<div>" +
-      escapeHtml(message) + "</div></div>"
+      escapeHtml(message) + "</div>" +
+      (action
+        ? '<button type="button" class="btn btn-primary">' + action + "</button>"
+        : "") +
+      "</div>"
     );
+  }
+  document.addEventListener("click", function (e) {
+    var act = e.target.closest(".empty-state .btn");
+    if (act) EMPTY_ACTIONS[act.textContent]();
+  });
+
+  // Maps the game can start with: Zombies and Multiplayer ones on this PC.
+  function canPlay(item) {
+    return !!(
+      item &&
+      itemType(item) === "map" &&
+      /^(zm|mp)_/.test(item.internalName || "")
+    );
+  }
+  function playItem(item) {
+    window.T7.playMap(item.internalName, true);
   }
 
   function showWorkshopEmpty(message) {
+    var searched = !workshopBrowseError && workshopSearchInput.value.trim();
     workshopBrowseGrid.innerHTML = emptyState(
-      "box",
-      message || "No items found"
+      searched ? "search" : "box",
+      message,
+      searched ? "Show Everything" : "Try Again"
     );
     workshopBrowsePagination.style.visibility = "hidden";
   }
@@ -934,9 +970,9 @@
         return;
       }
       showWorkshopEmpty(
-        workshopBrowseMode === "search"
-          ? "No items match your search"
-          : "No workshop items available"
+        workshopSearchInput.value.trim()
+          ? "Nothing on the Workshop matches your search."
+          : "The Workshop sent nothing back. Check your internet connection."
       );
       return;
     }
@@ -964,7 +1000,10 @@
       var count = parseInt(it.downloads, 10) || parseInt(it.subs, 10) || 0;
       var installed = it.children ? null : findLibraryItem(it.id);
       var ready = installed && !installed.needsUpdate;
-      var action = ready
+      var playable = ready && canPlay(installed);
+      var action = playable
+        ? "Play"
+        : ready
         ? "Installed"
         : installed
           ? "Update"
@@ -996,9 +1035,10 @@
             escapeHtml(it.id) + '" style="font-weight:inherit">' +
             (size > 0 ? shortSize(size) : "\u2013") + "</b></span>") +
         '</div><button type="button" class="btn btn-primary card-get' +
-        (ready ? " is-installed" : "") + '" title="' + action +
+        (playable ? " is-playable" : ready ? " is-installed" : "") +
+        '" title="' + action +
         '" aria-label="' + action + " " + escapeHtml(it.title) + '">' +
-        icon(ready ? "check" : installed ? "sync" : "download") +
+        icon(playable ? "play" : ready ? "check" : installed ? "sync" : "download") +
         "</button></div>";
       var cardImg = card.querySelector("img");
       if (cardImg)
@@ -1265,6 +1305,12 @@
       libraryModalViewBtn.style.display = "none";
     }
 
+    var playBtn = document.getElementById("libraryModalPlayBtn");
+    playBtn.style.display = canPlay(item) ? "" : "none";
+    playBtn.onclick = function () {
+      hideLibraryModal();
+      playItem(item);
+    };
     libraryModalOpenBtn.onclick = function () {
       if (item.path) {
         try {
@@ -1363,8 +1409,10 @@
       return String(entry.id) === id;
     });
     if (!item) return;
-    if (download) downloadFromWorkshop(item);
-    else showWorkshopModal(item);
+    var mine = item.children ? null : findLibraryItem(item.id);
+    if (!download) showWorkshopModal(item);
+    else if (canPlay(mine) && !mine.needsUpdate) playItem(mine);
+    else downloadFromWorkshop(item);
   }
   workshopBrowseGrid.addEventListener("click", function (e) {
     openWorkshopCard(e.target, !!e.target.closest(".card-get"));
@@ -1497,6 +1545,33 @@
     return null;
   }
 
+  // Once the library knows the new item, so a map can be started right away.
+  var downloadId = "";
+  function announceDownload(details) {
+    var id = downloadId;
+    var told = false;
+    function tell() {
+      if (told) return;
+      told = true;
+      document.removeEventListener("t7-library", tell);
+      var item = id && findLibraryItem(id);
+      window.T7.toast(
+        "Download complete",
+        (item && item.name) || details || "It is ready in your library.",
+        canPlay(item)
+          ? {
+              label: "Play",
+              run: function () {
+                playItem(item);
+              },
+            }
+          : undefined
+      );
+    }
+    document.addEventListener("t7-library", tell);
+    setTimeout(tell, 8000);
+  }
+
   function doStartWorkshopDownload(id, displayName, update) {
     try {
       var ex = getExternal();
@@ -1544,6 +1619,7 @@
         showMessage("Workshop", String(result).replace(/^Error:\s*/, ""));
         return;
       }
+      downloadId = String(id);
       var msgEl = document.getElementById("workshopStatusMessage");
       var detEl = document.getElementById("workshopStatusDetails");
       var pctEl = document.getElementById("workshopProgressPercent");
@@ -1683,10 +1759,7 @@
             window._lastWorkshopTerminalState = status.message;
             if (isDone) {
               if (msgEl) msgEl.style.color = "#3fe86a";
-              window.T7.toast(
-                "Download complete",
-                status.details || "It is ready in your library."
-              );
+              announceDownload(status.details);
             } else if (isCanceled) {
               if (msgEl) msgEl.style.color = "#ffb52e";
             } else if (isAlready) {
@@ -1814,7 +1887,7 @@
   }
   function typeLabel(item) {
     if (itemType(item) === "mod") return "Mod";
-    var mode = /^(zm|mp|cp)_/i.exec(item.folder || "");
+    var mode = /^(zm|mp|cp)_/i.exec(item.internalName || item.folder || "");
     var names = { zm: "Zombies Map", mp: "Multiplayer Map", cp: "Campaign Map" };
     return mode ? names[mode[1].toLowerCase()] : "Custom Map";
   }
@@ -1853,6 +1926,11 @@
     var bytes = items.reduce(function (sum, item) {
       return sum + itemSize(item);
     }, 0);
+    var updates = items.filter(function (item) {
+      return item.needsUpdate && item.id;
+    }).length;
+    document.getElementById("checkUpdatesBtn").lastElementChild.textContent =
+      updates ? "Update All (" + updates + ")" : "Check Updates";
     document.getElementById("statMaps").textContent = maps;
     document.getElementById("statMods").textContent = items.length - maps;
     libraryItemCount.textContent = items.length;
@@ -1866,7 +1944,7 @@
     workshopRefreshBtn.disabled = refreshing;
     workshopRefreshBtn.lastElementChild.textContent = refreshing
       ? "Refreshing..."
-      : "Refresh Library";
+      : "Refresh";
   }
 
   var libraryGridBtn = document.getElementById("libraryGridBtn");
@@ -1893,6 +1971,7 @@
       if (!samePath && !sameFolder) remaining.push(item);
     }
     modsItemsCache = remaining;
+    document.dispatchEvent(new CustomEvent("t7-library"));
     renderModsPage();
   }
 
@@ -2058,13 +2137,13 @@
           _modsListPollInterval = null;
           setLibraryRefreshing(false);
           if (!modsItemsCache.length)
-            showLibraryState(emptyState("warn", "The library could not be read. Try Refresh Library."));
+            showLibraryState(emptyState("warn", "The library could not be read.", "Try Again"));
         }
       }, 100);
     } catch (e) {
       setLibraryRefreshing(false);
       if (!modsItemsCache.length)
-        showLibraryState(emptyState("warn", "The library could not be read. Try Refresh Library."));
+        showLibraryState(emptyState("warn", "The library could not be read.", "Try Again"));
     }
   }
 
@@ -2141,8 +2220,15 @@
       '</span></div><div class="card-foot"><span class="pill' +
       (item.needsUpdate ? " is-update" : "") + '">' +
       icon(item.needsUpdate ? "sync" : "okring") +
-      (item.needsUpdate ? "Update Available" : "Installed") +
-      '</span><button type="button" class="btn" data-do="main"></button>' +
+      (item.needsUpdate ? "Update" : "Installed") +
+      "</span>" +
+      (canPlay(item)
+        ? '<button type="button" class="btn btn-primary" data-do="play">' +
+          icon("play") + "</button>"
+        : "") +
+      (item.needsUpdate || !canPlay(item)
+        ? '<button type="button" class="btn" data-do="main"></button>'
+        : "") +
       '<button type="button" class="btn" data-do="more" aria-label="More actions">' +
       icon("dots") + "</button></div></div>";
     var image = card.querySelector("img");
@@ -2151,19 +2237,33 @@
         image.outerHTML = '<div class="no-image">' + icon("map") + "</div>";
       };
     var main = card.querySelector('[data-do="main"]');
-    main.innerHTML = icon(item.needsUpdate ? "download" : "folder");
-    main.title = item.needsUpdate ? "Update now" : "Open folder";
-    main.setAttribute("aria-label", main.title + ": " + name);
-    main.disabled = !item.needsUpdate && !item.path;
-    main.onclick = function (e) {
-      e.stopPropagation();
-      if (item.needsUpdate) updateItem(item);
-      else openItemFolder(item);
-    };
+    if (main) {
+      main.innerHTML = icon(item.needsUpdate ? "download" : "folder");
+      main.title = item.needsUpdate ? "Update now" : "Open folder";
+      main.setAttribute("aria-label", main.title + ": " + name);
+      main.disabled = !item.needsUpdate && !item.path;
+      main.onclick = function (e) {
+        e.stopPropagation();
+        if (item.needsUpdate) updateItem(item);
+        else openItemFolder(item);
+      };
+    }
+    var playBtn = card.querySelector('[data-do="play"]');
+    if (playBtn) {
+      playBtn.title = "Play";
+      playBtn.setAttribute("aria-label", "Play " + name);
+      playBtn.onclick = function (e) {
+        e.stopPropagation();
+        playItem(item);
+      };
+    }
     var more = card.querySelector('[data-do="more"]');
     more.onclick = function (e) {
       e.stopPropagation();
       window.T7.menu(more, [
+        canPlay(item)
+          ? { icon: "play", label: "Play", run: function () { playItem(item); } }
+          : undefined,
         { icon: "info", label: "Details", run: function () { showLibraryModModal(item); } },
         item.path
           ? { icon: "folder", label: "Open folder", run: function () { openItemFolder(item); } }
@@ -2193,8 +2293,8 @@
     if (!visibleItems.length) {
       showLibraryState(
         modsItemsCache.length
-          ? emptyState("search", "Nothing in your library matches.")
-          : emptyState("box", "No custom maps or mods yet. Find some in the Workshop.")
+          ? emptyState("search", "Nothing in your library matches.", "Show Everything")
+          : emptyState("box", "No custom maps or mods yet.", "Browse Workshop")
       );
       return;
     }
@@ -2217,10 +2317,6 @@
       modsGrid.parentNode.scrollTop = 0;
     });
   }
-
-  document.getElementById("libraryRescanBtn").onclick = function () {
-    refreshModsGrid();
-  };
 
   if (workshopRefreshBtn)
     workshopRefreshBtn.onclick = function () {
@@ -2671,6 +2767,11 @@
 
   // Workshop maps do not load while mods are off.
   window.T7.playMap = function (map, fromWorkshop) {
+    if (document.getElementById("playBtn").disabled) {
+      window.T7.toast("Already running", "Close the game first, then pick a map here.");
+      return;
+    }
+    window.T7.chooseMode(map.slice(0, 2));
     var safe = document.querySelector(
       '.launch-option-card[data-option="safe-mode"]'
     );
@@ -3846,16 +3947,15 @@
         }
       }
 
-      if (s.assetLimits !== undefined) {
-        var limits =
-          /^(1|true)$/.test(String(s.assetLimits)) &&
-          !/^(1|true)$/.test(String(s.disable_asset_pools));
-        setSetting("assetLimits", limits);
-        document
-          .getElementById("settingsAssetLimits")
-          .classList.toggle("active", limits);
-        showPoolState();
-      }
+      // On unless one of the two says otherwise, just like in the game.
+      var limits =
+        !/^(0|false)$/.test(String(s.assetLimits)) &&
+        !/^(1|true)$/.test(String(s.disable_asset_pools));
+      setSetting("assetLimits", limits);
+      document
+        .getElementById("settingsAssetLimits")
+        .classList.toggle("active", limits);
+      showPoolState();
 
       for (var poolKey in ASSET_POOL_DEFAULTS) {
         if (s[poolKey] !== undefined) {
