@@ -736,6 +736,8 @@ filter({})
 
 targetname("trapshack")
 
+-- The launcher shows the notes of this version once after an update
+os.copyfile("./docs/RELEASE-NOTES.md", "./data/launcher/news.md")
 -- The menus, scripts and launcher pages ship inside the executable
 local archive = path.getabsolute("./src/client/resources/client_data.zip")
 local tar = path.join(os.getenv("SystemRoot") or "C:/Windows", "System32/tar.exe")

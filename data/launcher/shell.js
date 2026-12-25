@@ -1625,8 +1625,10 @@
   document.addEventListener("t7-page", renderRecent);
 
   /* ── The first start, and the guide ── */
-  function popup(id, open) {
+  function popup(id, open, first) {
     $(id).classList.toggle("active", open);
+    // A window that is still hidden cannot take the focus.
+    if (open && first) setTimeout(first.focus.bind(first), 60);
   }
   function step(id, done, text, label, run) {
     var node = $(id);
@@ -1680,9 +1682,8 @@
     $("welcomeName").querySelector("input").value = recall("trapshack_welcomed")
       ? nameInput.value
       : "";
-    popup("welcomePopup", true);
+    popup("welcomePopup", true, $("welcomeDone"));
     renderWelcome();
-    $("welcomeDone").focus();
   }
   function startWelcome() {
     if (!recall("trapshack_welcomed") && ask("isNewPlayer") === true)
@@ -1702,8 +1703,7 @@
     playBtn.focus();
   };
   $("guideAgainBtn").onclick = $("guideBtn").onclick = function () {
-    popup("guidePopup", true);
-    document.querySelector("#guidePopup .btn-primary").focus();
+    popup("guidePopup", true, document.querySelector("#guidePopup .btn-primary"));
   };
   function closeGuide() {
     popup("guidePopup", false);
@@ -1722,6 +1722,98 @@
     popup("guidePopup", false);
     $("addFriendBtn").click();
   };
+
+  /* ── What's new ── */
+  // The page gets the release notes as they are written for GitHub.
+  function writeNews(text) {
+    var box = $("newsText");
+    box.textContent = "";
+    var list = null;
+    var begun = false;
+    text.split(/\r?\n/).forEach(function (line) {
+      if (/^\*\*New in this version\*\*/.test(line)) {
+        begun = true;
+        return;
+      }
+      if (!begun) return;
+      var item = /^- (.+)/.exec(line);
+      var heading = /^\*([^*].*)\*$/.exec(line);
+      if (heading) {
+        box.appendChild(document.createElement("h4")).textContent = heading[1];
+        list = null;
+      } else if (item) {
+        list = list || box.appendChild(document.createElement("ul"));
+        var row = list.appendChild(document.createElement("li"));
+        item[1].split("**").forEach(function (part, index) {
+          var words = part.replace(/`/g, "");
+          if (index % 2)
+            row.appendChild(document.createElement("b")).textContent = words;
+          else row.appendChild(document.createTextNode(words));
+        });
+      }
+    });
+    return !!box.childNodes.length;
+  }
+  function openNews() {
+    if (!writeNews(String(ask("news") || ""))) return;
+    popup("newsPopup", true, document.querySelector("#newsPopup .btn-primary"));
+    $("newsText").scrollTop = 0;
+  }
+  function startNews() {
+    var version = ask("getVersion");
+    var seen = recall("trapshack_news");
+    if (!version || seen === version) return;
+    remember("trapshack_news", version);
+    // Everything is new to a new player.
+    if (recall("trapshack_welcomed") || ask("isNewPlayer") === false)
+      openNews();
+  }
+  all('[data-close="newsPopup"]').forEach(function (node) {
+    node.onclick = popup.bind(null, "newsPopup", false);
+  });
+  $("newsPopup").addEventListener("click", function (e) {
+    if (e.target === this) popup("newsPopup", false);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") popup("newsPopup", false);
+  });
+  $("newsBtn").onclick = openNews;
+
+  // An older Low-Latency preset made the game draw on one core. Offer the way
+  // back once; whoever wants it like that is not asked again.
+  function offerTwoCores() {
+    if (recall("trapshack_two_cores")) return;
+    // Nobody sees a note behind an open window.
+    if (document.querySelector(".popup-backdrop.active")) {
+      setTimeout(offerTwoCores, 2000);
+      return;
+    }
+    var saved = {};
+    try {
+      saved = JSON.parse(ask("getGameSettings") || "{}");
+    } catch (e) {}
+    if (saved.SerializeRender === undefined) return;
+    if (String(saved.SerializeRender) === "0") return;
+    remember("trapshack_two_cores", "1");
+    T7.toast(
+      "Your game could run faster",
+      "An older graphics preset makes it draw on one processor core.",
+      {
+        label: "Fix It",
+        run: function () {
+          if (ask("setGameSetting", "SerializeRender", "0") === "ok") {
+            T7.setSetting("twoCores", true);
+            $("settingsTwoCores").classList.add("active");
+            T7.toast("Fixed", "It is on from the next start of the game.");
+          } else
+            T7.showMessage(
+              "Draw on Two Cores",
+              "The setting could not be saved. Close the game and try again."
+            );
+        },
+      }
+    );
+  }
 
   /* ── Start ── */
   selectMode(defaultMode.value || recall("trapshack_mode") || "zm");
@@ -1743,6 +1835,8 @@
   })();
   T7.checkInstall = checkInstall;
   startWelcome();
+  startNews();
+  setTimeout(offerTwoCores, 4000);
   setTimeout(checkInstall, 300);
   setTimeout(startUpdates, 600);
 })();

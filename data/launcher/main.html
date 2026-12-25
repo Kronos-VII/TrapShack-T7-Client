@@ -348,7 +348,7 @@
               <div class="settings-section update-card" id="updateCard">
                 <svg class="i" aria-hidden="true"><use href="#i-download" /></svg>
                 <div aria-live="polite"><h3 id="updateTitle">TrapShack T7</h3><p id="updateDetail">Press the button to look for a new version.</p></div>
-                <button type="button" class="btn" id="updateBtn"><svg class="i" aria-hidden="true"><use href="#i-sync" /></svg><span id="updateBtnLabel">Check for Updates</span></button>
+                <button type="button" class="btn" id="newsBtn">What's New</button><button type="button" class="btn" id="updateBtn"><svg class="i" aria-hidden="true"><use href="#i-sync" /></svg><span id="updateBtnLabel">Check for Updates</span></button>
               </div>
               <div class="settings-flow">
                 <div class="settings-section">
@@ -514,31 +514,12 @@
                   </div>
                 </div>
                 <div class="settings-section">
-                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-keyboard" /></svg><div><h3>Custom Key Binds</h3><p>Run any game command with one key.</p></div></header>
+                  <header class="card-head"><svg class="i" aria-hidden="true"><use href="#i-keyboard" /></svg><div><h3>Custom Key Binds</h3><p>One key for the frame rate, your ping, muting everyone and more.</p></div></header>
                   <div class="bind-editor">
-                    <input
-                      type="text"
-                      class="settings-input bind-key-input"
-                      id="bindKeyInput"
-                      placeholder="Key (e.g. F5)"
-                      maxlength="32"
-                      autocomplete="off"
-                    />
-                    <input
-                      type="text"
-                      class="settings-input bind-command-input"
-                      id="bindCommandInput"
-                      placeholder="Command (e.g. cg_fov 100)"
-                      maxlength="512"
-                      autocomplete="off"
-                    />
-                    <button
-                      type="button"
-                      class="btn btn-primary"
-                      id="bindSaveBtn"
-                    >
-                      Save bind
-                    </button>
+                    <button type="button" class="btn bind-key" id="bindKeyBtn">Choose a Key</button>
+                    <select class="settings-select" id="bindAction" aria-label="What the key does"></select>
+                    <button type="button" class="btn btn-primary" id="bindSaveBtn">Save</button>
+                    <input type="text" class="settings-input bind-command" id="bindCommandInput" placeholder="Console command, for example cg_fov_default 100" maxlength="512" autocomplete="off" spellcheck="false" aria-label="Console command" hidden />
                   </div>
                 </div>
                 <div class="settings-section bind-list-section">
@@ -575,9 +556,7 @@
                     </button>
                   </div>
                   <div class="settings-row-desc diagnostics-warning">
-                    Clearing profile data removes trapshack_players, including
-                    settings, saves, and binds. A backup is saved first, see
-                    Profile Backups below.
+                    Clear profile data makes the game start fresh, without your stats, settings and key binds. A backup is saved first, under Profile Backups.
                   </div>
                 </div>
                 <div
@@ -585,7 +564,7 @@
                   id="diagnosticsResults"
                 >
                   <div class="diagnostics-empty">
-                    Run a check to see whether the installation is healthy.
+                    Press Run check to see whether everything is in order.
                   </div>
                 </div>
                 <div class="settings-section">
@@ -690,6 +669,10 @@
                   <div class="settings-row">
                     <div><div class="settings-row-label">Unlock All Graphics Options</div><div class="settings-row-desc">Lets the game offer options it thinks your PC is too slow for.</div></div>
                     <button type="button" class="settings-toggle" id="settingsUnlockGfx" data-setting="unlockGfx" aria-label="Unlock All Graphics Options"></button>
+                  </div>
+                  <div class="settings-row" data-find="serialize render thread cpu fps">
+                    <div><div class="settings-row-label">Draw on Two Cores</div><div class="settings-row-desc">Usually gives many more frames. Leave it on.</div></div>
+                    <button type="button" class="settings-toggle" id="settingsTwoCores" data-setting="twoCores" aria-label="Draw on Two Cores"></button>
                   </div>
                   <div class="settings-row" data-find="max frame latency">
                     <div><div class="settings-row-label">Frames in the Queue</div><div class="settings-row-desc">1 reacts fastest, 4 is the smoothest.</div></div>
@@ -2516,6 +2499,19 @@
         <div class="popup-actions popup-actions-center">
           <button type="button" class="btn" id="guideAddFriend">Add a Friend</button>
           <button type="button" class="btn btn-primary" data-close="guidePopup">Got It</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="popup-backdrop" id="newsPopup">
+      <div class="popup guide-popup" role="dialog" aria-modal="true" aria-labelledby="newsTitle">
+        <div class="popup-header">
+          <h3 id="newsTitle">What's new</h3>
+          <button type="button" class="popup-close" data-close="newsPopup" aria-label="Close"><svg class="i" aria-hidden="true"><use href="#i-close" /></svg></button>
+        </div>
+        <div class="popup-content news" id="newsText" tabindex="0"></div>
+        <div class="popup-actions popup-actions-center">
+          <button type="button" class="btn btn-primary" data-close="newsPopup">Got It</button>
         </div>
       </div>
     </div>

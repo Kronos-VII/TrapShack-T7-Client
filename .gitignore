@@ -16,3 +16,6 @@ nul
 /.tools/
 /.claude/
 /.superpowers/
+
+# Copied from docs/RELEASE-NOTES.md by every build
+/data/launcher/news.md

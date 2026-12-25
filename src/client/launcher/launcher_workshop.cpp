@@ -1056,10 +1056,10 @@ batch_get_workshop_meta(const std::vector<std::string> &ids) {
 CComVariant start_download(const std::vector<html_argument> &params,
                            const bool update) {
   if (params.empty() || !params[0].is_string())
-    return CComVariant("Error: no ID");
+    return CComVariant("Error: Paste a Workshop link or its number first.");
   const std::string id = extract_workshop_id(params[0].get_string());
   if (id.empty())
-    return CComVariant("Error: Invalid Workshop ID or link.");
+    return CComVariant("Error: This is not a Workshop link. Copy the address of the map's page on Steam.");
   if (::workshop::downloading_workshop_item)
     return CComVariant("Error: An in-game download is already in progress. "
                        "Wait for it to finish.");

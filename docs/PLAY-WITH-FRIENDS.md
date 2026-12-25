@@ -8,6 +8,9 @@ No Radmin, no port forwarding, no servers. Steam makes the connection.
 - Steam open and signed in, and each other on the Steam friends list
 - The same version of TrapShack T7 Client
 
+The launcher explains the steps too: press **Playing with Friends** on the
+Play page.
+
 ## First test on two PCs
 
 Close Radmin on both PCs first, so you know Steam is doing the work.
@@ -48,9 +51,9 @@ size and your free space, and asks before it downloads anything. **Not now**
 keeps it from asking again in this lobby. **Get missing files** brings the
 question back, and **Stop download** ends a download.
 
-- To let downloads start by themselves, open **Settings**, **Workshop
-  Downloads** and pick the largest size. TrapShack still asks when less than
-  10 GB would be left on the drive.
+- To let downloads start by themselves, open **Settings**, **Playing Together**
+  and pick the largest size under **Download Them**. TrapShack still asks when
+  less than 10 GB would be left on the drive.
 - A download that does not fit never starts. TrapShack says how much space to
   free up. The **Library** page removes maps and mods you no longer play.
 
@@ -60,5 +63,9 @@ question back, and **Stop download** ends a download.
   as Spacewar and cannot start TrapShack by itself.
 - **"Could not reach your friend through Steam":** check that you are Steam
   friends and both show **Steam Linked**, then send a new invite.
+- **"Party Password" does not match:** everybody needs the same word there, or
+  nothing. It is on the Play page.
 - **Version mismatch:** download the latest TrapShack on both PCs.
 - **Custom map or mod:** the friend needs it too. The Workshop page downloads it.
+- **The game closed with an error:** press **Copy report** in that window and
+  send it to whoever gave you TrapShack. It has no names or passwords in it.

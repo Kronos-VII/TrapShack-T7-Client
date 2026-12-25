@@ -1173,9 +1173,22 @@
         );
       } catch (e) {}
     };
+    // The same as on the card of this item.
+    var mine = item.children ? null : findLibraryItem(item.id);
+    var ready = !!mine && !mine.needsUpdate;
+    var playable = ready && canPlay(mine);
+    workshopModalDownloadBtn.textContent = playable
+      ? "Play"
+      : ready
+        ? "Installed"
+        : mine
+          ? "Update"
+          : "Download";
+    workshopModalDownloadBtn.disabled = ready && !playable;
     workshopModalDownloadBtn.onclick = function () {
       hideWorkshopModal();
-      downloadFromWorkshop(item);
+      if (playable) playItem(mine);
+      else downloadFromWorkshop(item);
     };
     workshopOverlay.classList.add("active");
     workshopModal.classList.add("active");
@@ -2152,7 +2165,7 @@
     var itemName = item.name || item.folder;
     var itemPath = item.path || "";
     if (!itemPath) {
-      showMessage("Remove", "Cannot remove: the item's folder is missing.");
+      showMessage("Remove", "Its folder is already gone. Press Refresh to update the list.");
       return;
     }
     var rb =
@@ -2162,7 +2175,7 @@
     showConfirm("Remove workshop item", rb, function () {
       var ex = getExternal();
       if (!ex) {
-        showMessage("Remove", "Workshop remove is not available.");
+        showMessage("Remove", "It could not be removed. Close TrapShack, open it again and try once more.");
         return;
       }
       var done = false;
@@ -2175,9 +2188,9 @@
         removeLibraryItemFromCache(folderName, itemPath);
         startRemoveProgressPoll();
       } else if (removeResult === "already_running") {
-        showMessage("Remove", "Another removal is already running.");
+        showMessage("Remove", "Something else is being removed right now. Try again in a moment.");
       } else {
-        showMessage("Remove", "Workshop remove is not available.");
+        showMessage("Remove", "It could not be removed. Close TrapShack, open it again and try once more.");
       }
     });
   }
@@ -2367,7 +2380,7 @@
         renderModsPage();
         startRemoveProgressPoll();
       } else if (removeResult === "already_running") {
-        showMessage("Delete all mods", "Another removal is already running.");
+        showMessage("Delete all mods", "Something else is being removed right now. Try again in a moment.");
       }
     });
   };
@@ -2560,8 +2573,8 @@
     }
     if (selected.length === 0) {
       showMessage(
-        "Delete",
-        "No game modes selected or selected modes have no files."
+        "Remove game modes",
+        "Pick at least one mode that is installed."
       );
       return;
     }
@@ -2580,13 +2593,17 @@
             var msg =
               "Removed " + r.removedCount + " files (" + r.removedSize + ")";
             if (r.failedCount > 0)
-              msg += "\nFailed to remove " + r.failedCount + " files";
-            showMessage("Files removed", msg);
+              msg +=
+                "\n" +
+                r.failedCount +
+                " files are in use. Close the game and try again.";
+            if (r.failedCount > 0) showMessage("Files removed", msg);
+            else window.T7.toast("Files removed", msg);
             loadComponents();
             window.T7.checkInstall();
           }
         } catch (e) {
-          showMessage("Error", "Failed to remove files: " + e.message);
+          showMessage("Remove game modes", "The files could not be removed. Close the game and try again.");
         }
       }
     );
@@ -2708,12 +2725,12 @@
       try {
         var ex = getExternal();
         if (!ex) {
-          showMessage("Error", "Verification not available.");
+          showMessage("Verify game files", "The check could not start. Close TrapShack, open it again and try once more.");
           return;
         }
         var result = ex.verifyGameFiles(selectedVerifyMode);
         if (result === "already_running") {
-          showMessage("Verify", "Verification is already running.");
+          showMessage("Verify game files", "The files are being checked already.");
           return;
         }
         verifyMaxPct = 0;
@@ -2756,8 +2773,8 @@
         }, 200);
       } catch (e) {
         showMessage(
-          "Error",
-          "Failed to start verification: " + (e.message || "")
+          "Verify game files",
+          "The check could not start. Close TrapShack, open it again and try once more."
         );
       }
     }
@@ -2861,7 +2878,7 @@
             if (result === "invalid") {
               showMessage(
                 "Wrong folder",
-                "The selected folder does not contain BlackOps3.exe."
+                "BlackOps3.exe is not in there. Pick the folder called Call of Duty Black Ops III. In Steam, right-click the game, then Manage and Browse local files shows you where it is."
               );
               return;
             }
@@ -2920,10 +2937,122 @@
     })(settingsTabs[sti]);
   }
 
-  var bindKeyInput = document.getElementById("bindKeyInput");
+  var bindKeyBtn = document.getElementById("bindKeyBtn");
+  var bindAction = document.getElementById("bindAction");
   var bindCommandInput = document.getElementById("bindCommandInput");
   var bindSaveBtn = document.getElementById("bindSaveBtn");
   var bindList = document.getElementById("bindList");
+
+  // What the game calls the keys that do not write a letter or a number.
+  var BIND_KEYS = {
+    Space: "SPACE", Enter: "ENTER", Backspace: "BACKSPACE",
+    ShiftLeft: "SHIFT", ShiftRight: "SHIFT",
+    ControlLeft: "CTRL", ControlRight: "CTRL",
+    AltLeft: "ALT", AltRight: "ALT", CapsLock: "CAPSLOCK",
+    ArrowUp: "UPARROW", ArrowDown: "DOWNARROW",
+    ArrowLeft: "LEFTARROW", ArrowRight: "RIGHTARROW",
+    Insert: "INS", Delete: "DEL", PageUp: "PGUP", PageDown: "PGDN",
+    Home: "HOME", End: "END",
+    Numpad0: "KP_INS", Numpad1: "KP_END", Numpad2: "KP_DOWNARROW",
+    Numpad3: "KP_PGDN", Numpad4: "KP_LEFTARROW", Numpad5: "KP_5",
+    Numpad6: "KP_RIGHTARROW", Numpad7: "KP_HOME", Numpad8: "KP_UPARROW",
+    Numpad9: "KP_PGUP", NumpadDecimal: "KP_DEL", NumpadEnter: "KP_ENTER",
+    NumpadAdd: "KP_PLUS", NumpadSubtract: "KP_MINUS",
+    NumpadMultiply: "KP_STAR", NumpadDivide: "KP_SLASH",
+  };
+  var BIND_KEY_WORDS = {
+    UPARROW: "Up Arrow", DOWNARROW: "Down Arrow", LEFTARROW: "Left Arrow",
+    RIGHTARROW: "Right Arrow", INS: "Insert", DEL: "Delete",
+    PGUP: "Page Up", PGDN: "Page Down", CAPSLOCK: "Caps Lock",
+    KP_INS: "Numpad 0", KP_END: "Numpad 1", KP_DOWNARROW: "Numpad 2",
+    KP_PGDN: "Numpad 3", KP_LEFTARROW: "Numpad 4", KP_5: "Numpad 5",
+    KP_RIGHTARROW: "Numpad 6", KP_HOME: "Numpad 7", KP_UPARROW: "Numpad 8",
+    KP_PGUP: "Numpad 9", KP_DEL: "Numpad .", KP_ENTER: "Numpad Enter",
+    KP_PLUS: "Numpad +", KP_MINUS: "Numpad -", KP_STAR: "Numpad *",
+    KP_SLASH: "Numpad /", MOUSE4: "Mouse 4", MOUSE5: "Mouse 5",
+  };
+  // What most of these do before anybody changes the controls.
+  var BIND_USED =
+    " W A S D Q E R F G C Z X V T Y 1 2 3 4 5 SPACE SHIFT CTRL ALT ENTER ";
+  var BIND_ACTIONS = [
+    ["Show or hide the frame rate", "toggle com_drawfps_pc 1 0"],
+    ["Show or hide your ping", "toggle trapshack_drawPing 1 0"],
+    ["Test how smoothly the game runs", "frame_test"],
+    ["Switch the view: 80, 100 or 120", "toggle cg_fov_default 80 100 120"],
+    ["Let friends in, or stop", "friends_open"],
+    ["Mute everyone", "muteall"],
+    ["Unmute everyone", "unmuteall"],
+    ["Say \"gg\" in the chat", "say gg"],
+  ];
+  var OTHER_COMMAND = "other";
+  var bindKey = "";
+
+  function bindKeyWords(key) {
+    var upper = String(key).toUpperCase();
+    if (BIND_KEY_WORDS[upper]) return BIND_KEY_WORDS[upper];
+    if (upper.length < 2 || /^F[0-9]+$/.test(upper)) return upper;
+    return upper.charAt(0) + upper.slice(1).toLowerCase();
+  }
+  function bindActionWords(command) {
+    for (var i = 0; i < BIND_ACTIONS.length; i++)
+      if (BIND_ACTIONS[i][1].toLowerCase() === String(command).toLowerCase())
+        return BIND_ACTIONS[i][0];
+    return "";
+  }
+  function showBindKey(key) {
+    bindKey = key;
+    bindKeyBtn.classList.remove("is-waiting");
+    bindKeyBtn.textContent = key ? bindKeyWords(key) : "Choose a Key";
+  }
+  function showBindAction(command) {
+    var known = bindActionWords(command);
+    bindAction.value = !command || known ? command : OTHER_COMMAND;
+    if (bindAction.selectedIndex < 0) bindAction.selectedIndex = 0;
+    bindCommandInput.value = known ? "" : command;
+    bindCommandInput.hidden = bindAction.value !== OTHER_COMMAND;
+  }
+  function takeBindKey(key) {
+    window.removeEventListener("keydown", onBindKey, true);
+    window.removeEventListener("mousedown", onBindMouse, true);
+    showBindKey(key);
+  }
+  function onBindKey(e) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.key === "Escape") return takeBindKey(bindKey);
+    var key = BIND_KEYS[e.code] || "";
+    if (!key && /^F([1-9]|1[0-2])$/.test(e.code)) key = e.code;
+    if (!key && /^[a-z0-9]$/i.test(e.key)) key = e.key.toUpperCase();
+    if (!key && /^Digit[0-9]$/.test(e.code)) key = e.code.slice(5);
+    if (key) takeBindKey(key);
+    else bindKeyBtn.textContent = "Try Another Key";
+  }
+  function onBindMouse(e) {
+    if (e.button === 3 || e.button === 4) {
+      e.preventDefault();
+      takeBindKey("MOUSE" + (e.button + 1));
+    } else if (!bindKeyBtn.contains(e.target)) {
+      takeBindKey(bindKey);
+    }
+  }
+  if (bindKeyBtn) {
+    bindKeyBtn.onclick = function () {
+      if (bindKeyBtn.classList.contains("is-waiting")) return;
+      bindKeyBtn.classList.add("is-waiting");
+      bindKeyBtn.textContent = "Press a Key";
+      window.addEventListener("keydown", onBindKey, true);
+      window.addEventListener("mousedown", onBindMouse, true);
+    };
+    [["Choose what it does", ""]]
+      .concat(BIND_ACTIONS, [["Another command", OTHER_COMMAND]])
+      .forEach(function (item) {
+        bindAction.appendChild(new Option(item[0], item[1]));
+      });
+    bindAction.onchange = function () {
+      bindCommandInput.hidden = bindAction.value !== OTHER_COMMAND;
+      if (!bindCommandInput.hidden) bindCommandInput.focus();
+    };
+  }
 
   function loadBinds() {
     if (!bindList) return;
@@ -2936,7 +3065,7 @@
     if (!binds.length) {
       var empty = document.createElement("div");
       empty.className = "bind-empty";
-      empty.textContent = "No custom binds saved.";
+      empty.textContent = "No keys yet. Choose a key above and what it does.";
       bindList.appendChild(empty);
       return;
     }
@@ -2946,10 +3075,10 @@
         row.className = "bind-row";
         var key = document.createElement("span");
         key.className = "bind-row-key";
-        key.textContent = bind.key;
+        key.textContent = bindKeyWords(bind.key);
         var command = document.createElement("span");
         command.className = "bind-row-command";
-        command.textContent = bind.command;
+        command.textContent = bindActionWords(bind.command) || bind.command;
         var actions = document.createElement("div");
         actions.className = "bind-row-actions";
         var edit = document.createElement("button");
@@ -2957,9 +3086,9 @@
         edit.className = "btn";
         edit.textContent = "Edit";
         edit.onclick = function () {
-          bindKeyInput.value = bind.key;
-          bindCommandInput.value = bind.command;
-          bindCommandInput.focus();
+          showBindKey(bind.key);
+          showBindAction(bind.command);
+          bindAction.focus();
         };
         var remove = document.createElement("button");
         remove.type = "button";
@@ -2970,9 +3099,9 @@
             var ex = getExternal();
             if (ex && ex.removeBind && ex.removeBind(bind.key) === "ok")
               loadBinds();
-            else showMessage("Binds", "Could not remove this bind.");
+            else showMessage("Key binds", "This key could not be removed. Close the game and try again.");
           } catch (e) {
-            showMessage("Binds", "Could not remove this bind.");
+            showMessage("Key binds", "This key could not be removed. Close the game and try again.");
           }
         };
         actions.appendChild(edit);
@@ -2986,10 +3115,13 @@
   }
 
   function saveBind() {
-    var key = (bindKeyInput.value || "").replace(/^\s+|\s+$/g, "");
-    var command = (bindCommandInput.value || "").replace(/^\s+|\s+$/g, "");
+    var key = bindKey;
+    var command =
+      bindAction.value === OTHER_COMMAND
+        ? bindCommandInput.value.trim()
+        : bindAction.value;
     if (!key || !command) {
-      showMessage("Binds", "Enter both a key and a command.");
+      showMessage("Key binds", "Choose a key and what it does first.");
       return;
     }
     try {
@@ -2997,27 +3129,32 @@
       var result = ex && ex.saveBind ? ex.saveBind(key, command) : "error";
       if (result === "invalid_key") {
         showMessage(
-          "Binds",
-          "The key must not contain spaces, quotes, or semicolons."
+          "Key binds",
+          "The game cannot use this key. Choose another one."
         );
         return;
       }
       if (result === "invalid_command") {
         showMessage(
-          "Binds",
-          "The command must not contain quotes or line breaks."
+          "Key binds",
+          "Leave quotes out of the command."
         );
         return;
       }
       if (result !== "ok") {
-        showMessage("Binds", "Could not save the binds file.");
+        showMessage("Key binds", "This key could not be saved. Close the game and try again.");
         return;
       }
-      bindKeyInput.value = "";
-      bindCommandInput.value = "";
+      showBindKey("");
+      showBindAction("");
       loadBinds();
+      if (BIND_USED.indexOf(" " + key.toUpperCase() + " ") !== -1)
+        window.T7.toast(
+          bindKeyWords(key) + " is a busy key",
+          "The game uses it too. If something stops working, remove it here."
+        );
     } catch (e) {
-      showMessage("Binds", "Could not save the binds file.");
+      showMessage("Key binds", "This key could not be saved. Close the game and try again.");
     }
   }
 
@@ -3032,6 +3169,35 @@
   var diagnosticsRunBtn = document.getElementById("diagnosticsRunBtn");
   var diagnosticsState = document.getElementById("diagnosticsState");
 
+  function showCheckState(text, bad) {
+    if (!diagnosticsState) return;
+    diagnosticsState.textContent = text;
+    diagnosticsState.classList.toggle("is-bad", bad);
+  }
+  // What the button next to a problem does.
+  var CHECK_FIXES = {
+    folder: [
+      "Choose Folder",
+      function () {
+        document.getElementById("setPathBtn").click();
+      },
+    ],
+    steam: [
+      "Open Steam",
+      function () {
+        getExternal().openSteam(true);
+        setTimeout(runDiagnostics, 10000);
+      },
+    ],
+    twoCores: [
+      "Fix It",
+      function () {
+        document.getElementById("settingsTwoCores").click();
+        setTimeout(runDiagnostics, 300);
+      },
+    ],
+  };
+
   function runDiagnostics() {
     if (!diagnosticsResults) return;
     diagnosticsResults.innerHTML =
@@ -3040,43 +3206,25 @@
       diagnosticsRunBtn.disabled = true;
       diagnosticsRunBtn.textContent = "Checking...";
     }
-    if (diagnosticsState) diagnosticsState.textContent = "Running";
+    showCheckState("Checking", false);
     window.setTimeout(function () {
       try {
         var ex = getExternal();
         if (!ex) throw new Error("Native launcher bridge is unavailable");
         var report = JSON.parse(ex.runDiagnostics() || "{}");
         diagnosticsResults.innerHTML = "";
-        var paths = document.createElement("div");
-        paths.className = "diagnostics-paths";
-        paths.textContent =
-          "Game: " +
-          (report.gamePath || "Unknown") +
-          " | Data: " +
-          (report.appDataPath || "Unknown");
-        diagnosticsResults.appendChild(paths);
         var checks = report.checks || [];
-        var summary = [];
-        for (var di = 0; di < checks.length; di++) {
-          var check = checks[di];
-          summary.push(
-            (check.status === "ok"
-              ? "PASS"
-              : check.status === "error"
-                ? "ERROR"
-                : "WARNING") +
-              "  " +
-              (check.name || "Check") +
-              "\n" +
-              (check.details || "")
-          );
+        var problems = 0;
+        checks.forEach(function (check) {
+          var good = check.status === "ok";
+          if (!good) problems++;
           var item = document.createElement("div");
           item.className = "diagnostic-item " + (check.status || "warning");
           var marker = document.createElement("span");
           marker.className = "diagnostic-marker";
-          marker.textContent =
-            check.status === "ok" ? "OK" : check.status === "error" ? "!" : "?";
+          marker.textContent = good ? "OK" : "!";
           var text = document.createElement("div");
+          text.className = "diagnostic-text";
           var name = document.createElement("div");
           name.className = "diagnostic-name";
           name.textContent = check.name || "Check";
@@ -3087,26 +3235,37 @@
           text.appendChild(details);
           item.appendChild(marker);
           item.appendChild(text);
+          var fix = CHECK_FIXES[check.fix];
+          if (fix) {
+            var act = document.createElement("button");
+            act.type = "button";
+            act.className = "btn btn-primary";
+            act.textContent = fix[0];
+            act.onclick = fix[1];
+            item.appendChild(act);
+          }
           diagnosticsResults.appendChild(item);
-        }
-        if (!checks.length)
-          diagnosticsResults.innerHTML =
-            '<div class="diagnostics-empty">No diagnostic results were returned.</div>';
-        if (diagnosticsState) diagnosticsState.textContent = "Complete";
-        showMessage(
-          "Diagnostics Results",
-          summary.length
-            ? summary.join("\n\n")
-            : "No diagnostic results were returned."
+        });
+        var paths = document.createElement("div");
+        paths.className = "diagnostics-paths";
+        paths.textContent =
+          "Game: " +
+          (report.gamePath || "Unknown") +
+          " | Data: " +
+          (report.appDataPath || "Unknown");
+        diagnosticsResults.appendChild(paths);
+        showCheckState(
+          !problems
+            ? "All good"
+            : problems === 1
+              ? "1 thing to look at"
+              : problems + " things to look at",
+          !!problems
         );
       } catch (e) {
         diagnosticsResults.innerHTML =
-          '<div class="diagnostics-empty">Diagnostics could not run.</div>';
-        if (diagnosticsState) diagnosticsState.textContent = "Failed";
-        showMessage(
-          "Diagnostics",
-          "The launcher could not run diagnostics. Make sure the executable and launcher data are from the same build."
-        );
+          '<div class="diagnostics-empty">The check could not run. Close TrapShack and open it again.</div>';
+        showCheckState("Failed", true);
       } finally {
         if (diagnosticsRunBtn) {
           diagnosticsRunBtn.disabled = false;
@@ -3117,6 +3276,10 @@
   }
 
   if (diagnosticsRunBtn) diagnosticsRunBtn.onclick = runDiagnostics;
+  // Whoever opens this page has a problem, so look for it right away.
+  document
+    .querySelector('.settings-tab[data-stab="diagnostics"]')
+    .addEventListener("click", runDiagnostics);
 
   var diagnosticsRepairWorkshopBtn = document.getElementById(
     "diagnosticsRepairWorkshopBtn"
@@ -3125,19 +3288,16 @@
     diagnosticsRepairWorkshopBtn.onclick = function () {
       try {
         if (getExternal().repairWorkshopFolders() === "ok") {
-          showMessage(
-            "Diagnostics",
-            "Workshop and profile folders were repaired."
-          );
+          window.T7.toast("Folders repaired", "All folders for maps and mods are there.");
           runDiagnostics();
         } else {
           showMessage(
-            "Diagnostics",
-            "Some folders could not be created. Check folder permissions."
+            "Repair folders",
+            "Windows did not allow a new folder. Close the game, then start TrapShack as administrator once and try again."
           );
         }
       } catch (e) {
-        showMessage("Diagnostics", "Workshop folders could not be repaired.");
+        showMessage("Repair folders", "The folders could not be repaired. Close TrapShack, open it again and try once more.");
       }
     };
   }
@@ -3157,7 +3317,7 @@
     diagnosticsClearProfileBtn.onclick = function () {
       showConfirm(
         "Clear profile data",
-        "Delete trapshack_players? This removes saves, settings, and custom binds. A backup is saved first, so you can restore it from Profile Backups.",
+        "Start the game fresh? Your stats, settings and key binds are removed. A backup is saved first, so you can get them back under Profile Backups.",
         function () {
           try {
             var result = getExternal().clearProfileData();
@@ -3169,9 +3329,9 @@
             else if (result === "ok") {
               loadBinds();
               loadProfileBackups();
-              showMessage(
-                "Clear profile data",
-                "Profile data was removed. New defaults will be created on next launch."
+              window.T7.toast(
+                "Profile cleared",
+                "The game starts fresh next time. The old profile is under Profile Backups."
               );
               runDiagnostics();
             } else
@@ -3179,12 +3339,12 @@
                 "Clear profile data",
                 result === "backup_failed"
                   ? "A backup could not be saved, so nothing was removed."
-                  : "Profile data could not be removed."
+                  : "The profile could not be removed. Close the game and try again."
               );
           } catch (e) {
             showMessage(
               "Clear profile data",
-              "Profile data could not be removed."
+              "The profile could not be removed. Close the game and try again."
             );
           }
         }
@@ -3255,8 +3415,8 @@
               " "
             );
             var count = parseInt(parts[0], 10) || 0;
-            showMessage(
-              "Delete Crash Reports",
+            window.T7.toast(
+              "Crash reports",
               count
                 ? "Deleted " +
                     count +
@@ -3269,7 +3429,7 @@
           } catch (e) {
             showMessage(
               "Delete Crash Reports",
-              "Crash reports could not be deleted."
+              "They could not be deleted. Close the game and try again."
             );
           }
         },
@@ -3315,7 +3475,7 @@
                 );
               else if (result === "ok") {
                 loadBinds();
-                showMessage("Restore Profile", "Profile restored.");
+                window.T7.toast("Profile restored", "The game uses it from the next start.");
               } else
                 showMessage(
                   "Restore Profile",
@@ -3345,14 +3505,15 @@
       try {
         file = getExternal().backUpProfile();
       } catch (e) {}
-      showMessage(
-        "Back up profile",
-        file === "error"
-          ? "The backup could not be saved. Check the free space on your drive."
-          : file
-          ? "Profile backed up to " + file + "."
-          : "There is no profile data to back up yet."
-      );
+      if (file && file !== "error")
+        window.T7.toast("Profile backed up", "Saved as " + file + ".");
+      else
+        showMessage(
+          "Back up profile",
+          file
+            ? "The backup could not be saved. Check the free space on your drive."
+            : "There is nothing to back up yet. Play once first."
+        );
       loadProfileBackups();
     };
   }
@@ -3384,6 +3545,7 @@
     smoothFramerate: false,
     unlockGfx: false,
     fullVram: false,
+    twoCores: true,
   };
 
   var ASSET_POOL_DEFAULTS = {
@@ -3612,6 +3774,8 @@
         saveGameSetting("SmoothFramerate", value ? "1" : "0");
       } else if (key === "unlockGfx") {
         saveGameSetting("RestrictGraphicsOptions", value ? "0" : "1");
+      } else if (key === "twoCores") {
+        saveGameSetting("SerializeRender", value ? "0" : "2");
       } else if (key === "fullVram") {
         if (value) {
           saveGameSetting("VideoMemory", "1");
@@ -3816,10 +3980,7 @@
         if (ex && ex.applyGraphicsPreset) {
           var result = ex.applyGraphicsPreset(presetSelect.value);
           if (result === "ok") {
-            showMessage(
-              "Preset Applied",
-              "Graphics preset applied successfully. Restart the game for changes to take effect."
-            );
+            window.T7.toast("Preset applied", "It is on from the next start of the game.");
             loadGameSettings();
           } else {
             showMessage(
@@ -3897,6 +4058,13 @@
       if (s.MaxFrameLatency !== undefined) {
         var el = document.getElementById("settingsMaxLatency");
         if (el) el.value = s.MaxFrameLatency;
+      }
+      if (s.SerializeRender !== undefined) {
+        var twoCores = String(s.SerializeRender) === "0";
+        setSetting("twoCores", twoCores);
+        document
+          .getElementById("settingsTwoCores")
+          .classList.toggle("active", twoCores);
       }
       if (s.VideoMemory !== undefined) {
         var fv =
@@ -4027,10 +4195,7 @@
           if (networkPwInput) networkPwInput.value = "";
           showNetPassword("");
           loadGameSettings();
-          showMessage(
-            "Settings Reset",
-            "All settings have been reset to defaults. Restart the game for changes to take effect."
-          );
+          window.T7.toast("Settings reset", "Everything is back to normal from the next start of the game.");
         }
       );
     };
@@ -4056,10 +4221,7 @@
               }
             }
           } catch (e) {}
-          showMessage(
-            "Asset Pools Reset",
-            "All asset pool sizes have been reset to defaults. Restart the game for changes to take effect."
-          );
+          window.T7.toast("Limits reset", "Every limit is back to normal from the next start of the game.");
         }
       );
     };

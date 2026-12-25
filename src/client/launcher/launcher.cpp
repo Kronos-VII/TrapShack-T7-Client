@@ -1702,6 +1702,14 @@ bool run() {
         });
 
     window.get_html_frame()->register_callback(
+        "news", [](const std::vector<html_argument> & /*params*/) {
+          std::string text;
+          utils::io::read_file(game::get_data_path() / "launcher" / "news.md",
+                               &text);
+          return page_text(text);
+        });
+
+    window.get_html_frame()->register_callback(
         "getVersion",
         [](const std::vector<html_argument> & /*params*/) -> CComVariant {
           return CComVariant(SHORTVERSION);
@@ -2196,6 +2204,7 @@ bool run() {
                                                    "SmoothFramerate",
                                                    "RestrictGraphicsOptions",
                                                    "MaxFrameLatency",
+                                                   "SerializeRender",
                                                    "VideoMemory",
                                                    "StreamMinResident"};
               for (const std::string_view &k : keys) {
@@ -2514,9 +2523,11 @@ bool run() {
           } else if (preset == "lowlatency") {
             set_value("SmoothFramerate", "0");
             set_value("MaxFrameLatency", "1");
-            set_value("SerializeRender", "2");
-            set_value("VideoMemory", "0.75");
-            set_value("StreamMinResident", "1");
+            // One thread for everything ("2") was a third slower and missed
+            // the frame limit, which costs more time than it saves.
+            set_value("SerializeRender", "0");
+            set_value("VideoMemory", "0.9");
+            set_value("StreamMinResident", "0");
             set_value("RestrictGraphicsOptions", "0");
             set_value("Vsync", "0");
             set_value("BackbufferCount", "2");
@@ -2551,79 +2562,75 @@ bool run() {
           writer.Key("checks");
           writer.StartArray();
 
-          const auto add_check = [&](const char *name, const char *status,
-                                     const std::string &details) {
-            writer.StartObject();
-            writer.Key("name");
-            writer.String(name);
-            writer.Key("status");
-            writer.String(status);
-            writer.Key("details");
-            writer.String(details.c_str());
-            writer.EndObject();
-          };
+          // The page has a button for every fix named here.
+          const auto add_check =
+              [&](const char *name, const char *status,
+                  const std::string &details, const char *fix = "") {
+                writer.StartObject();
+                writer.Key("name");
+                writer.String(name);
+                writer.Key("status");
+                writer.String(status);
+                writer.Key("details");
+                writer.String(details.c_str());
+                writer.Key("fix");
+                writer.String(fix);
+                writer.EndObject();
+              };
 
           std::error_code filesystem_error;
-          const std::filesystem::path game_exe = game_path / "BlackOps3.exe";
-          const bool has_game =
-              std::filesystem::is_regular_file(game_exe, filesystem_error);
-          add_check("Game executable", has_game ? "ok" : "error",
-                    has_game ? utils::io::path_text(game_exe)
-                             : "BlackOps3.exe was not found");
+          const bool has_game = std::filesystem::is_regular_file(
+              game_path / "BlackOps3.exe", filesystem_error);
+          add_check("Black Ops III", has_game ? "ok" : "error",
+                    has_game ? "The game is in the folder you picked."
+                             : "BlackOps3.exe is not in the folder you "
+                               "picked.",
+                    has_game ? "" : "folder");
 
-          const std::filesystem::path ui_file =
-              game::get_data_path() / "launcher" / "main.html";
-          filesystem_error.clear();
-          const bool has_ui =
-              std::filesystem::is_regular_file(ui_file, filesystem_error);
-          add_check("Launcher data", has_ui ? "ok" : "error",
-                    has_ui ? utils::io::path_text(ui_file.parent_path())
-                           : "Launcher UI data is missing or incomplete");
+          using enum trapshack::steam_session::client_state;
+          const auto steam = trapshack::steam_session::steam_client();
+          if (steam == missing) {
+            add_check("Steam", "error",
+                      "Steam is not installed on this PC. The game and your "
+                      "friends need it.");
+          } else if (steam == closed) {
+            add_check("Steam", "warning",
+                      "Steam is closed. Open it before you play.", "steam");
+          } else if (steam == signed_out) {
+            add_check("Steam", "warning", "You are not signed in to Steam.",
+                      "steam");
+          } else {
+            add_check("Steam", "ok", "Steam is open and you are signed in.");
+          }
 
-          const std::filesystem::path steamcmd_exe =
-              game_path / "steamcmd" / "steamcmd.exe";
-          filesystem_error.clear();
-          const bool has_steamcmd =
-              std::filesystem::is_regular_file(steamcmd_exe, filesystem_error);
-          add_check("SteamCMD", has_steamcmd ? "ok" : "warning",
-                    has_steamcmd
-                        ? utils::io::path_text(steamcmd_exe)
-                        : "Not installed yet; it will download when needed");
-
-          const std::filesystem::path workshop_root =
-              game_path / "steamcmd" / "steamapps" / "workshop" / "downloads" /
-              game::APP_ID_STR;
-          filesystem_error.clear();
-          const bool has_workshop_root =
-              std::filesystem::is_directory(workshop_root, filesystem_error);
-          add_check("Workshop staging folder",
-                    has_workshop_root ? "ok" : "warning",
-                    has_workshop_root
-                        ? utils::io::path_text(workshop_root)
-                        : "Folder is missing; use Repair Workshop Folders");
-
-          const std::filesystem::path &binds_file = get_binds_file();
-          filesystem_error.clear();
-          add_check(
-              "Custom binds", "ok",
-              std::filesystem::is_regular_file(binds_file, filesystem_error)
-                  ? utils::io::path_text(binds_file)
-                  : "No custom binds saved yet");
+          std::string graphics;
+          if (utils::io::read_file(game_path / "trapshack_players" /
+                                       "config.ini",
+                                   &graphics)) {
+            const bool two_threads =
+                trapshack::read_config_entry(graphics, "SerializeRender =")
+                    .value_or("0") == "0";
+            add_check("Drawing speed", two_threads ? "ok" : "warning",
+                      two_threads ? "The game draws on two processor cores."
+                                  : "The game draws on one processor core. "
+                                    "That costs many frames.",
+                      two_threads ? "" : "twoCores");
+          }
 
           ULARGE_INTEGER available{};
           if (GetDiskFreeSpaceExW(game_path.c_str(), &available, nullptr,
                                   nullptr)) {
             const ULONGLONG free_space = available.QuadPart;
-            add_check(
-                "Free disk space",
-                free_space >= 5ULL * 1024ULL * 1024ULL * 1024ULL ? "ok"
-                                                                 : "warning",
-                ::workshop::human_readable_size(free_space) + " available");
+            const bool enough = free_space >= 5ULL * 1024ULL * 1024ULL * 1024ULL;
+            add_check("Free disk space", enough ? "ok" : "warning",
+                      ::workshop::human_readable_size(free_space) +
+                          (enough ? " free."
+                                  : " free. Many maps need more than that."));
           }
 
           if (utils::nt::is_wine())
-            add_check("Wine compatibility", "warning",
-                      "Workshop downloads through SteamCMD may be unavailable");
+            add_check("Wine", "warning",
+                      "Workshop downloads through SteamCMD may not work.");
 
           writer.EndArray();
           writer.EndObject();
