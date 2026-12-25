@@ -1,10 +1,13 @@
 #include <std_include.hpp>
 
+#include "command.hpp"
 #include "scheduler.hpp"
+#include "toast.hpp"
 
 #include <game/utils.hpp>
 #include <loader/component_loader.hpp>
 
+#include <trapshack/frame_times.hpp>
 #include <utils/hook.hpp>
 #include <utils/string.hpp>
 
@@ -79,6 +82,45 @@ float size_of(game::EngineDependentDvarMut dvar) {
                           static_cast<int32_t>(std::size(SIZES)) - 1)];
 }
 
+// The "frame_test" command: how smooth the game runs for a while.
+constexpr int32_t TEST_SECONDS = 20;
+constexpr int32_t LONGEST_TEST = 120;
+std::atomic<int32_t> requested_test{0};
+
+void run_frame_test() {
+  using clock = std::chrono::steady_clock;
+  static std::vector<float> times;
+  static clock::time_point last;
+  static clock::time_point end;
+  static bool running = false;
+
+  const clock::time_point now = clock::now();
+  if (const int32_t seconds = requested_test.exchange(0); seconds > 0) {
+    times.clear();
+    last = now;
+    end = now + std::chrono::seconds(seconds);
+    running = true;
+    return;
+  }
+  if (!running) {
+    return;
+  }
+  times.push_back(std::chrono::duration<float, std::milli>(now - last).count());
+  last = now;
+  if (now < end) {
+    return;
+  }
+  running = false;
+  const trapshack::frame_summary result =
+      trapshack::summarize_frames(std::exchange(times, {}));
+  const std::string text = std::format(
+      "{:.0f} fps on average, {:.0f} in the slowest moments, {} stutters",
+      result.average_fps, result.low_fps, result.stutters);
+  printf("Frame test: %s, longest frame %.1f ms\n", text.c_str(),
+         result.worst_ms);
+  toast::info("Frame Test", text);
+}
+
 int32_t measure_fps() {
   using clock = std::chrono::steady_clock;
   static clock::time_point window_start = clock::now();
@@ -127,6 +169,7 @@ void draw_text(const char *text, const float x, const float scale,
 }
 
 void draw_overlay() {
+  run_frame_test();
   const int32_t fps = measure_fps();
   const float screen_scale =
       static_cast<float>(game::r::vidConfig->displayHeight) / VIRTUAL_HEIGHT;
@@ -176,6 +219,15 @@ struct component final : generic_component {
 
     utils::hook::call(game::cl::CL_UpdateScreen_DrawFpsCall.get(),
                       skip_engine_fps);
+    command::add("frame_test", [](const command::params &params) {
+      const int32_t seconds = params.size() > 1
+                                  ? std::clamp(std::atoi(params[1]), 1,
+                                               LONGEST_TEST)
+                                  : TEST_SECONDS;
+      requested_test = seconds;
+      toast::info("Frame Test",
+                  std::format("Keep playing for {} seconds.", seconds));
+    });
     scheduler::loop(update_ping, scheduler::pipeline::main);
     scheduler::loop(draw_overlay, scheduler::pipeline::renderer);
   }

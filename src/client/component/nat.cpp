@@ -732,8 +732,8 @@ void receive_lobby_denied(const game::net::netadr_t &sender,
       parts[1] == "closed"
           ? "Your friend's party is closed. Ask them to open it or invite you."
       : parts[1] == "password"
-          ? "Your friend's party has a different T7 password. Set the same one "
-            "in TrapShack under Settings > Private Match, or ask for an invite."
+          ? "Your friend's party has a different Party Password. Type the same "
+            "one on the Play page of the launcher, or ask for an invite."
           : "That invite has expired. Ask your friend for a new one.";
   scheduler::once([message] { show_error(message); },
                   scheduler::pipeline::main);

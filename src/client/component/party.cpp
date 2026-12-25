@@ -565,7 +565,8 @@ void handle_connect_query_response(const bool success,
   if (!server_net_hash.empty() && server_net_hash != "0" &&
       !steam_transport::steam_id_of(connect_host)) {
     if (!network_password::is_password_set()) {
-      const char *msg = "Server requires a network password.";
+      const char *msg = "This lobby has a Party Password. Type the same one on the Play "
+                        "page of the launcher.";
       printf("Connect failed: %s\n", msg);
       toast::show("Connect failed", msg, "t7_icon_connect_overlays");
       return;
@@ -574,7 +575,8 @@ void handle_connect_query_response(const bool success,
     const std::string client_hash =
         network_password::get_password_hash_string();
     if (client_hash != server_net_hash) {
-      const char *msg = "Network password mismatch.";
+      const char *msg = "The Party Password is different. Type the same one on the Play "
+                        "page of the launcher.";
       printf("Connect failed: %s\n", msg);
       toast::show("Connect failed", msg, "t7_icon_connect_overlays");
       return;

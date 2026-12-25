@@ -1,5 +1,8 @@
 #include <trapshack/config_text.hpp>
+#include <trapshack/crash_report.hpp>
 #include <trapshack/download_offer.hpp>
+#include <trapshack/entity_watch.hpp>
+#include <trapshack/frame_times.hpp>
 #include <trapshack/gamepad_map.hpp>
 #include <trapshack/invite.hpp>
 #include <trapshack/lobby_access.hpp>
@@ -47,6 +50,41 @@ void invites_round_trip() {
   const auto parsed = parse_invite(make_invite(SAMPLE));
   CHECK(parsed && parsed->host_id == SAMPLE.host_id &&
         parsed->token == SAMPLE.token);
+}
+
+void frame_times_are_summarized() {
+  CHECK(summarize_frames({}).average_fps == 0.0f);
+  std::vector<float> times(198, 10.0f);
+  times.push_back(60.0f);
+  times.push_back(40.0f);
+  const frame_summary result = summarize_frames(times);
+  CHECK(result.stutters == 2);
+  CHECK(result.worst_ms == 60.0f);
+  CHECK(result.low_fps == 20.0f);
+  CHECK(result.average_fps > 95.0f && result.average_fps < 97.0f);
+  // A steady 30 fps is slow, but nothing in it stutters.
+  CHECK(summarize_frames(std::vector<float>(100, 33.0f)).stutters == 0);
+}
+
+void reports_have_no_account_name() {
+  CHECK(without_account_name(R"(in C:\Users\Some One\AppData\a.dll now)") ==
+        R"(in C:\Users\...\AppData\a.dll now)");
+  CHECK(without_account_name("c:/users/me/x\nC:\\USERS\\Me") ==
+        "c:/users/.../x\nC:\\USERS\\...");
+  CHECK(without_account_name("D:\\Games\\users.dll") ==
+        "D:\\Games\\users.dll");
+  CHECK(without_account_name("").empty());
+}
+
+void a_full_map_warns_once() {
+  entity_watch watch;
+  CHECK(!watch.update(900));
+  CHECK(watch.update(960));
+  CHECK(!watch.update(1000));
+  CHECK(!watch.update(890));
+  CHECK(!watch.update(970));
+  CHECK(!watch.update(500));
+  CHECK(watch.update(970));
 }
 
 void other_versions_are_reported() {
@@ -855,6 +893,9 @@ int main(const int argc, char **argv) {
     return steam_check();
 
   invites_round_trip();
+  frame_times_are_summarized();
+  a_full_map_warns_once();
+  reports_have_no_account_name();
   other_versions_are_reported();
   bad_invites_are_rejected();
   addresses_are_stable_and_unique();

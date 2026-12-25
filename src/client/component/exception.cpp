@@ -11,6 +11,7 @@
 #include "script_error.hpp"
 
 #include <errhandlingapi.h>
+#include <trapshack/crash_report.hpp>
 #include <utils/compression.hpp>
 #include <utils/hook.hpp>
 #include <utils/io.hpp>
@@ -370,39 +371,88 @@ std::string describe_crash() {
 }
 
 std::string crash_reason() {
-  std::string reason = std::format("The game crashed: {}.{}", describe_crash(),
-                                   exception_data.scripts);
-  if (!exception_data.culprit.empty()) {
-    reason += "\n\n" + exception_data.culprit;
-  } else if (exception_data.scripts.empty()) {
-    reason += "\n\nThe cause could not be determined from the crash itself. "
-              "If it keeps happening: verify the game files in Steam, update "
-              "your graphics driver, disable overlays (Steam, Discord, MSI "
-              "Afterburner/RTSS) and remove CPU/GPU/RAM overclocks.";
+  std::string reason = exception_data.culprit;
+  if (!exception_data.scripts.empty()) {
+    reason += (reason.empty() ? "" : "\n\n") +
+              exception_data.scripts.substr(
+                  exception_data.scripts.find_first_not_of(" \n"));
+  }
+  if (reason.empty()) {
+    reason = "This can happen once without a reason. If it keeps happening:\n"
+             "- Open TrapShack, Settings, Fix a Problem and press "
+             "Verify game files.\n"
+             "- Update your graphics driver.\n"
+             "- Turn off overlays (Steam, Discord, Afterburner) and any "
+             "overclock.";
   }
   return error_help::strip_colors(reason);
 }
 
-bool ask_restart(const std::string &text,
+constexpr int32_t RESTART_BUTTON = 100;
+constexpr int32_t CLOSE_BUTTON = 101;
+constexpr int32_t COPY_BUTTON = 102;
+
+bool copy_text(const std::wstring &text) {
+  if (!OpenClipboard(nullptr)) {
+    return false;
+  }
+  bool copied = false;
+  const size_t size = (text.size() + 1) * sizeof(wchar_t);
+  if (const HGLOBAL memory = GlobalAlloc(GMEM_MOVEABLE, size)) {
+    if (void *target = GlobalLock(memory)) {
+      std::memcpy(target, text.c_str(), size);
+      GlobalUnlock(memory);
+      copied = EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, memory);
+    }
+    if (!copied) {
+      GlobalFree(memory);
+    }
+  }
+  CloseClipboard();
+  return copied;
+}
+
+HRESULT CALLBACK on_dialog_event(const HWND window, const UINT event,
+                                 const WPARAM value, LPARAM,
+                                 const LONG_PTR report) {
+  if (event == TDN_HYPERLINK_CLICKED) {
+    ShellExecuteW(window, L"open",
+                  (game::get_appdata_path() / "minidumps").c_str(), nullptr,
+                  nullptr, SW_SHOWNORMAL);
+  } else if (event == TDN_BUTTON_CLICKED && value == COPY_BUTTON) {
+    const bool copied =
+        copy_text(*reinterpret_cast<const std::wstring *>(report));
+    SendMessageW(window, TDM_SET_ELEMENT_TEXT, TDE_FOOTER,
+                 reinterpret_cast<LPARAM>(
+                     copied ? L"Copied. Paste it in a message to whoever gave "
+                              L"you TrapShack."
+                            : L"Another program is using the clipboard. Try "
+                              L"again."));
+    return S_FALSE; // the window stays open
+  }
+  return S_OK;
+}
+
+bool ask_restart(const std::string &text, const std::string &details = {},
                  const wchar_t *headline = L"The game crashed.") {
-  constexpr int32_t RESTART_BUTTON = 100;
-  constexpr int32_t CLOSE_BUTTON = 101;
   const TASKDIALOG_BUTTON buttons[] = {
       {.nButtonID = RESTART_BUTTON,
        .pszButtonText = L"Restart game\nClose the game and start it again."},
+      {.nButtonID = COPY_BUTTON,
+       .pszButtonText = L"Copy report\nTo send to whoever gave you TrapShack. "
+                        L"It has no names or passwords in it."},
       {.nButtonID = CLOSE_BUTTON, .pszButtonText = L"Close game"},
   };
-  constexpr std::string_view REPEATED_HEADLINE = "The game crashed: ";
-  std::string body = text;
-  if (body.starts_with(REPEATED_HEADLINE)) {
-    body.erase(0, REPEATED_HEADLINE.size());
-    body[0] = static_cast<char>(std::toupper(body[0]));
-  }
-  const std::wstring content = utils::string::convert(body);
+  const std::wstring content = utils::string::convert(text);
+  const std::wstring technical = utils::string::convert(details);
+  const std::wstring report =
+      utils::string::convert(trapshack::without_account_name(
+          std::format("TrapShack {}\r\n{}\r\n{}", VERSION, text, details)));
 
   TASKDIALOGCONFIG config{};
   config.cbSize = sizeof(config);
-  config.dwFlags = TDF_USE_COMMAND_LINKS | TDF_SIZE_TO_CONTENT;
+  config.dwFlags = TDF_USE_COMMAND_LINKS | TDF_SIZE_TO_CONTENT |
+                   TDF_ENABLE_HYPERLINKS;
   config.pszWindowTitle = L"TrapShack error";
   config.pszMainIcon = TD_ERROR_ICON;
   config.pszMainInstruction = headline;
@@ -410,6 +460,14 @@ bool ask_restart(const std::string &text,
   config.pButtons = buttons;
   config.cButtons = static_cast<UINT>(std::size(buttons));
   config.nDefaultButton = RESTART_BUTTON;
+  if (!technical.empty()) {
+    config.pszExpandedInformation = technical.c_str();
+    config.pszCollapsedControlText = L"Details";
+    config.pszExpandedControlText = L"Details";
+  }
+  config.pszFooter = L"<a>Open the folder with the crash files</a>";
+  config.pfCallback = on_dialog_event;
+  config.lpCallbackData = reinterpret_cast<LONG_PTR>(&report);
 
   int32_t pressed = CLOSE_BUTTON;
   return SUCCEEDED(TaskDialogIndirect(&config, &pressed, nullptr, nullptr)) &&
@@ -417,26 +475,20 @@ bool ask_restart(const std::string &text,
 }
 
 void display_error_dialog() {
-  const std::string minidumps_out =
-      (game::get_appdata_path() / "minidumps").string();
-  const std::string error_str =
-      std::format("{}\n\nDetails: {} (0x{:08X}) at {:p} on the {} thread.\n\n"
-                  "Crash dump saved in:\n{}",
-                  crash_reason(), get_exception_string(exception_data.code),
-                  exception_data.code, game::derelocate(exception_data.address),
-                  thread_role(), minidumps_out);
+  const std::string details = std::format(
+      "{}.\n{} (0x{:08X}) at {:p} on the {} thread.",
+      error_help::strip_colors(describe_crash()),
+      get_exception_string(exception_data.code), exception_data.code,
+      game::derelocate(exception_data.address), thread_role());
 
   utils::thread::suspend_other_threads();
   show_mouse_cursor();
 
   if (game::quiet_crash() || game::is_headless()) {
-    game::show_error(error_str, "TrapShack error");
+    game::show_error("The game crashed. " + crash_reason() + "\n\n" + details, "TrapShack error");
     utils::thread::terminate_other_threads(exception_data.code);
-  } else if (ask_restart(error_str)) {
+  } else if (ask_restart(crash_reason(), details)) {
     restart_game();
-  } else {
-    ShellExecuteA(nullptr, "open", minidumps_out.c_str(), nullptr, nullptr,
-                  SW_SHOWNORMAL);
   }
 
   TerminateProcess(GetCurrentProcess(), exception_data.code);
@@ -681,8 +733,8 @@ std::string find_culprit(const std::vector<resolved_frame> &frames) {
   if (crashed.get_ptr() == own.get_ptr()) {
     return "This is a bug in the TrapShack client, not a problem with your PC "
            "or "
-           "game files.\nFix: Send the crash dump to whoever gave you "
-           "TrapShack.";
+           "game files.\nFix: Press Copy report and send it to whoever gave "
+           "you TrapShack.";
   }
 
   std::vector<const void *> addresses{exception_data.address};
@@ -887,7 +939,7 @@ void show_fatal_error(const std::string &message) {
             error_help::strip_colors(message) +
                 "\n\nIf this keeps happening, restart your PC and verify "
                 "the game files in TrapShack.",
-            L"The game hit an error and has to close.")) {
+            {}, L"The game hit an error and has to close.")) {
       restart_game();
     }
   }
