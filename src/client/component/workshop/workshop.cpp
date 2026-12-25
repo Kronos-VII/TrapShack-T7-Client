@@ -1122,8 +1122,7 @@ bool start_fastdl(game::ZoneType zoneType, const std::string_view &name,
             imgui_overlay::show_confirmation(
                 "Download Complete",
                 title +
-                    " downloaded successfully!\n\nDo you want to connect to "
-                    "the server?",
+                    " is ready.\n\nJoin your friend now?",
                 [reconnect] {
                   game::cbuf::Cbuf_AddText(
                       game::LOCAL_CLIENT_0,
@@ -1218,7 +1217,7 @@ bool check_valid_usermap_id(const std::string_view &mapname,
                   utils::string::va(
                       "Missing usermap: %s\n\nThis server did not provide "
                       "FastDL\n\nSubscribe on Steam "
-                      "Workshop, or ask the server to set sv_wwwBaseURL.",
+                      "Workshop, or ask the host to send it to you.",
                       name_copy.c_str()));
             },
             scheduler::pipeline::main);

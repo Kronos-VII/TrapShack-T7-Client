@@ -168,7 +168,7 @@ void Com_Error_GameSettings(const char *file, const int32_t line,
                             const game::errorParm code, const char *fmt) {
   Com_Error_Explained(
       file, line, code,
-      "^1The game settings could not be received from the server while "
+      "^1The game settings could not be received from the host while "
       "connecting. This is a connection or server problem, not a problem "
       "with your game files.\n^3Fix: ^7Try connecting again or join a "
       "different server.",
@@ -201,22 +201,22 @@ constexpr char HELP_MISSING_SCRIPT_FUNCTION[] =
     "re-download the map and mods, and only combine mods made to work "
     "together.";
 constexpr char HELP_GAME_MISMATCH[] =
-    "^1Your game and the server are not running the same mod or "
-    "version.\n^3Fix: ^7Load the same mod as the server (or none), and make "
+    "^1Your game and the host are not running the same mod or "
+    "version.\n^3Fix: ^7Load the same mod as the host (or none), and make "
     "sure both are up to date.";
 constexpr char HELP_CONFIGSTRING_MISMATCH[] =
-    "^1Your game and the server disagree about the match data (models, "
-    "effects or settings).\n^3Fix: ^7Your game and the server are probably "
+    "^1Your game and the host disagree about the match data (models, "
+    "effects or settings).\n^3Fix: ^7Your game and the host are probably "
     "not on the same TrapShack version or mod files. Update TrapShack, load "
     "the same "
-    "mod as the server, or join another server.";
+    "mod as the host, or join another game.";
 constexpr char HELP_RELIABLE_CYCLED_OUT[] =
-    "^1The server sent updates faster than your game could confirm them, so "
+    "^1The host sent updates faster than your game could confirm them, so "
     "the connection fell out of sync.\n^3Fix: ^7This is usually a lag spike or "
     "a server script/mod sending too many updates at once. Join again. If it "
-    "keeps happening on this server, the server or its mods are the cause.";
+    "keeps happening with this host, the host's game or its mods are the cause.";
 constexpr char HELP_MISSING_MAP[] =
-    "^1You do not have the map this server is running.\n^3Fix: ^7Download it "
+    "^1You do not have the map the host is playing.\n^3Fix: ^7Download it "
     "from the Steam Workshop or the launcher's Workshop tab, then join again.";
 constexpr char HELP_MISSING_MOD[] =
     "^1This server uses a mod you do not have installed.\n^3Fix: ^7Download it "
@@ -263,9 +263,9 @@ void hook_calls(const std::initializer_list<uintptr_t> sites, Stub *stub) {
 
 std::string explain_server_timeout() {
   if (!getinfo::is_host()) {
-    return "^1The server stopped sending updates to your game.\n^3Fix: ^7The "
-           "server froze or crashed, or your connection dropped. Check your "
-           "internet connection and join again, or try another server.";
+    return "^1The host's game stopped answering.\n^3Fix: ^7Their game froze or "
+           "closed, or a connection dropped. Check your internet, then join "
+           "again from your friends list.";
   }
   using namespace game::scr;
   std::unordered_map<std::string, int32_t> seen;
@@ -417,7 +417,7 @@ void Com_Error_ServerDisconnected(const char *file, const int32_t line,
     const std::string report = std::exchange(clientfield_report, {});
     Com_Error_Explained(
         file, line, code,
-        "^1Your game and the server scripts register different clientfields:"
+        "^1Your game and the host's scripts register different clientfields:"
         "\n^7" +
             report +
             "^3Fix: ^7Remove or update the script that is replaced or only "
@@ -429,15 +429,15 @@ void Com_Error_ServerDisconnected(const char *file, const int32_t line,
   if (text.ends_with(" 57475")) {
     Com_Error_Explained(
         file, line, code,
-        "^1The server rejected your player stats.\n^3Fix: ^7Your saved stats "
-        "do not match what the server expects. Join again; if it keeps "
+        "^1The host rejected your player stats.\n^3Fix: ^7Your saved stats "
+        "do not match what the host expects. Join again; if it keeps "
         "happening, reset your stats for this mode in Stats settings.",
         fmt, message);
     return;
   }
   if (text.ends_with(" 746")) {
     Com_Error_Explained(file, line, code,
-                        "^1The server rejected your clan tag.\n^3Fix: ^7Change "
+                        "^1The host rejected your clan tag.\n^3Fix: ^7Change "
                         "or clear your clan tag, then join again.",
                         fmt, message);
     return;
@@ -453,13 +453,13 @@ void Com_Error_MissingBsp(const char *file, const int32_t line,
     Com_Error_Explained(
         file, line, code,
         std::filesystem::exists(std::format("zone/{}.ff", name))
-            ? std::format("^1The server changed to '{}' while you were "
+            ? std::format("^1The host changed to '{}' while you were "
                           "joining, so your game loaded the wrong map.\n^3Fix: "
-                          "^7Join the server again.",
+                          "^7Join the host again.",
                           name)
             : std::format("^1You don't have the map '{}' installed.\n^3Fix: "
                           "^7Install the DLC or Workshop map it comes from, or "
-                          "join another server.",
+                          "join another game.",
                           name),
         fmt, map);
     return;

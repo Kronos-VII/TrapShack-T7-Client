@@ -6,7 +6,6 @@
 #include <game/ui_scripting/execution.hpp>
 #include <loader/component_loader.hpp>
 
-#include <utils/string.hpp>
 
 namespace toast {
 using namespace game::lua::hks;
@@ -76,14 +75,18 @@ void show_as(const std::string &state, const std::string &title,
   const auto escaped_description = escape_lua_string(description);
   const auto escaped_icon = escape_lua_string(icon);
 
-  const std::string code = utils::string::va(
+  // Ours wraps long texts. Rewards keep the look of the game.
+  const std::string code = std::format(
+      "local state, title, description, icon = \"{}\", \"{}\", \"{}\", "
+      "\"{}\"\n"
       "pcall(function()\n"
-      "  if CoD and CoD.OverlayUtility and CoD.OverlayUtility.ShowToast then\n"
-      "    CoD.OverlayUtility.ShowToast(\"%s\", \"%s\", \"%s\", \"%s\")\n"
+      "  if state == \"Invite\" and CoD.TrapShackNote then\n"
+      "    CoD.TrapShackNote(title, description, icon)\n"
+      "  elseif CoD.OverlayUtility and CoD.OverlayUtility.ShowToast then\n"
+      "    CoD.OverlayUtility.ShowToast(state, title, description, icon)\n"
       "  end\n"
       "end)\n",
-      escaped_state.c_str(), escaped_title.c_str(), escaped_description.c_str(),
-      escaped_icon.c_str());
+      escaped_state, escaped_title, escaped_description, escaped_icon);
 
   scheduler::once([code] { execute_lua(code); }, scheduler::pipeline::main);
 }

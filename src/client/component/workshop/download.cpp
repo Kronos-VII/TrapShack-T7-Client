@@ -179,8 +179,7 @@ download_result run_download(const std::string_view &id, game::ZoneType type,
           if (!reconnect.empty() && !more) {
             imgui_overlay::show_confirmation(
                 "Download Complete",
-                title + " downloaded successfully!\n\nDo you want to connect "
-                        "to the server?",
+                title + " is ready.\n\nJoin your friend now?",
                 [reconnect] {
                   game::cbuf::Cbuf_AddText(
                       game::LOCAL_CLIENT_0,

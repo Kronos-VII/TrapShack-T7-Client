@@ -475,7 +475,8 @@ void connect_in_mode(const game::net::netadr_t &addr, const game::eModes mode,
     }
     nat::join_match_lobby(addr, lobby == "party" ? [] {
       printf("Connect failed: Could not join their party.\n");
-      toast::show("Connect failed", "Could not join their party",
+      toast::show("Could not join",
+                  "Their party may be full or closed. Ask for a new invite.",
                   "t7_icon_connect_overlays");
     } : std::function<void()>(connect_direct));
   };
@@ -499,11 +500,20 @@ void connect_in_mode(const game::net::netadr_t &addr, const game::eModes mode,
           return scheduler::COND_CONTINUE;
         }
         printf("Connect failed: Could not switch to the server's game mode.\n");
-        toast::show("Connect failed", "Could not switch to the server's mode",
+        toast::show("Could not join",
+                    "The game did not open the right mode. Open it yourself, "
+                    "then join again.",
                     "t7_icon_connect_overlays");
         return scheduler::COND_END;
       },
       scheduler::pipeline::main, 250ms);
+}
+
+// The two games do not understand each other.
+void show_other_version() {
+  toast::show("Different versions",
+              "Update TrapShack on both PCs, then join again.",
+              "t7_icon_connect_overlays");
 }
 
 void handle_connect_query_response(const bool success,
@@ -515,10 +525,8 @@ void handle_connect_query_response(const bool success,
         "No response from server %u.%u.%u.%u:%hu", target.ipv4.a, target.ipv4.b,
         target.ipv4.c, target.ipv4.d, target.port);
     printf("Connect failed: %s\n", msg.c_str());
-    toast::show("Connect failed",
-                utils::string::va("No response. The match may have ended, or "
-                                  "a firewall is blocking UDP port %hu.",
-                                  target.port),
+    toast::show("Could not join",
+                "Your friend's game does not answer. The match may be over.",
                 "t7_icon_connect_overlays");
     return;
   }
@@ -537,25 +545,22 @@ void handle_connect_query_response(const bool success,
   }
 
   if (atoi(info.get("protocol").data()) != PROTOCOL) {
-    const char *msg = "Invalid protocol.";
-    printf("Connect failed: %s\n", msg);
-    toast::show("Connect failed", msg, "t7_icon_connect_overlays");
+    printf("Connect failed: Invalid protocol.\n");
+    show_other_version();
     return;
   }
 
   const int32_t sub_protocol = atoi(info.get("sub_protocol").data());
   if (sub_protocol != SUB_PROTOCOL && sub_protocol != (SUB_PROTOCOL - 1)) {
-    const char *msg = "Invalid sub-protocol.";
-    printf("Connect failed: %s\n", msg);
-    toast::show("Connect failed", msg, "t7_icon_connect_overlays");
+    printf("Connect failed: Invalid sub-protocol.\n");
+    show_other_version();
     return;
   }
 
   const std::string gamename = info.get("gamename");
   if (gamename != "T7"s) {
-    const char *msg = "Invalid gamename.";
-    printf("Connect failed: %s\n", msg);
-    toast::show("Connect failed", msg, "t7_icon_connect_overlays");
+    printf("Connect failed: Invalid gamename.\n");
+    show_other_version();
     return;
   }
 
@@ -568,7 +573,7 @@ void handle_connect_query_response(const bool success,
       const char *msg = "This lobby has a Party Password. Type the same one on the Play "
                         "page of the launcher.";
       printf("Connect failed: %s\n", msg);
-      toast::show("Connect failed", msg, "t7_icon_connect_overlays");
+      toast::show("Could not join", msg, "t7_icon_connect_overlays");
       return;
     }
 
@@ -578,7 +583,7 @@ void handle_connect_query_response(const bool success,
       const char *msg = "The Party Password is different. Type the same one on the Play "
                         "page of the launcher.";
       printf("Connect failed: %s\n", msg);
-      toast::show("Connect failed", msg, "t7_icon_connect_overlays");
+      toast::show("Could not join", msg, "t7_icon_connect_overlays");
       return;
     }
   } else if (network_password::is_password_set()) {
@@ -600,17 +605,15 @@ void handle_connect_query_response(const bool success,
     return;
   }
   if (mapname.empty()) {
-    const char *msg = "Invalid map.";
-    printf("Connect failed: %s\n", msg);
-    toast::show("Connect failed", msg, "t7_icon_connect_overlays");
+    printf("Connect failed: Invalid map.\n");
+    show_other_version();
     return;
   }
 
   const std::string gametype = info.get("gametype");
   if (gametype.empty()) {
-    const char *msg = "Invalid gametype.";
-    printf("Connect failed: %s\n", msg);
-    toast::show("Connect failed", msg, "t7_icon_connect_overlays");
+    printf("Connect failed: Invalid gametype.\n");
+    show_other_version();
     return;
   }
 
@@ -647,7 +650,8 @@ void handle_connect_query_response(const bool success,
               "Missing or invalid workshop/map dependencies for server %s.",
               addr_str.c_str());
           printf("Connect failed: %s\n", msg);
-          toast::show("Connect failed", "Missing workshop/map dependencies",
+          toast::show("Could not join yet",
+                      "You do not have this map or mod.",
                       "t7_icon_connect_overlays");
           // Save download reconnect
           workshop::set_pending_download_reconnect(addr_str);
@@ -677,17 +681,18 @@ void connect_stub(const char *address) {
     if (const auto friend_id =
             is_loopback ? 0 : friends::find_browser_route(address_copy)) {
       if (!nat::rejoin_friend(friend_id)) {
-        friend_unavailable("No joinable match was found");
+        friend_unavailable("They have no match or party you can join");
       }
       return;
     }
 
     if (address_copy == "0.0.0.0" || address_copy.starts_with("0.0.0.0:")) {
-      friend_unavailable("Friend is offline or their party is closed");
+      friend_unavailable("They are offline or their party is closed");
       return;
     }
 
-    toast::show("Connecting", address_copy, "t7_icon_connect_overlays");
+    toast::show("Joining", "Looking for the match...",
+                "t7_icon_connect_overlays");
 
     const network::resolvedAddrCallback_t resolve_cb =
         [address_copy](game::net::netadr_t target) -> void {
@@ -696,7 +701,7 @@ void connect_stub(const char *address) {
             if (target.type == game::net::netadrtype_t::BAD) {
               printf("Connect failed: invalid address \"%s\"\n",
                      address_copy.c_str());
-              toast::show("Connect failed", "Invalid address",
+              toast::show("Could not join", "This address does not exist.",
                           "t7_icon_connect_overlays");
               return;
             }
@@ -706,7 +711,7 @@ void connect_stub(const char *address) {
               printf("Connect failed: Friend is offline or their party is "
                      "closed\n");
               toast::show("Friend unavailable",
-                          "Friend is offline or their party is closed",
+                          "They are offline or their party is closed",
                           "t7_icon_connect_overlays");
               return;
             }
