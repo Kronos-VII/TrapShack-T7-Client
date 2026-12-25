@@ -382,6 +382,9 @@
     setting: getSetting,
     setSetting: setSetting,
     filterLibrary: filterLibrary,
+    library: function () {
+      return modsItemsCache;
+    },
     toast: function (title, body) {
       showMessage(title, body);
     },
@@ -2008,6 +2011,7 @@
 
   function finishModsRefresh(items) {
     modsItemsCache = items;
+    document.dispatchEvent(new CustomEvent("t7-library"));
     modsInitialized = true;
     renderModsPage();
     setLibraryRefreshing(false);
@@ -2665,7 +2669,28 @@
     verifyStartBtn.onclick = startVerify;
   })();
 
+  // Workshop maps do not load while mods are off.
+  window.T7.playMap = function (map, fromWorkshop) {
+    var safe = document.querySelector(
+      '.launch-option-card[data-option="safe-mode"]'
+    );
+    if (fromWorkshop && safe.classList.contains("active")) {
+      showConfirm(
+        "Turn on mods?",
+        "This map comes from the Workshop and needs mods to be on.",
+        function () {
+          safe.click();
+          play(map);
+        }
+      );
+      return;
+    }
+    play(map);
+  };
   document.getElementById("playBtn").onclick = function () {
+    play("");
+  };
+  function play(map) {
     try {
       var opts = window.getSelectedLaunchOption();
       // Joining a friend decides the mode by itself.
@@ -2683,7 +2708,8 @@
           window.getPlayerName(),
           opts,
           mode,
-          invites
+          invites,
+          map
         );
         if (result === "error") window.T7.launchFailed();
       };
@@ -2704,9 +2730,9 @@
       }
 
       window.T7.launching();
-      getExternal().runGame(window.getPlayerName(), opts, mode, invites);
+      getExternal().runGame(window.getPlayerName(), opts, mode, invites, map);
     } catch (e) {}
-  };
+  }
 
   function setupPathBtn(btnId, pathDisplayIds) {
     var btn = document.getElementById(btnId);

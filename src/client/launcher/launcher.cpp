@@ -909,6 +909,7 @@ std::uint64_t get_folder_mtime_epoch(const std::filesystem::path &folder) {
 struct mod_item_info {
   std::string name;
   std::string folder;
+  std::string internal_name; // what the game calls it
   std::string type;
   std::string id;
   std::string image;
@@ -963,6 +964,8 @@ bool try_parse_workshop_json(const std::filesystem::path &dir,
     else
       item.name += title[i];
   }
+  if (doc["FolderName"].IsString())
+    item.internal_name = doc["FolderName"].GetString();
   if (doc.HasMember("Type") && doc["Type"].IsString()) {
     item.type = utils::string::to_lower(doc["Type"].GetString()) == "map"
                     ? "map"
@@ -998,6 +1001,7 @@ std::string workshop_list_json() {
     }
     mod_item_info item;
     item.folder = utils::io::path_text(dir.filename());
+    item.internal_name = item.folder;
     item.type = type;
     item.dir_path = dir;
     if (from_steam) {
@@ -1063,6 +1067,8 @@ std::string workshop_list_json() {
     w.String(it.name.c_str());
     w.Key("folder");
     w.String(it.folder.c_str());
+    w.Key("internalName");
+    w.String(it.internal_name.c_str());
     w.Key("type");
     w.String(it.type.c_str());
     w.Key("id");
@@ -1407,6 +1413,13 @@ bool is_game_process_running() {
 
   CloseHandle(snap);
   return false;
+}
+
+std::string text_at(const std::vector<html_argument> &params,
+                    const size_t index) {
+  return index < params.size() && params[index].is_string()
+             ? params[index].get_string()
+             : "";
 }
 
 bool is_web_or_steam_link(const std::string &url) {
@@ -2088,6 +2101,13 @@ bool run() {
           if (name.empty())
             name = "Unknown Soldier";
           return page_text(name);
+        });
+
+    // Nobody has picked a name or started the game here yet.
+    window.get_html_frame()->register_callback(
+        "isNewPlayer",
+        [](const std::vector<html_argument> & /*params*/) -> CComVariant {
+          return CComVariant(!utils::properties::load("playerName"));
         });
 
     window.get_html_frame()->register_callback(
@@ -2813,12 +2833,8 @@ bool run() {
             utils::string::trim(option_list);
           }
           utils::properties::store("launchOptions", option_list);
-          start_mode::set(params.size() >= 3 && params[2].is_string()
-                              ? params[2].get_string()
-                              : "");
-          nat::invite_after_start(params.size() >= 4 && params[3].is_string()
-                                      ? params[3].get_string()
-                                      : "");
+          start_mode::set(text_at(params, 2), text_at(params, 4));
+          nat::invite_after_start(text_at(params, 3));
 
           std::vector<std::string> opts;
           if (!option_list.empty()) {
@@ -2869,12 +2885,8 @@ bool run() {
           }
 
           utils::properties::store("launchOptions", option_list);
-          start_mode::set(params.size() >= 3 && params[2].is_string()
-                              ? params[2].get_string()
-                              : "");
-          nat::invite_after_start(params.size() >= 4 && params[3].is_string()
-                                      ? params[3].get_string()
-                                      : "");
+          start_mode::set(text_at(params, 2), text_at(params, 4));
+          nat::invite_after_start(text_at(params, 3));
 
           launch_options->clear();
           if (!option_list.empty()) {

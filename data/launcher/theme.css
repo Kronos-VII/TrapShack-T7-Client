@@ -1308,7 +1308,8 @@ select option {
   color: #c3c3c8;
 }
 .quick-row .settings-input {
-  width: 12rem;
+  width: 10rem;
+  margin-left: -1rem;
 }
 /* The home page is always in view, so the password only shows on a click. */
 #homeNetPassword:not(:focus):not(:placeholder-shown) {
@@ -1703,6 +1704,25 @@ button.quick-row:hover strong {
   height: 3.8rem;
   color: #d8d8dc;
   stroke-width: 1.55;
+}
+.shortcut img {
+  flex: none;
+  width: 8.4rem;
+  height: 4.8rem;
+  margin-left: -1.6rem;
+  border-radius: var(--r-m);
+  object-fit: cover;
+}
+.shortcut img + span {
+  margin-left: -1.2rem;
+}
+.shortcut strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shortcut:disabled {
+  opacity: 0.5;
 }
 .shortcut .i:last-child {
   width: 2.3rem;
@@ -3506,6 +3526,95 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
 .workshop-modal-footer .btn {
   min-width: 11rem;
 }
+.welcome-popup {
+  width: min(62rem, 100%);
+  text-align: center;
+}
+.welcome-popup .t7 {
+  width: 9rem;
+  height: 9rem;
+}
+.welcome-popup h3 {
+  margin: 0.8rem 0 0.2rem;
+  font-size: 2.6rem;
+  line-height: 3.2rem;
+  font-weight: 600;
+}
+.welcome-steps {
+  margin-top: 2rem;
+  list-style: none;
+  text-align: left;
+}
+.welcome-steps li {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  min-height: 7.4rem;
+  border-top: 1px solid var(--line-soft);
+}
+.welcome-steps div {
+  flex: 1;
+  min-width: 0;
+}
+.welcome-steps strong,
+.welcome-steps div span {
+  display: block;
+}
+.welcome-steps strong {
+  font-size: 1.75rem;
+  line-height: 2.3rem;
+  font-weight: 500;
+}
+.welcome-steps div span {
+  font-size: 1.5rem;
+  line-height: 2rem;
+  color: #c3c3c8;
+}
+.welcome-steps .btn {
+  min-width: 13rem;
+}
+.welcome-steps .settings-input {
+  width: 19rem;
+}
+.welcome-steps li:not(.is-done) .ring {
+  border-color: #4a4c55;
+}
+.welcome-steps li:not(.is-done) .ring .i {
+  visibility: hidden;
+}
+.guide-popup {
+  width: min(78rem, 100%);
+}
+.guide-ways {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.6rem;
+  margin: 1.8rem 0;
+}
+.guide-ways section {
+  padding: 1.5rem 1.8rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r-l);
+  background: #101115;
+}
+.guide-ways h4 {
+  margin-bottom: 0.8rem;
+  font-size: 1.8rem;
+  font-weight: 600;
+}
+.guide-ways ol {
+  padding-left: 2rem;
+}
+.guide-ways li {
+  margin-top: 0.7rem;
+}
+.guide-ways li::marker {
+  color: var(--red-bright);
+  font-weight: 700;
+}
+.guide-note {
+  color: #b9b9bf;
+}
 .confirm-item-list {
   max-height: 26rem;
   margin-top: 1.2rem;
@@ -3906,8 +4015,11 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   width: auto;
   flex: 1;
 }
-.is-small .ready {
+.is-small .ready:not(.is-off) {
   display: none;
+}
+.is-small .play-row {
+  gap: 2rem;
 }
 
 /* ── Motion ── */

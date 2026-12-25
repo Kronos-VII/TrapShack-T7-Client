@@ -49,7 +49,9 @@ void draw_branding() {
       const std::string mod(game::ugc::active_mod->title,
                             strnlen(game::ugc::active_mod->title,
                                     sizeof(game::ugc::active_mod->title)));
-      text = "Mod: " + mod.substr(0, 40) + "   " + text;
+      // The game loads this one by itself for every Workshop map.
+      if (mod != "usermaps")
+        text = "Mod: " + mod.substr(0, 40) + "   " + text;
     }
     x = width / 2 + 900 * unit -
         static_cast<float>(game::render::R_TextWidth(

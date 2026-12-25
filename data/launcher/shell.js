@@ -326,12 +326,6 @@
   });
   document.addEventListener("t7-options", showOptions);
   showOptions();
-  $("launchArgsBtn").onclick = function () {
-    T7.setPage("settings");
-    document.querySelector('.settings-tab[data-stab="general"]').click();
-    $("settingsLaunchArgs").focus();
-  };
-
   /* ── Look ── */
   var speed = $("settingsAnimSpeed");
   function showSpeed() {
@@ -482,9 +476,18 @@
     $("readyDetail").textContent = missing
       ? "Install it in Steam"
       : looked && !installed
-        ? "Choose its folder in Settings"
+        ? "Show TrapShack where it is"
         : "Black Ops III (Steam)";
     setIcon($("readyState"), ok || !looked ? "i-check" : "i-alert");
+    var fix = $("readyFix");
+    fix.hidden = gameRunning || busy || !looked || !!ok;
+    fix.textContent = missing ? "Open Steam" : "Choose Folder";
+    fix.onclick = function () {
+      if (missing) openUrl("steam://nav/games/details/311210");
+      else $("setPathBtn").click();
+    };
+    renderRecent();
+    renderWelcome();
     setIcon($("installState"), installed ? "i-check" : "i-alert");
     $("installState").classList.toggle("is-off", !installed);
     $("installTitle").textContent = installed
@@ -1133,6 +1136,7 @@
       missing: "Steam Missing",
     }[steamView()];
     if (current.myName) nameInput.placeholder = current.myName;
+    renderWelcome();
   }
   function announceParties() {
     var open = {};
@@ -1460,6 +1464,197 @@
     if (page === "records" && !document.hidden) showRecords();
   }, 5000);
 
+  /* ── Jump back in: maps to start with one click ── */
+  // Everybody with the game has these.
+  var FIRST_MAPS = ["zm_zod", "mp_sector", "mp_havoc", "mp_spire"];
+  function modeOf(map) {
+    var mode = map.slice(0, 2);
+    return map[2] === "_" && (mode === "zm" || mode === "mp") ? mode : "";
+  }
+  T7.modeOf = modeOf;
+  function recentMaps() {
+    var workshop = {};
+    T7.library().forEach(function (item) {
+      if (item.type === "map" && modeOf(item.internalName || ""))
+        workshop[item.internalName] = item;
+    });
+    var picks = [];
+    function add(map, title, detail) {
+      if (
+        picks.length >= 4 ||
+        !(MAPS[map] || workshop[map]) ||
+        (installed && !installed[modeOf(map)]) ||
+        picks.some(function (pick) {
+          return pick.map === map;
+        })
+      )
+        return;
+      picks.push({
+        map: map,
+        title: (workshop[map] && workshop[map].name) || title || mapName(map),
+        detail: detail,
+        item: workshop[map],
+      });
+    }
+    var records = readJson(ask("zombieRecords") || "");
+    (records.recent || []).forEach(function (match) {
+      add(
+        match.map,
+        match.title,
+        "Round " +
+          match.round +
+          ", " +
+          matchDay(match.started).replace(/^[TY].*day$/, function (day) {
+            return day.toLowerCase();
+          })
+      );
+    });
+    Object.keys(workshop).forEach(function (map) {
+      add(map, "", "From your library");
+    });
+    FIRST_MAPS.forEach(function (map) {
+      add(map, "", MODES[modeOf(map)]);
+    });
+    return picks;
+  }
+  var shownRecent = "";
+  function renderRecent() {
+    var off = gameRunning || Date.now() < starting;
+    var maps = recentMaps();
+    var state = JSON.stringify([off, maps]);
+    // Building them again would take the focus away.
+    if (state === shownRecent) return;
+    shownRecent = state;
+    $("recentMaps").replaceChildren.apply(
+      $("recentMaps"),
+      maps.map(function (pick) {
+        var node = button("shortcut", modeOf(pick.map) === "zm" ? "skull" : "crosshair");
+        if (pick.item && pick.item.image) {
+          var image = el("img");
+          image.alt = "";
+          image.onerror = function () {
+            image.remove();
+          };
+          image.src = pick.item.image;
+          node.firstElementChild.replaceWith(image);
+        }
+        var text = el("span");
+        text.append(el("strong", "", pick.title), el("span", "", pick.detail));
+        node.append(text);
+        node.insertAdjacentHTML("beforeend", T7.icon("play"));
+        node.title = "Play " + pick.title;
+        node.disabled = off;
+        node.onclick = function () {
+          selectMode(modeOf(pick.map));
+          T7.playMap(pick.map, !!pick.item);
+        };
+        return node;
+      })
+    );
+  }
+  document.addEventListener("t7-library", renderRecent);
+  document.addEventListener("t7-page", renderRecent);
+
+  /* ── The first start, and the guide ── */
+  function popup(id, open) {
+    $(id).classList.toggle("active", open);
+  }
+  function step(id, done, text, label, run) {
+    var node = $(id);
+    node.classList.toggle("is-done", done);
+    node.querySelector(":scope > div span").textContent = text;
+    var act = node.querySelector("button");
+    act.hidden = !label;
+    act.textContent = label || "";
+    act.onclick = run;
+  }
+  function renderWelcome() {
+    if (!$("welcomePopup").classList.contains("active")) return;
+    step(
+      "welcomeGame",
+      !!installed,
+      installed ? "Found on this PC." : looked ? "Show TrapShack where it is installed." : "Looking for it.",
+      looked && !installed ? "Choose Folder" : "",
+      function () {
+        $("setPathBtn").click();
+      }
+    );
+    var view = steamView();
+    var waiting = view === "opening" || view === "connecting";
+    step(
+      "welcomeSteam",
+      view === "ready" || view === "playing",
+      {
+        ready: "Connected. Your friends show up by themselves.",
+        playing: "Connected.",
+        opening: "Opening Steam.",
+        connecting: "Connecting.",
+        missing: "You need Steam to play with friends.",
+        signedOut: "Sign in to Steam.",
+      }[view] || "Open it to play with friends.",
+      waiting || view === "ready" || view === "playing"
+        ? ""
+        : view === "missing"
+          ? "Get Steam"
+          : "Open Steam",
+      function () {
+        if (view === "missing") openUrl("https://store.steampowered.com/about/");
+        else openSteam(view !== "closed");
+      }
+    );
+    var name = $("welcomeName").querySelector("input");
+    if (current.myName && !name.value && document.activeElement !== name)
+      name.value = current.myName.slice(0, 16);
+    $("welcomeName").classList.toggle("is-done", !!name.value.trim());
+  }
+  function openWelcome() {
+    $("welcomeName").querySelector("input").value = recall("trapshack_welcomed")
+      ? nameInput.value
+      : "";
+    popup("welcomePopup", true);
+    renderWelcome();
+    $("welcomeDone").focus();
+  }
+  function startWelcome() {
+    if (!recall("trapshack_welcomed") && ask("isNewPlayer") === true)
+      openWelcome();
+  }
+  $("setupAgainBtn").onclick = openWelcome;
+  $("welcomeName").querySelector("input").oninput = renderWelcome;
+  $("welcomeDone").onclick = function () {
+    var name = $("welcomeName").querySelector("input").value.trim();
+    if (name) {
+      nameInput.value = name;
+      nameInput.dispatchEvent(new Event("input"));
+      ask("savePlayerName", name);
+    }
+    remember("trapshack_welcomed", "1");
+    popup("welcomePopup", false);
+    playBtn.focus();
+  };
+  $("guideBtn").onclick = function () {
+    popup("guidePopup", true);
+    document.querySelector("#guidePopup .btn-primary").focus();
+  };
+  function closeGuide() {
+    popup("guidePopup", false);
+    $("guideBtn").focus();
+  }
+  all('[data-close="guidePopup"]').forEach(function (node) {
+    node.onclick = closeGuide;
+  });
+  $("guidePopup").addEventListener("click", function (e) {
+    if (e.target === this) closeGuide();
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && $("guidePopup").classList.contains("active"))
+      closeGuide();
+  });
+  $("guideAddFriend").onclick = function () {
+    popup("guidePopup", false);
+    $("addFriendBtn").click();
+  };
+
   /* ── Start ── */
   selectMode(defaultMode.value || recall("trapshack_mode") || "zm");
   showQuality();
@@ -1479,6 +1674,7 @@
     );
   })();
   T7.checkInstall = checkInstall;
+  startWelcome();
   setTimeout(checkInstall, 300);
   setTimeout(startUpdates, 600);
 })();
