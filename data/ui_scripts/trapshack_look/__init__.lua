@@ -1261,7 +1261,27 @@ local WITH_BACKDROP = {
   WeaponBuildKitsCategorySelect = true,
   TrapShackQuickSettingsMenu = true,
   TrapShackWorkshopMenu = true,
+  BarracksMP = true,
+  BarracksZM = true,
 }
+-- Families of pages. They have small popups of their own, only the pages count.
+local PAGES_WITH_BACKDROP = { "^StartMenu_Options_", "^GameSettings_", "^Challenges", "^CallingCards", "^Store" }
+
+local function hasBackdrop(menu)
+  if pages[menu] then
+    for _, name in ipairs(PAGES_WITH_BACKDROP) do
+      if string.find(menu.menuName, name) then
+        return true
+      end
+    end
+  end
+  return WITH_BACKDROP[menu.menuName]
+end
+
+-- Some reach a little past the edges.
+local function fills(from, to, size)
+  return to - from >= size or from <= 0 and math.abs(to) <= 4
+end
 
 -- Small lists that open beside a lobby button.
 local function placeFlyout(menu)
@@ -1301,7 +1321,7 @@ local function styleOther(menu)
       end)
     end
   end
-  if not WITH_BACKDROP[menu.menuName] or menu.tsScene then
+  if not hasBackdrop(menu) or menu.tsScene then
     return
   end
   local child = menu:getFirstChild()
@@ -1315,7 +1335,7 @@ local function styleOther(menu)
     elseif id == "LUIImage" then
       local across, _, x1, x2 = child:getLocalLeftRight()
       local down, _, y1, y2 = child:getLocalTopBottom()
-      if across ~= nil and (x2 - x1 >= 1270 or x1 <= 0 and x2 == 0) and (y2 - y1 >= 710 or y1 <= 0 and y2 == 0) then
+      if across ~= nil and down ~= nil and fills(x1, x2, 1270) and fills(y1, y2, 710) then
         hideForGood(child)
       end
     end

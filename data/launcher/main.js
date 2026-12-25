@@ -2482,6 +2482,8 @@
             if (r.failedCount > 0)
               msg += "\nFailed to remove " + r.failedCount + " files";
             showMessage("Files removed", msg);
+            loadComponents();
+            window.T7.checkInstall();
           }
         } catch (e) {
           showMessage("Error", "Failed to remove files: " + e.message);
@@ -2741,6 +2743,7 @@
               if (el) el.textContent = result;
             }
             document.getElementById("restartNotice").hidden = false;
+            window.T7.checkInstall();
             window.T7.toast(
               "Game folder changed",
               "Restart TrapShack for the change to take full effect."

@@ -32,47 +32,41 @@ struct BotName {
 
 std::vector<BotName> load_bots_names() {
   constexpr const BotName DEFAULT_BOT_NAMES[] = {
-      {.name = "Skwll", .clan_abbrev = "DEV"},
-      {.name = "amkillam", .clan_abbrev = "DEV"},
-      {.name = "Frozedy", .clan_abbrev = "DEV"},
-      {.name = "Level", .clan_abbrev = "DEV"},
+      {.name = "Ember", .clan_abbrev = "TTU"},
+      {.name = "Smokey", .clan_abbrev = "TTU"},
+      {.name = "Cinder", .clan_abbrev = "TTU"},
+      {.name = "Ashtray", .clan_abbrev = "TTU"},
+      {.name = "Redleaf", .clan_abbrev = "TTU"},
+      {.name = "Haze", .clan_abbrev = "TTU"},
+      {.name = "Blaze", .clan_abbrev = "TTU"},
+      {.name = "Kindle", .clan_abbrev = "TTU"},
 
-      {.name = "Ava", .clan_abbrev = "WIFE"},
-
-      {.name = "Solar", .clan_abbrev = "T7"},
-      {.name = "Catsby", .clan_abbrev = "T7"},
-      {.name = "Hellcat", .clan_abbrev = "T7"},
-      {.name = "Zyrow", .clan_abbrev = "T7"},
-      {.name = "ZACK", .clan_abbrev = "T7"},
-      {.name = "Aranella", .clan_abbrev = "T7"},
-      {.name = "Clyde", .clan_abbrev = "T7"},
-      {.name = "Misty", .clan_abbrev = "T7"},
-      {.name = "TheBot", .clan_abbrev = "T7"},
-      {.name = "Alenski", .clan_abbrev = "T7"},
-      {.name = "Trapper", .clan_abbrev = "T7"},
-      {.name = "Sabino", .clan_abbrev = "T7"},
-      {.name = "KST", .clan_abbrev = "T7"},
-      {.name = "Faisal", .clan_abbrev = "T7"},
+      {.name = "Trapdoor", .clan_abbrev = "TS"},
+      {.name = "Shackle", .clan_abbrev = "TS"},
+      {.name = "Padlock", .clan_abbrev = "TS"},
+      {.name = "Bricks", .clan_abbrev = "TS"},
+      {.name = "Backdoor", .clan_abbrev = "TS"},
+      {.name = "Nightcap", .clan_abbrev = "TS"},
+      {.name = "Crowbar", .clan_abbrev = "TS"},
+      {.name = "Rusty", .clan_abbrev = "TS"},
 
       {.name = "Richtofen", .clan_abbrev = "ZMB"},
-      {.name = "Dempsy", .clan_abbrev = "ZMB"},
+      {.name = "Dempsey", .clan_abbrev = "ZMB"},
       {.name = "Samantha", .clan_abbrev = "ZMB"},
       {.name = "Takeo", .clan_abbrev = "ZMB"},
-      {.name = "ShadowMan", .clan_abbrev = "ZMB"},
+      {.name = "Nikolai", .clan_abbrev = "ZMB"},
+      {.name = "Crawler", .clan_abbrev = "ZMB"},
+      {.name = "Shadowman", .clan_abbrev = "ZMB"},
 
-      {.name = "Aimbot.exe", .clan_abbrev = "EXE"},
-      {.name = "Wallhack.exe", .clan_abbrev = "EXE"},
-      {.name = "NotAScammer.exe", .clan_abbrev = "EXE"},
-
-      {.name = "ThunderCockKiller12", .clan_abbrev = "TF"},
-
-      {.name = "1stPlaceBtw", .clan_abbrev = "YUH"},
-
-      {.name = "NoIamFirstPlace", .clan_abbrev = "FR"},
-
-      {.name = "IDied", .clan_abbrev = "LOL"},
-
-      {.name = "TheLegend27", .clan_abbrev = "GOW"}};
+      {.name = "Bolts", .clan_abbrev = "BOT"},
+      {.name = "Gizmo", .clan_abbrev = "BOT"},
+      {.name = "Tinman", .clan_abbrev = "BOT"},
+      {.name = "Sprocket", .clan_abbrev = "BOT"},
+      {.name = "Static", .clan_abbrev = "BOT"},
+      {.name = "Reboot", .clan_abbrev = "BOT"},
+      {.name = "Lagspike", .clan_abbrev = "BOT"},
+      {.name = "Overclock", .clan_abbrev = "BOT"},
+  };
 
   std::string buffer;
   std::vector<BotName> bot_names;
@@ -94,6 +88,7 @@ std::vector<BotName> load_bots_names() {
           // "<=")
           if ((pos + 1) < entry.size()) {
             clan_abbrev = entry.substr(pos + 1);
+            utils::string::trim(clan_abbrev);
           }
 
           entry = entry.substr(0, pos);

@@ -3830,6 +3830,9 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   height: 17.6rem;
   padding-top: 7rem;
 }
+.is-short #settingsPage .page-art {
+  height: 15.9rem;
+}
 .is-narrow .mode strong {
   font-size: 1.8rem;
 }

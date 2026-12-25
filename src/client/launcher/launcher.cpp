@@ -791,7 +791,8 @@ std::string get_mode_files_info() {
 
       for (mode_info &m : modes) {
         if (filename.rfind(m.prefix, 0) == 0) {
-          m.total_size += entry.file_size(ec);
+          const std::uintmax_t size = entry.file_size(ec);
+          m.total_size += ec ? 0 : size;
           m.file_count++;
           break;
         }

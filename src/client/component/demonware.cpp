@@ -459,7 +459,12 @@ struct component final : generic_component {
         0xEB); // Release un-handled reportReward spamming loop
 
     localized_strings::override("MENU_CONNECTING_DW",
-                                "Emulating Online Service");
+                                "Getting everything ready");
+    // There are no leaderboards, see frontend_menus
+    localized_strings::override("MENU_MP_BARRACKS_DESC",
+                                "Combat Record, Prestige");
+    localized_strings::override("MENU_OPTIONS_NETWORK_COD_CONNECTED",
+                                "Ready to play with friends");
   }
 
   void pre_destroy() override {

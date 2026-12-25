@@ -181,7 +181,8 @@ void run() {
     }
     update();
     ready = true;
-    SDL_Delay(2);
+    // Nothing to read without a controller, only new ones to look for.
+    SDL_Delay(is_connected() ? 2 : 50);
   }
 }
 

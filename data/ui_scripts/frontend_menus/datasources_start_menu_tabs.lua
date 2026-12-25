@@ -1,5 +1,5 @@
 DataSources.StartMenuTabs = ListHelper_SetupDataSource("StartMenuTabs", function(controllerIndex)
-  local tabs = {}
+  local tabs = {} -- without Media, everything on it was on the official servers
   table.insert(tabs, {
     models = {
       tabIcon = CoD.buttonStrings.shoulderl,
@@ -158,21 +158,6 @@ DataSources.StartMenuTabs = ListHelper_SetupDataSource("StartMenuTabs", function
           tabId = "barracks",
         },
       })
-      if CommunityOptionsEnabled() then
-        local openMediaTab = CoD.perController[controllerIndex].openMediaTabAfterClosingGroups
-        CoD.perController[controllerIndex].openMediaTabAfterClosingGroups = false
-        table.insert(tabs, {
-          models = {
-            tabName = "MENU_TAB_MEDIA_CAPS",
-            tabWidget = "CoD.StartMenu_Media",
-            tabIcon = "",
-          },
-          properties = {
-            tabId = "media",
-            selectIndex = openMediaTab,
-          },
-        })
-      end
     end
   end
   if IsGameTypeDOA() and Engine.IsInGame() and not InSafehouse() then

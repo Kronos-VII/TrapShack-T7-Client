@@ -6,7 +6,12 @@
 - Low smoke drifts behind the menus. It is worked out live by the graphics card, so it curls and never repeats. TrapShack Settings, Menus has Static, Low and High, or go back to the original menus.
 - New startup window that matches the menus, sharp at every Windows scaling.
 - New TrapShack camos, two TTU calling cards and four emblems: TrapShack Mascot, TTU Black, TTU Transparent and JS TrapShack. Friends need this version too to see them.
-- Arena, Theater and the world leaderboards are gone from the menus. They only worked on the official servers.
+- Arena, Theater, Media and the world leaderboards are gone from the menus. They only worked on the official servers.
+- Options, Challenges, Barracks, Calling Cards, the Store, the game rules and the pages in a match are red like the rest.
+- Every button on the main menu works with the mouse, and Options opens on its own page.
+- Your own values in TrapShack Settings are no longer overwritten.
+- Bots have new names.
+- The launcher says so when it can't find the game, and asks before it deletes a Workshop item.
 - Fixed two rare crashes while the game starts or opens a lobby.
 - Fixed the original menus showing up now and then when the game started a little slower.
 - New ready check in the lobby: see who has the picked map or mod, who is still downloading and who is ready. Guests press Ready up, and the host is asked first when starting without somebody.

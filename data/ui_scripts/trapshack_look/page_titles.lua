@@ -29,6 +29,33 @@ local function flatten(element)
   end
 end
 
+-- The only titles the game writes in small letters.
+local CAPITALS = { ["Music Tracks"] = true, Network = true }
+
+-- The game puts a character that does not show at each end of translated words.
+local function inCapitals(words)
+  if type(words) == "string" and CAPITALS[string.match(words, "%w.*%w")] then
+    return string.upper(words)
+  end
+  return words
+end
+
+-- Some titles are only filled in after the page has opened.
+local function capitalize(title)
+  if title.tsCapitals then
+    return
+  end
+  title.tsCapitals = true
+  local setText = title.setText
+  title.setText = function(self, words, ...)
+    return setText(self, inCapitals(words), ...)
+  end
+  local ok, words = pcall(title.getText, title)
+  if ok and inCapitals(words) ~= words then
+    title:setText(words)
+  end
+end
+
 -- The title of every page: our letters, straight, without the blue machinery
 -- and the flicker around them.
 local function styleHeader(parent, depth, inTitle)
@@ -43,6 +70,7 @@ local function styleHeader(parent, depth, inTitle)
       if id == "LUIText" then
         child:setTTF(BOLD)
         child:setLetterSpacing(0) -- some are squeezed for the game's wide letters
+        capitalize(child)
       end
       if id == "FE_3dTitleInternal" or string.find(id, "^TextBox") then
         styleHeader(child, depth + 1, true)

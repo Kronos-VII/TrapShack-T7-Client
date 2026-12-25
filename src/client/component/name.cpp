@@ -373,8 +373,13 @@ struct component final : generic_component {
     command::add("name", [](const command::params &params) {
       if (params.size() != 2)
         return;
-      update_player_name(params[1]);
-      toast::success("Name Changed", params[1]);
+      const std::string name = sanitize_name(params[1]);
+      if (name.empty()) {
+        toast::warn("Name", "Use letters, numbers and common symbols.");
+        return;
+      }
+      update_player_name(name);
+      toast::success("Name Changed", name);
     });
 
     network::on(sync_packet_name, receive_override);

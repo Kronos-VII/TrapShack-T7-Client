@@ -49,6 +49,59 @@ local function removePublicButtons(buttonTable)
   end
 end
 
+-- Nor is there an Arena to have challenges in.
+local challengeTabs = DataSources.ChallengesTabs
+if challengeTabs then
+  local prepare = challengeTabs.prepare
+  challengeTabs.prepare = function(controller, list, filter)
+    prepare(controller, list, filter)
+    local tabs = list[list.customDataSourceHelper] or {}
+    for index = #tabs, 1, -1 do
+      if tabs[index].properties and tabs[index].properties.tabId == "challenges_framewidget_arena" then
+        table.remove(tabs, index)
+      end
+    end
+  end
+end
+
+-- The rankings are always empty, so the tile below them takes their place.
+for _, name in ipairs({ "BarracksMP", "BarracksZM" }) do
+  local create = LUI.createMenu[name]
+  if create then
+    LUI.createMenu[name] = function(controller, ...)
+      local menu = create(controller, ...)
+      local ranks, prestige, record = menu.LeaderboardsButton, menu.PrestigeButton, menu.CombatRecordButton
+      if ranks and prestige and record and record.navigation and prestige.navigation then
+        local _, _, top = ranks:getLocalTopBottom()
+        local _, _, oldTop, bottom = prestige:getLocalTopBottom()
+        if not menu.MedalsButton then
+          -- Zombies has nothing else in the lower row.
+          _, _, _, bottom = record:getLocalTopBottom()
+        end
+        local grown = bottom - top - (select(4, prestige:getLocalTopBottom()) - oldTop)
+        local child = prestige:getFirstChild()
+        while child do
+          -- The labels at its lower edge are measured from the upper one.
+          local from, to, y1, y2 = child:getLocalTopBottom()
+          if from == 0 and to == 0 and y1 > 100 then
+            child:setTopBottom(true, false, y1 + grown, y2 + grown)
+          end
+          child = child:getNextSibling()
+        end
+        ranks:setAlpha(0)
+        ranks.setAlpha = function() end
+        ranks:makeNotFocusable()
+        ranks:setTopBottom(true, false, -2000, -1900) -- out of the mouse's way
+        prestige:setTopBottom(true, false, top, bottom)
+        record.navigation.right = prestige
+        prestige.navigation.up = nil
+        prestige.navigation.left = prestige.navigation.left or record
+      end
+      return menu
+    end
+  end
+end
+
 local quickSettingsButton = {
   stringRef = "TRAPSHACK SETTINGS",
   action = function(self, element, controller, param, menu)

@@ -446,7 +446,11 @@
   /* ── Play ── */
   var playBtn = $("playBtn");
   var installed = null;
+  var looked = false;
   var starting = 0;
+  function setIcon(node, name) {
+    node.querySelector("use").setAttribute("href", "#" + name);
+  }
   function updatePlay() {
     var missing = installed && !installed[T7.mode];
     var busy = Date.now() < starting;
@@ -469,13 +473,19 @@
       : busy
         ? "Starting the Game"
         : !installed
-          ? "Checking"
+          ? looked
+            ? "Game Not Found"
+            : "Checking"
           : missing
             ? MODES[T7.mode] + " Is Missing"
             : "Ready to Play";
     $("readyDetail").textContent = missing
       ? "Install it in Steam"
-      : "Black Ops III (Steam)";
+      : looked && !installed
+        ? "Choose its folder in Settings"
+        : "Black Ops III (Steam)";
+    setIcon($("readyState"), ok || !looked ? "i-check" : "i-alert");
+    setIcon($("installState"), installed ? "i-check" : "i-alert");
     $("installState").classList.toggle("is-off", !installed);
     $("installTitle").textContent = installed
       ? "Game installation detected"
@@ -508,6 +518,7 @@
       cp: info.campaign.count > 0,
     };
     installed = found.mp || found.zm || found.cp ? found : null;
+    looked = true;
     var size = info.multiplayer.size + info.zombies.size + info.campaign.size;
     $("infoSize").textContent = size
       ? "~ " + (size / 1073741824).toFixed(1) + " GB"
@@ -1467,6 +1478,7 @@
       document.hidden ? 5000 : 2000
     );
   })();
+  T7.checkInstall = checkInstall;
   setTimeout(checkInstall, 300);
   setTimeout(startUpdates, 600);
 })();
