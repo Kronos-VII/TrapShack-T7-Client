@@ -7,6 +7,8 @@
 - **Zombies left, round time and game time** show in the top left corner. Turn it off in TrapShack Settings, Zombies, or give it a key.
 - The host can set a **perk limit**, **extra starting points** and **Max Ammo that fills magazines too**. All are off at first. Games with them don't count as records.
 - **Low gravity works at high frame rates.** Players could hang in the air after a jump, as on Moon. Jumps are now almost equally high at every frame rate, on all maps.
+- **Very long matches have more room.** The menus and the HUD could run out of it at high rounds, which ended the match with "Failed to allocate from state pool". There is now more than twice as much.
+- **Workshop maps and mods load in every language.** Some only come with the text of one language, and the game refused to load them in any other.
 
 *Easier to start*
 

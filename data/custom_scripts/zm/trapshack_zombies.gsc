@@ -1,25 +1,14 @@
 // Counts the zombies left for the info on the screen, and the rules a host can change in TrapShack Settings, Zombies.
 // With the settings left alone, the match plays like the original.
-#using scripts\codescripts\struct;
-
-#using scripts\shared\callbacks_shared;
-#using scripts\shared\flag_shared;
-#using scripts\shared\system_shared;
-#using scripts\shared\util_shared;
-#using scripts\shared\ai\zombie_utility;
-#using scripts\zm\_zm_score;
-
-#insert scripts\shared\shared.gsh;
-
+//
+// This uses none of the game's own scripts on purpose. Asking for them here loads them before the map does, and
+// some Workshop maps never finish loading when that order changes.
 #namespace trapshack_zombies;
 
-REGISTER_SYSTEM("trapshack_zombies", &__init__, undefined)
-
-function __init__()
+function autoexec start()
 {
 	SetDvar("trapshack_zombiesLeft", -1);
 	SetDvar("trapshack_zombieOwnRules", 0);
-	callback::on_connect(&fill_magazines);
 	level thread run();
 }
 
@@ -27,12 +16,17 @@ function run()
 {
 	level endon("end_game");
 
-	while (!level flag::exists("initial_blackscreen_passed"))
+	while (!is_true(level.flag) || !is_true(level.flag["initial_blackscreen_passed"]))
 		wait 0.5;
-	level flag::wait_till("initial_blackscreen_passed");
 
 	apply_rules();
+	level thread watch_players();
 	count_zombies();
+}
+
+function is_true(value)
+{
+	return isdefined(value) && (IsArray(value) || value);
 }
 
 function apply_rules()
@@ -46,7 +40,10 @@ function apply_rules()
 	if (points > 0)
 	{
 		foreach (player in GetPlayers())
-			player zm_score::add_to_player_score(points);
+		{
+			player.score += points;
+			player.pers["score"] = player.score;
+		}
 	}
 	if (perks > 0 || points > 0)
 		SetDvar("trapshack_zombieOwnRules", 1);
@@ -57,7 +54,16 @@ function count_zombies()
 	shown = -1;
 	while (true)
 	{
-		left = zombie_utility::get_current_zombie_count();
+		left = 0;
+		if (isdefined(level.zombie_team))
+		{
+			foreach (zombie in GetAITeamArray(level.zombie_team))
+			{
+				// Enemies that a round doesn't wait for
+				if (!is_true(zombie.ignore_enemy_count))
+					left++;
+			}
+		}
 		if (isdefined(level.zombie_total) && level.zombie_total > 0)
 			left += level.zombie_total;
 		if (left != shown)
@@ -66,6 +72,24 @@ function count_zombies()
 			SetDvar("trapshack_zombiesLeft", left);
 		}
 		wait 0.5;
+	}
+}
+
+function watch_players()
+{
+	level endon("end_game");
+
+	while (true)
+	{
+		foreach (player in GetPlayers())
+		{
+			if (!is_true(player.trapshack_watched))
+			{
+				player.trapshack_watched = true;
+				player thread fill_magazines();
+			}
+		}
+		wait 1;
 	}
 }
 
@@ -79,7 +103,7 @@ function fill_magazines()
 		self waittill("zmb_max_ammo");
 		if (!GetDvarInt("trapshack_zombieMaxAmmoClip"))
 			continue;
-		WAIT_SERVER_FRAME;
+		wait 0.05;
 		foreach (weapon in self GetWeaponsListPrimaries())
 		{
 			self SetWeaponAmmoClip(weapon, weapon.clipSize);

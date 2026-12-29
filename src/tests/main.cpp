@@ -5,6 +5,7 @@
 #include <trapshack/frame_times.hpp>
 #include <trapshack/gamepad_map.hpp>
 #include <trapshack/invite.hpp>
+#include <trapshack/language_files.hpp>
 #include <trapshack/lobby_access.hpp>
 #include <trapshack/packet_queue.hpp>
 #include <trapshack/page_data.hpp>
@@ -515,6 +516,21 @@ void round_status_survives_the_trip() {
     CHECK(!round_status::parse(bad));
 }
 
+void missing_languages_are_replaced() {
+  const auto files =
+      other_language_files("C:/BO3/mods/a_mod/zone/ge_core_mod.ff");
+  CHECK(files.size() == LANGUAGE_PREFIXES.size() - 1);
+  CHECK(files.at(0) == "C:/BO3/mods/a_mod/zone/en_core_mod.ff");
+  // Made in French only, and played in English
+  const auto english = other_language_files("workshop\\1\\en_zm_x.ff");
+  CHECK(std::ranges::contains(english, "workshop\\1\\fr_zm_x.ff"));
+  // The game's own files, and files without a language
+  for (const char *path : {"C:/BO3/zone/ge_zm_moon.ff",
+                           "C:/BO3/usermaps/zm_x/zone/zm_x.ff",
+                           "C:/BO3/mods/a/zone/core_mod.ff", "mods/", ""})
+    CHECK(other_language_files(path).empty());
+}
+
 void best_rounds_are_kept() {
   record_book book;
   zombie_match match{.started = 1000,
@@ -976,6 +992,7 @@ int main(const int argc, char **argv) {
   downloads_are_described();
   jumps_are_the_same_at_every_frame_rate();
   round_status_survives_the_trip();
+  missing_languages_are_replaced();
   best_rounds_are_kept();
   records_round_trip();
   the_host_keeps_track();

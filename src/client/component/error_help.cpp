@@ -7,6 +7,7 @@
 
 #include <loader/component_loader.hpp>
 
+#include <trapshack/language_files.hpp>
 #include <utils/hook.hpp>
 #include <utils/nt.hpp>
 #include <utils/string.hpp>
@@ -21,10 +22,6 @@ constexpr const char *GPU_FIX =
     "Update or clean-reinstall your graphics driver, remove GPU "
     "overclocks/undervolts and close overlays that hook DirectX (MSI "
     "Afterburner/RTSS, Discord, GeForce Experience).";
-
-const std::unordered_set<std::string> LANGUAGE_PREFIXES{
-    "en", "fr", "de", "it", "es", "ea", "ru", "pl", "po",
-    "br", "pt", "ja", "ko", "tc", "sc", "cz", "ar"};
 
 const std::unordered_map<std::string, std::string> OVERLAYS{
     {"gameoverlayrenderer64.dll", "the Steam overlay"},
@@ -41,7 +38,7 @@ const std::unordered_set<std::string> PROXY_DLLS{
 std::string explain_zone(const std::string &zone) {
   const size_t separator = zone.find('_');
   if (separator != std::string::npos &&
-      LANGUAGE_PREFIXES.contains(zone.substr(0, separator))) {
+      trapshack::is_language_prefix(zone.substr(0, separator))) {
     return std::format(
         "^1The game's '{}' language files are missing or damaged "
         "(zone '{}' was not found).\n^3Fix: ^7{} If you changed the "
