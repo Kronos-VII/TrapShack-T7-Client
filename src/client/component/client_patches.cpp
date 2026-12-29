@@ -16,6 +16,7 @@
 #include <game/impl/sv/sv.hpp>
 #include <game/utils.hpp>
 
+#include <trapshack/velocity_snap.hpp>
 #include <utils/hook.hpp>
 #include <utils/string.hpp>
 
@@ -546,6 +547,27 @@ void WINAPI frame_limiter_sleep(const DWORD milliseconds) {
   WaitForSingleObject(timer, INFINITE);
 }
 
+// Pmove has just used the frame time, so it is still in the register for a
+// second argument.
+void snap_player_velocity(float *velocity, const float frame_seconds) {
+  for (int axis = 0; axis < 3; ++axis)
+    velocity[axis] = trapshack::snap_velocity(velocity[axis], frame_seconds);
+}
+
+// Friction stops players completely below a speed of 1. That took away the
+// start of every fall too when a frame's gravity is less than that.
+void stop_slow_player_stub(utils::hook::assembler &a) {
+  // rbx: the player's state, rdi: this move with its walking flag
+  const auto in_the_air = a.get().new_label();
+  a.get().xor_(eax, eax);
+  a.get().mov(qword_ptr(rbx, 0x3C), rax);
+  a.get().cmp(dword_ptr(rdi, 0x2C), 0);
+  a.get().je(in_the_air);
+  a.get().mov(dword_ptr(rbx, 0x44), eax);
+  a.get().bind(in_the_air);
+  a.jmp(0x1426137D7_g);
+}
+
 game::EngineDependentDvarMut cl_log_config_strings;
 void register_config_string_print_stub(const game::consoleChannel_e channel,
                                        const game::consoleLabel_e label,
@@ -720,6 +742,10 @@ public:
         return_const<std::numeric_limits<uint32_t>::max()>);
     utils::hook::call(game::com::Com_Frame_Try_Block_Function.offset(0x113),
                       frame_limiter_sleep);
+    // On Moon, players hung in the air at high frame rates
+    utils::hook::call(0x14261F859_g, snap_player_velocity);
+    utils::hook::jump(0x1426135A1_g,
+                      utils::hook::assemble(stop_slow_player_stub));
 
     command::add("unmuteall", game::lobby::voice::UnMuteAllClients);
     command::add("muteall", game::lobby::voice::MuteAllClients);

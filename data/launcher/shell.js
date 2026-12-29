@@ -1520,7 +1520,7 @@
           matchDay(match.started) +
             ", " +
             playTime(match.seconds) +
-            (match.cheats ? ", cheats on" : "")
+            (match.cheats ? ", not a record" : "")
         );
       }),
       "Your matches show up here."

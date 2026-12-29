@@ -437,6 +437,57 @@ local function xpSettings(controller)
   }
 end
 
+DataSources.TrapShackQuickSettingsZombies = DataSourceHelpers.ListSetup(
+  "TrapShackQuickSettingsZombies",
+  function(controller)
+    return {
+      toggleOn(
+        controller,
+        "trapshack_zombieInfo",
+        "Zombies Info",
+        "Show the zombies left, the round time and the game time in the top left corner."
+      ),
+      CoD.OptionsUtility.CreateDvarSettings(
+        controller,
+        "Perk Limit",
+        "The most perks each player can have in matches you host. With a changed limit, rounds are not records.",
+        "QuickSettings_trapshack_zombiePerkLimit",
+        "trapshack_zombiePerkLimit",
+        {
+          { option = "Original", value = 0, default = true },
+          { option = "6", value = 6 },
+          { option = "8", value = 8 },
+          { option = "No Limit", value = 99 },
+        },
+        nil,
+        updateDvar
+      ),
+      CoD.OptionsUtility.CreateDvarSettings(
+        controller,
+        "Extra Starting Points",
+        "Points everyone gets on top at the start of matches you host. With extra points, rounds are not records.",
+        "QuickSettings_trapshack_zombieExtraPoints",
+        "trapshack_zombieExtraPoints",
+        {
+          { option = "None", value = 0, default = true },
+          { option = "1000", value = 1000 },
+          { option = "5000", value = 5000 },
+          { option = "10000", value = 10000 },
+          { option = "50000", value = 50000 },
+        },
+        nil,
+        updateDvar
+      ),
+      toggle(
+        controller,
+        "trapshack_zombieMaxAmmoClip",
+        "Max Ammo Fills Magazines",
+        "Max Ammo also reloads your weapons in matches you host, like in the newer games."
+      ),
+    }
+  end
+)
+
 -- One page for what is set once and then left alone.
 DataSources.TrapShackQuickSettingsMenusAndXp = DataSourceHelpers.ListSetup(
   "TrapShackQuickSettingsMenusAndXp",
@@ -463,6 +514,7 @@ DataSources.TrapShackQuickSettingsTabs = DataSourceHelpers.ListSetup("TrapShackQ
     { models = { tabIcon = CoD.buttonStrings.shoulderl }, properties = { m_mouseDisabled = true } },
     tab("VIDEO", "TrapShackQuickSettingsVideo", "Video"),
     tab("GAME", "TrapShackQuickSettingsGame", "Game"),
+    tab("ZOMBIES", "TrapShackQuickSettingsZombies", "Zombies"),
     tab("UNLOCKS", "MPStatsSettings", "Unlocks and Stats"),
     tab("MENUS AND XP", "TrapShackQuickSettingsMenusAndXp", "Menus, Videos and XP"),
     { models = { tabIcon = CoD.buttonStrings.shoulderr }, properties = { m_mouseDisabled = true } },

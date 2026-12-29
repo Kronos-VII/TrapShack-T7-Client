@@ -53,6 +53,81 @@
 
 namespace launcher {
 namespace {
+// The game ignores anything faster in its settings.
+constexpr DWORD FASTEST_REFRESH = 240;
+
+using display_mode_map =
+    std::map<std::pair<DWORD, DWORD>, std::set<DWORD, std::greater<>>,
+             std::greater<>>;
+
+// What the main monitor can show and the game can use.
+display_mode_map display_modes() {
+  display_mode_map modes{};
+  DEVMODEW mode{};
+  mode.dmSize = sizeof(mode);
+  for (DWORD i = 0; EnumDisplaySettingsW(nullptr, i, &mode); ++i) {
+    if (mode.dmBitsPerPel == 32 && mode.dmPelsWidth >= 1024 &&
+        mode.dmPelsHeight >= 720 && mode.dmDisplayFrequency >= 50 &&
+        mode.dmDisplayFrequency <= FASTEST_REFRESH) {
+      modes[{mode.dmPelsWidth, mode.dmPelsHeight}].insert(
+          mode.dmDisplayFrequency);
+    }
+  }
+  return modes;
+}
+
+DWORD config_number(const std::string &config, const std::string &key) {
+  return static_cast<DWORD>(std::strtoul(
+      trapshack::read_config_entry(config, key + " =").value_or("0").c_str(),
+      nullptr, 10));
+}
+
+// The fastest rate for the resolution in the game's settings, 0 if unknown.
+DWORD best_refresh_rate(const std::string &config) {
+  const std::string size =
+      trapshack::read_config_entry(config, "WindowSize =").value_or("");
+  for (const auto &[mode, rates] : display_modes())
+    if (size == std::format("{}x{}", mode.first, mode.second))
+      return *rates.begin();
+  return 0;
+}
+
+struct screen_check {
+  std::string details;
+  const char *fix = "";
+  bool good = true;
+};
+
+// Many people play at 60 on a fast screen without knowing it.
+screen_check check_screen(const std::string &config) {
+  DEVMODEW now{};
+  now.dmSize = sizeof(now);
+  EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &now);
+  DWORD fastest = now.dmDisplayFrequency;
+  DEVMODEW mode{};
+  mode.dmSize = sizeof(mode);
+  for (DWORD i = 0; EnumDisplaySettingsW(nullptr, i, &mode); ++i)
+    if (mode.dmPelsWidth == now.dmPelsWidth &&
+        mode.dmPelsHeight == now.dmPelsHeight)
+      fastest = std::max(fastest, mode.dmDisplayFrequency);
+
+  const bool fullscreen = config_number(config, "FullScreenMode") == 1;
+  const DWORD set = config_number(config, "RefreshRate");
+  const DWORD best = best_refresh_rate(config);
+  // 59 and 60 are the same thing.
+  if (fullscreen && best > set + 5)
+    return {std::format("The game runs your screen at {} Hz, but it can do {}.",
+                        set, best),
+            "refreshRate", false};
+  if (!fullscreen && fastest > now.dmDisplayFrequency + 5)
+    return {std::format("Windows runs your screen at {} Hz, but it can do {}. "
+                        "Change it in Windows under Display, Advanced display.",
+                        now.dmDisplayFrequency, fastest),
+            "", false};
+  const DWORD rate = fullscreen ? set : now.dmDisplayFrequency;
+  return {std::format("Your screen runs at {} Hz.", rate)};
+}
+
 const std::filesystem::path &get_steam_workshop_path();
 
 std::string sanitize_player_name(const std::string &name) {
@@ -2152,18 +2227,7 @@ bool run() {
     window.get_html_frame()->register_callback(
         "displayModes",
         [](const std::vector<html_argument> & /*params*/) -> CComVariant {
-          std::map<std::pair<DWORD, DWORD>, std::set<DWORD, std::greater<>>,
-                   std::greater<>>
-              modes{};
-          DEVMODEW mode{};
-          mode.dmSize = sizeof(mode);
-          for (DWORD i = 0; EnumDisplaySettingsW(nullptr, i, &mode); ++i) {
-            if (mode.dmBitsPerPel == 32 && mode.dmPelsWidth >= 1024 &&
-                mode.dmPelsHeight >= 720 && mode.dmDisplayFrequency >= 50) {
-              modes[{mode.dmPelsWidth, mode.dmPelsHeight}].insert(
-                  mode.dmDisplayFrequency);
-            }
-          }
+          const auto modes = display_modes();
 
           rapidjson::StringBuffer buffer{};
           rapidjson::Writer<rapidjson::StringBuffer> writer(buffer);
@@ -2504,7 +2568,28 @@ bool run() {
             trapshack::write_config_entry(content, k + " =", v);
           };
 
-          if (preset == "smooth") {
+          if (const DWORD rate = best_refresh_rate(content))
+            set_value("RefreshRate", std::to_string(rate));
+
+          if (preset == "quality") {
+            set_value("SmoothFramerate", "1");
+            set_value("MaxFrameLatency", "2");
+            set_value("SerializeRender", "0");
+            set_value("VideoMemory", "0.9");
+            set_value("StreamMinResident", "0");
+            set_value("RestrictGraphicsOptions", "0");
+            set_value("Vsync", "0");
+            set_value("BackbufferCount", "3");
+            set_value("DisableDynamicLightShadows", "0");
+            set_value("DisableDynamicSunShadows", "0");
+            set_value("VolumetricLightingEnabled", "1");
+            set_value("AATechnique", "Filmic SMAA T2x");
+            set_value("SSAOTechnique", "GTAO High Quality");
+            set_value("MotionBlur", "Off");
+            set_value("SubsurfaceScattering", "1");
+            set_value("TextureQuality", "0");
+            set_value("MeshQuality", "0");
+          } else if (preset == "smooth") {
             set_value("SmoothFramerate", "1");
             set_value("MaxFrameLatency", "4");
             set_value("SerializeRender", "0");
@@ -2615,6 +2700,9 @@ bool run() {
                                   : "The game draws on one processor core. "
                                     "That costs many frames.",
                       two_threads ? "" : "twoCores");
+            const screen_check screen = check_screen(graphics);
+            add_check("Screen", screen.good ? "ok" : "warning", screen.details,
+                      screen.fix);
           }
 
           ULARGE_INTEGER available{};
@@ -2635,6 +2723,22 @@ bool run() {
           writer.EndArray();
           writer.EndObject();
           return page_text(std::string(buffer.GetString(), buffer.GetSize()));
+        });
+
+    window.get_html_frame()->register_callback(
+        "useBestRefreshRate",
+        [](const std::vector<html_argument> & /*params*/) -> CComVariant {
+          const std::filesystem::path path =
+              game::get_game_path() / "trapshack_players" / "config.ini";
+          std::string config;
+          if (!utils::io::read_file(path, &config))
+            return CComVariant(false);
+          const DWORD rate = best_refresh_rate(config);
+          if (!rate)
+            return CComVariant(false);
+          trapshack::write_config_entry(config, "RefreshRate =",
+                                        std::to_string(rate));
+          return CComVariant(utils::io::replace_file(path, config));
         });
 
     window.get_html_frame()->register_callback(

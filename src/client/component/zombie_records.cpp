@@ -8,6 +8,7 @@
 #include "name.hpp"
 #include "scheduler.hpp"
 #include "toast.hpp"
+#include "zombie_match.hpp"
 
 #include <trapshack/settings_file.hpp>
 #include <trapshack/zombie_records.hpp>
@@ -161,7 +162,7 @@ void update() {
   match.seconds = std::chrono::duration_cast<std::chrono::seconds>(
                       steady::now() - running->begun)
                       .count();
-  match.cheats |= game::cheats();
+  match.cheats |= game::cheats() || zombie_match::own_rules();
   add_players(match.players);
   if (advanced || steady::now() - running->saved >= SAVE_INTERVAL)
     save();

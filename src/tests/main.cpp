@@ -12,12 +12,16 @@
 #include <trapshack/pending_join.hpp>
 #include <trapshack/ready_check.hpp>
 #include <trapshack/release.hpp>
+#include <trapshack/round_status.hpp>
 #include <trapshack/settings_file.hpp>
+#include <trapshack/velocity_snap.hpp>
 #include <trapshack/virtual_address.hpp>
 #include <trapshack/zombie_records.hpp>
 #include <utils/io.hpp>
 #include <utils/string.hpp>
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
@@ -463,6 +467,52 @@ void downloads_are_described() {
   CHECK(describe_no_space({{"Test", 8 * GIB}}, 3 * GIB)
             .starts_with("Test needs 8.5 GB, but only 3.0 GB is free. Free up "
                          "5.5 GB first."));
+}
+
+struct jump {
+  float height{};
+  float seconds{};
+};
+
+jump try_jump(const float gravity, const int frame_ms) {
+  const float frame = static_cast<float>(frame_ms) / 1000.0f;
+  jump result;
+  float speed = 200.0f;
+  float height = 0.0f;
+  while (height >= 0.0f && result.seconds < 20.0f) {
+    speed = snap_velocity(speed - gravity * frame, frame);
+    height += speed * frame;
+    result.height = std::max(result.height, height);
+    result.seconds += frame;
+  }
+  return result;
+}
+
+void jumps_are_the_same_at_every_frame_rate() {
+  // Like the original at 60 frames per second and below.
+  CHECK(snap_velocity(199.9f, 0.016f) == 199.0f);
+  CHECK(snap_velocity(-2.7f, 0.05f) == -2.0f);
+  CHECK(snap_velocity(0.0f, 0.004f) == 0.0f);
+  CHECK(snap_velocity(0.001f, 0.004f) == 0.0f);
+  // Moon and everywhere else.
+  for (const float gravity : {136.0f, 800.0f}) {
+    const jump original = try_jump(gravity, 17);
+    for (const int frame_ms : {1, 2, 3, 4, 6, 8, 11}) {
+      const jump now = try_jump(gravity, frame_ms);
+      CHECK(std::abs(now.height / original.height - 1.0f) < 0.1f);
+      CHECK(std::abs(now.seconds / original.seconds - 1.0f) < 0.1f);
+    }
+  }
+}
+
+void round_status_survives_the_trip() {
+  const round_status status{.left = 24, .own_rules = true};
+  CHECK(status.write() == "24 1");
+  CHECK(round_status::parse("24 1") == status);
+  CHECK(round_status::parse("0 0") == round_status{});
+  for (const char *bad : {"", "24", "24 ", "24 2", "-1 0", "10000 0", "24 1x",
+                          "x 1", "99999999999 0"})
+    CHECK(!round_status::parse(bad));
 }
 
 void best_rounds_are_kept() {
@@ -924,6 +974,8 @@ int main(const int argc, char **argv) {
   download_settings_are_read();
   downloads_respect_the_disk();
   downloads_are_described();
+  jumps_are_the_same_at_every_frame_rate();
+  round_status_survives_the_trip();
   best_rounds_are_kept();
   records_round_trip();
   the_host_keeps_track();

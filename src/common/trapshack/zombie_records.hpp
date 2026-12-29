@@ -20,7 +20,7 @@ struct zombie_match {
   uint32_t round{};
   // Everybody else in the match.
   std::vector<std::string> players;
-  // Shown, but never a record.
+  // Cheats were on or the host changed the rules. Shown, but never a record.
   bool cheats{};
 
   bool operator==(const zombie_match &) const = default;

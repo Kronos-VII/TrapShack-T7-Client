@@ -2977,6 +2977,7 @@
   var BIND_ACTIONS = [
     ["Show or hide the frame rate", "toggle com_drawfps_pc 1 0"],
     ["Show or hide your ping", "toggle trapshack_drawPing 1 0"],
+    ["Show or hide the Zombies info", "toggle trapshack_zombieInfo 1 0"],
     ["Test how smoothly the game runs", "frame_test"],
     ["Switch the view: 80, 100 or 120", "toggle cg_fov_default 80 100 120"],
     ["Let friends in, or stop", "friends_open"],
@@ -3187,6 +3188,13 @@
       function () {
         getExternal().openSteam(true);
         setTimeout(runDiagnostics, 10000);
+      },
+    ],
+    refreshRate: [
+      "Fix It",
+      function () {
+        getExternal().useBestRefreshRate();
+        setTimeout(runDiagnostics, 300);
       },
     ],
     twoCores: [
